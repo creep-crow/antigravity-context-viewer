@@ -531,14 +531,196 @@
     }
   }
 
+  function parseCssColorRgba(raw) {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s) return null;
+    const hexMatch = s.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (hexMatch) {
+      const h = hexMatch[1];
+      if (h.length === 3 || h.length === 4) {
+        const r = parseInt(h[0] + h[0], 16);
+        const g = parseInt(h[1] + h[1], 16);
+        const b = parseInt(h[2] + h[2], 16);
+        const a = h.length === 4 ? parseInt(h[3] + h[3], 16) / 255 : 1;
+        return { r, g, b, a };
+      }
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const a = h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    const rgbMatch = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+    if (rgbMatch) {
+      return {
+        r: Math.max(0, Math.min(255, Number(rgbMatch[1]))),
+        g: Math.max(0, Math.min(255, Number(rgbMatch[2]))),
+        b: Math.max(0, Math.min(255, Number(rgbMatch[3]))),
+        a: rgbMatch[4] !== undefined ? Math.max(0, Math.min(1, Number(rgbMatch[4]))) : 1
+      };
+    }
+    return null;
+  }
+
+  function compositeRgbaOverRgb(fg, bg) {
+    const a = fg && Number.isFinite(fg.a) ? fg.a : 1;
+    const base = bg || { r: 20, g: 20, b: 22, a: 1 };
+    if (!fg) return { r: base.r, g: base.g, b: base.b, a: 1 };
+    return {
+      r: Math.round(fg.r * a + base.r * (1 - a)),
+      g: Math.round(fg.g * a + base.g * (1 - a)),
+      b: Math.round(fg.b * a + base.b * (1 - a)),
+      a: 1
+    };
+  }
+
+  function relativeLuminance(rgb) {
+    const lin = (c) => {
+      const s = Math.max(0, Math.min(255, c)) / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
+  }
+
+  function contrastRatio(fgRgb, bgRgb) {
+    const l1 = relativeLuminance(fgRgb);
+    const l2 = relativeLuminance(bgRgb);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function pickContrastColorHex(candidates, bgRgb, minRatio = 4.5) {
+    let bestHex = candidates[0];
+    let bestRatio = -1;
+    for (const hex of candidates) {
+      const parsed = parseCssColorRgba(hex);
+      if (!parsed) continue;
+      const ratio = contrastRatio(compositeRgbaOverRgb(parsed, bgRgb), bgRgb);
+      if (ratio >= minRatio) return hex;
+      if (ratio > bestRatio) {
+        bestRatio = ratio;
+        bestHex = hex;
+      }
+    }
+    return bestHex;
+  }
+
   function isLightVsCodeTheme() {
     const cls = document.body?.classList;
-    return Boolean(cls && (cls.contains('vscode-light') || cls.contains('vscode-high-contrast-light')));
+    if (cls && (cls.contains('vscode-light') || cls.contains('vscode-high-contrast-light'))) {
+      return true;
+    }
+    if (cls && (cls.contains('vscode-dark') || cls.contains('vscode-high-contrast'))) {
+      return false;
+    }
+    const rootStyle = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
+    const rawBg = rootStyle
+      ? (rootStyle.getPropertyValue('--vscode-sideBar-background').trim()
+        || rootStyle.getPropertyValue('--vscode-editor-background').trim()
+        || rootStyle.getPropertyValue('--background').trim())
+      : '';
+    const parsedBg = parseCssColorRgba(rawBg);
+    if (parsedBg) {
+      return relativeLuminance(parsedBg) > 0.45;
+    }
+    return false;
+  }
+
+  function isMotionReducedOrLite() {
+    const root = document.documentElement;
+    if (!root || typeof root.getAttribute !== 'function') return false;
+    return (
+      root.getAttribute('data-ag-lite-mode') === '1'
+      || root.getAttribute('data-ag-reduced-motion') === '1'
+      || root.getAttribute('data-ag-hidden') === '1'
+    );
+  }
+
+  function syncMotionAndLiteModeState() {
+    const root = document.documentElement;
+    if (!root) return;
+    const host = document.getElementById('ag-context-meter');
+    const rootGetAttr = typeof root.getAttribute === 'function' ? (k) => root.getAttribute(k) : () => null;
+    const hostGetAttr = host && typeof host.getAttribute === 'function' ? (k) => host.getAttribute(k) : () => null;
+    const liteActive = Boolean(
+      bootConfig?.liteMode === true
+      || window.__AGContextMeterSettings?.liteMode === true
+      || hostGetAttr('data-lite-mode') === '1'
+      || rootGetAttr('data-ag-lite-mode-override') === '1'
+    );
+    let reducedMotion = false;
+    try {
+      reducedMotion = Boolean(
+        typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)')?.matches
+      );
+    } catch { }
+    const hiddenNow = Boolean(document.hidden);
+    if (typeof root.setAttribute === 'function') {
+      root.setAttribute('data-ag-lite-mode', liteActive ? '1' : '0');
+      root.setAttribute('data-ag-reduced-motion', reducedMotion ? '1' : '0');
+      root.setAttribute('data-ag-hidden', hiddenNow ? '1' : '0');
+    }
+    if (liteActive || reducedMotion || hiddenNow) {
+      const refreshBtn = document.getElementById('ag-ide-btn-refresh');
+      if (refreshBtn && refreshBtn.classList) refreshBtn.classList.remove('is-spinning');
+      if (spinClearTimer) {
+        clearTimeout(spinClearTimer);
+        spinClearTimer = null;
+      }
+    }
   }
 
   function syncThemeToMeterHost(host) {
-    if (!host) return;
     const isLight = isLightVsCodeTheme();
+    const root = document.documentElement;
+    if (root) {
+      try {
+        if (typeof root.setAttribute === 'function') {
+          root.setAttribute('data-theme', isLight ? 'light' : 'dark');
+        }
+        const cs = typeof getComputedStyle === 'function' ? getComputedStyle(document.body || root) : null;
+        const readVar = (name) => (cs && typeof cs.getPropertyValue === 'function' ? cs.getPropertyValue(name).trim() : '');
+        const fallbackBaseRgb = isLight ? { r: 255, g: 255, b: 255, a: 1 } : { r: 20, g: 20, b: 22, a: 1 };
+        const baseBg = parseCssColorRgba(
+          readVar('--vscode-sideBar-background')
+          || readVar('--vscode-editor-background')
+          || readVar('--background')
+        ) || fallbackBaseRgb;
+        const warnBgParsed = parseCssColorRgba(readVar('--vscode-inputValidation-warningBackground'))
+          || (isLight ? { r: 254, g: 243, b: 226, a: 1 } : { r: 245, g: 158, b: 11, a: 0.16 });
+        const warnSurface = compositeRgbaOverRgb(warnBgParsed, baseBg);
+        const errBgParsed = parseCssColorRgba(readVar('--vscode-inputValidation-errorBackground'))
+          || (isLight ? { r: 253, g: 236, b: 236, a: 1 } : { r: 239, g: 68, b: 68, a: 0.16 });
+        const errSurface = compositeRgbaOverRgb(errBgParsed, baseBg);
+
+        const rawFg = readVar('--vscode-foreground');
+        const rawDesc = readVar('--vscode-descriptionForeground');
+        const rawErr = readVar('--vscode-errorForeground');
+        const fgCandidates = [rawFg, isLight ? '#1f2328' : '#eceef2', '#000000', '#ffffff'].filter(Boolean);
+        const descCandidates = [rawDesc, rawFg, isLight ? '#3b3f46' : '#d6dbe5', isLight ? '#1f2328' : '#f4f5f7'].filter(Boolean);
+        const errCandidates = [rawErr, isLight ? '#991b1b' : '#fca5a5', isLight ? '#7f1d1d' : '#fecaca', isLight ? '#1f2328' : '#ffffff'].filter(Boolean);
+
+        const safeHostFg = pickContrastColorHex(fgCandidates, baseBg, 4.5);
+        const safeHostMuted = pickContrastColorHex(descCandidates, baseBg, 4.5);
+        const safeBannerFg = pickContrastColorHex(fgCandidates, warnSurface, 4.5);
+        const safeBannerDescFg = pickContrastColorHex(descCandidates, warnSurface, 4.5);
+        const safeErrFg = pickContrastColorHex(errCandidates, errSurface, 4.5);
+        const safeDrawerErrFg = pickContrastColorHex(descCandidates, baseBg, 4.5);
+
+        if (root.style && typeof root.style.setProperty === 'function') {
+          root.style.setProperty('--ag-host-fg', safeHostFg);
+          root.style.setProperty('--ag-host-muted', safeHostMuted);
+          root.style.setProperty('--ag-ide-banner-fg', safeBannerFg);
+          root.style.setProperty('--ag-ide-banner-desc-fg', safeBannerDescFg);
+          root.style.setProperty('--ag-ide-error-fg', safeErrFg);
+          root.style.setProperty('--ag-ide-drawer-error-fg', safeDrawerErrFg);
+        }
+      } catch { }
+    }
+    if (!host) return;
     try {
       host.setAttribute('data-theme', isLight ? 'light' : 'dark');
     } catch { }
@@ -777,10 +959,21 @@
   });
 
   document.addEventListener('visibilitychange', () => {
+    syncMotionAndLiteModeState();
     if (!document.hidden) ensurePanelVisible(desiredPanel);
   });
 
+  window.addEventListener('ag-host-theme-palette-change', () => {
+    syncThemeToMeterHost(document.getElementById('ag-context-meter'));
+  });
+
+  window.addEventListener('ag-lite-mode-change', () => {
+    syncMotionAndLiteModeState();
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
+    syncThemeToMeterHost(document.getElementById('ag-context-meter'));
+    syncMotionAndLiteModeState();
     renderSessionOptions();
     syncStatusDot();
     syncViewTabs(desiredPanel);
@@ -875,7 +1068,8 @@
     });
     const refreshBtn = document.getElementById('ag-ide-btn-refresh');
     const triggerRefreshAll = () => {
-      if (refreshBtn) {
+      syncMotionAndLiteModeState();
+      if (refreshBtn && !isMotionReducedOrLite()) {
         refreshBtn.classList.add('is-spinning');
         if (spinClearTimer) clearTimeout(spinClearTimer);
         spinClearTimer = setTimeout(() => {
@@ -920,10 +1114,19 @@
 
     const themeObserver = new MutationObserver(() => {
       syncThemeToMeterHost(document.getElementById('ag-context-meter'));
+      syncMotionAndLiteModeState();
     });
     if (document.body) {
-      themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
     }
+    try {
+      const rmQuery = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+      if (rmQuery && typeof rmQuery.addEventListener === 'function') {
+        rmQuery.addEventListener('change', syncMotionAndLiteModeState);
+      }
+    } catch { }
 
     applyHostEmbedSetup();
     postToHost({ type: 'webview-ready', viewMode: bootConfig.viewMode || 'sidebar' });

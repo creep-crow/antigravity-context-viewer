@@ -5342,8 +5342,15 @@
         [...st.ipcLatencySamples]
           .reverse()
           .find((s) => s && s.latencyMs != null && Number.isFinite(s.latencyMs)) || null;
-      const curLatMs = lastIpc ? lastIpc.latencyMs : 1.0;
-      const curRenMs = Math.max(0.5, Number(st.lastCanvasDrawDurationMs || 1.3));
+      const lastRen =
+        [...st.ipcLatencySamples]
+          .reverse()
+          .find((s) => s && s.renderMs != null && Number.isFinite(s.renderMs)) || null;
+      const curLatMs = lastIpc ? lastIpc.latencyMs : null;
+      const curRenMs = lastRen
+        ? lastRen.renderMs
+        : (st.lastCanvasDrawDurationMs > 0 ? Number(st.lastCanvasDrawDurationMs) : null);
+      const fmtTechMs = (v) => (v != null && Number.isFinite(v) ? `${v.toFixed(1)}ms` : '—');
       const techSubSeg = (cardMode !== 'sum' && iw < 620)
         ? `<div class="fsp-subbar">${buildViewSegHtml('tech-drawer', [['classic', tr('fsp.techView.classic')], ['digest', tr('fsp.techView.digest')], ['hybrid', tr('fsp.techView.hybrid')], ['pipeline', tr('fsp.techView.pipeline')], ['triage', tr('fsp.techView.triage')]], techView)}</div>`
         : '';
@@ -5381,7 +5388,7 @@
           ? ((ld.fieldCoverage.reduce((s, c) => s + (c.coveragePct || 0), 0)) / ld.fieldCoverage.length).toFixed(0)
           : '100';
         techExtraViewHtml = `<div class="fsp-tech-digest" data-testid="fsp-tech-digest-grid">`
-          + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.techDig.health'))}</span><b class="${curLatMs > 16.7 ? 'fsp-wa' : 'fsp-ok'}">${curLatMs.toFixed(1)}ms</b><small>${escHtml(tr('fsp.techBrush.renderCol'))} ${curRenMs.toFixed(1)}ms</small></div>`
+          + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.techDig.health'))}</span><b class="${curLatMs != null && curLatMs > 16.7 ? 'fsp-wa' : 'fsp-ok'}">${fmtTechMs(curLatMs)}</b><small>${escHtml(tr('fsp.techBrush.renderCol'))} ${fmtTechMs(curRenMs)}</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.kpi.context'))}</span><b>${escHtml(formatTokK(ld.contextUsed))} / ${escHtml(formatTokK(ld.contextLimit))}</b><small>${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))}</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.col.coverage'))}</span><b>${covAvg}%</b><small>${ld.requests.length} R · ${ld.steps.length} S</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.col.attachment'))}</span><b>${ld.attachments.length}</b><small>#${st.refreshSeq}</small></div>`
@@ -5389,21 +5396,23 @@
       } else if (techView === 'pipeline') {
         techExtraViewHtml = `<div class="fsp-tech-pipe" data-testid="fsp-tech-pipeline">`
           + `<div class="fsp-pipe-node"><b>1. ${escHtml(tr('fsp.tech.source'))}</b><span>${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))}</span></div>`
-          + `<div class="fsp-pipe-node"><b>2. ${escHtml(tr('fsp.tech.collectorIpc'))}</b><span>${curLatMs.toFixed(1)}ms · #${st.refreshSeq}</span></div>`
-          + `<div class="fsp-pipe-node"><b>3. ${escHtml(tr('fsp.techBrush.renderCol'))}</b><span>${curRenMs.toFixed(1)}ms · ${st.lastViewportCanvasCount || 0} cv</span></div>`
+          + `<div class="fsp-pipe-node"><b>2. ${escHtml(tr('fsp.tech.collectorIpc'))}</b><span>${fmtTechMs(curLatMs)} · #${st.refreshSeq}</span></div>`
+          + `<div class="fsp-pipe-node"><b>3. ${escHtml(tr('fsp.techBrush.renderCol'))}</b><span>${fmtTechMs(curRenMs)} · ${st.lastViewportCanvasCount || 0} cv</span></div>`
           + `<div class="fsp-pipe-node"><b>4. ${escHtml(tr('fsp.tech.shadowDom'))}</b><span>≤ 16.7ms (60fps)</span></div>`
           + '</div>';
       } else if (techView === 'triage') {
         const totTtft = ld.requests.reduce((s, r) => s + (r.ttftSec || 0), 0);
         const totGen = ld.requests.reduce((s, r) => s + Math.max(0, (r.modelDurationSec || 0) - (r.ttftSec || 0)), 0);
         const totTool = ld.requests.reduce((s, r) => s + (r.toolDurationSec || 0), 0);
-        const mxTri = Math.max(0.1, totTtft, totGen, totTool, (curLatMs + curRenMs) / 1000);
+        const hasIpcOrRen = curLatMs != null || curRenMs != null;
+        const ipcRenSumMs = (curLatMs || 0) + (curRenMs || 0);
+        const mxTri = Math.max(0.1, totTtft, totGen, totTool, hasIpcOrRen ? ipcRenSumMs / 1000 : 0);
         const cobalt = isLightTheme() ? '#2E74D6' : '#3B87E8';
         const triRows = [
           [tr('fsp.col.out'), totGen, cobalt, `${totGen.toFixed(1)}s`],
           [tr('fsp.col.tool'), totTool, '#D49B38', `${totTool.toFixed(1)}s`],
           [tr('fsp.col.ttft'), totTtft, '#6F7C91', `${totTtft.toFixed(1)}s`],
-          [tr('fsp.techBrush.ipcCol'), (curLatMs + curRenMs) / 1000, '#2FBF71', `${(curLatMs + curRenMs).toFixed(1)}ms`]
+          [tr('fsp.techBrush.ipcCol'), hasIpcOrRen ? ipcRenSumMs / 1000 : 0, '#2FBF71', hasIpcOrRen ? `${ipcRenSumMs.toFixed(1)}ms` : '—']
         ];
         techExtraViewHtml = `<div class="fsp-tech-triage" data-testid="fsp-tech-triage">${triRows.map(([lbl, v, col, txt]) => (
           `<div class="fsp-tri-row"><span class="fsp-tri-lbl">${escHtml(lbl)}</span><div class="fsp-tri-track"><i style="width:${clampNum((v / mxTri) * 100, 3, 100).toFixed(1)}%;background:${col}"></i></div><span class="fsp-tri-val">${escHtml(txt)}</span></div>`
@@ -5412,19 +5421,19 @@
 
       const srcRows = [
         {
-          cells: [escHtml(tr('fsp.tech.source')), `<span class="fsp-mu">${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))} · ${ld.requests.length} R / ${ld.steps.length} S</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curLatMs.toFixed(1)}ms`],
-          sv: [1, ld.requests.length, 1, curLatMs]
+          cells: [escHtml(tr('fsp.tech.source')), `<span class="fsp-mu">${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))} · ${ld.requests.length} R / ${ld.steps.length} S</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, fmtTechMs(curLatMs)],
+          sv: [1, ld.requests.length, 1, curLatMs ?? -1]
         },
         {
-          cells: [escHtml(tr('fsp.tech.collectorIpc')), `<span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))}</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curLatMs.toFixed(1)}ms`],
-          sv: [2, st.refreshSeq, 1, curLatMs]
+          cells: [escHtml(tr('fsp.tech.collectorIpc')), `<span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))}</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, fmtTechMs(curLatMs)],
+          sv: [2, st.refreshSeq, 1, curLatMs ?? -1]
         },
         {
-          cells: [escHtml(tr('fsp.tech.shadowDom')), `<span class="fsp-mu">ShadowRoot</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curRenMs.toFixed(1)}ms / 16.7ms`],
-          sv: [3, 1, 1, curRenMs]
+          cells: [escHtml(tr('fsp.tech.shadowDom')), `<span class="fsp-mu">ShadowRoot</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${fmtTechMs(curRenMs)} / 16.7ms`],
+          sv: [3, 1, 1, curRenMs ?? -1]
         }
       ];
-      const tSrc = `<div class="fsp-tech-meta"><button type="button" class="fsp-gbtn" data-fsp-act="rescan"><span class="fsp-rf-ico">↻</span> ${escHtml(tr('session.tech.rescan'))}</button><span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))} · ${curLatMs.toFixed(1)}ms</span></div>`
+      const tSrc = `<div class="fsp-tech-meta"><button type="button" class="fsp-gbtn" data-fsp-act="rescan"><span class="fsp-rf-ico">↻</span> ${escHtml(tr('session.tech.rescan'))}</button><span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))} · ${fmtTechMs(curLatMs)}</span></div>`
         + renderSortableTable({
           tableId: 'tech_src',
           cls: 'fsp-li',

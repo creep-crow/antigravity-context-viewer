@@ -1019,6 +1019,11 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
     });
     await hReduced.flush();
   }
+  for (let i = 0; i < 4 && hReduced.getActiveRafCount() > 0; i++) {
+    hReduced.stepRaf(16);
+    await hReduced.flush();
+  }
+  assert.equal(hReduced.getActiveRafCount(), 0, '初始化延迟视图任务消化后待执行 rAF 应归零');
   const rmReq = apiR.refreshQuotaForTest(true, { manual: true });
   hReduced.quotaRequests[hReduced.quotaRequests.length - 1].resolve({
     ok: true,
@@ -1034,6 +1039,7 @@ test('刷新交互：原地 DOM 节点复用、不清空归零、220ms 平滑数
   assert.equal(hReduced.getActiveRafCount(), 0);
   assert.equal(hReduced.elements.get('quota-badge-val').textContent, '85%');
   apiR.dispose();
+  assert.equal(hReduced.getActiveRafCount(), 0);
 });
 
 test('约剩余 Token 估算：5h/weekly 独立校准、相邻差值收敛、多设备失真拦截、重置回跳与账号隔离', async () => {
@@ -1619,20 +1625,19 @@ test('额度进度条充能动画：仅手动刷新成功后按真实比例与�
     h.stepRaf(100);
     await h.flush();
   }
-  assert.equal(api.getQuotaBoardStateForTest().phase, 'scan', 'RPC 尚未返回时退潮完成后必须自动进入中性灰单格扫描');
-  assert.equal(getCells(gem5hRow).filter(c => c.children[0].style.opacity === '1').length, 0, '全空扫描帧 20 格绝无彩色残留');
-  assert.equal(getRail(gem5hRow).children[0].children[0].style.width, '0%', '全空扫描帧 4px 基准轨 base 必须 0% 清空');
-  assert.equal(getRail(gem5hRow).children[0].children[1].style.width, '0%', '全空扫描帧 4px 基准轨 delta 必须 0% 清空');
-  assert.equal(getRail(gem5hRow).children[1].style.opacity, '0', '全空扫描帧白色游标必须隐去');
+  assert.equal(api.getQuotaBoardStateForTest().phase, 'scan', 'RPC 尚未返回时等待过渡完成后必须自动进入原位扫描');
+  const activeScanCells = getCells(gem5hRow).filter(c => c.children[0].getAttribute('data-cell-active') === 'true');
+  assert.equal(activeScanCells.length, 10, '原位扫描期间应保留原有 45.06% 对应的 10 格而不退潮清空');
+  assert.equal(getRail(gem5hRow).children[0].children[0].style.width, '45.06%', '原位扫描期间 4px 基准轨 base 应保留原有进度');
   const gem5hSummaryNodes = gem5hRow.children[0].children[0].children[1].children;
   const gem5hPctNode = gem5hSummaryNodes.find(n => String(n.className || '').includes('row-pct'));
-  assert.equal(gem5hPctNode?.textContent, '--%', '扫描等待期间百分比应显示 --%');
+  assert.equal(gem5hPctNode?.textContent, '45%', '原位扫描期间行百分比应保留真实余额而非闪烁归零');
   assert.equal(getDial(gem5hRow).classList.contains('is-fetching'), true, '扫描等待期间 70px 圆盘应进入 is-fetching 轨道旋转');
-  assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '展示层退潮扫描绝不能清空顶栏或真实可信快照');
+  assert.equal(h.elements.get('quota-badge-val').textContent, '45%', '展示层原位扫描绝不能清空顶栏或真实可信快照');
   h.stepRaf(180);
   await h.flush();
   const scanHighlightCount = getCells(gem5hRow).filter(c => c.classList.contains('scan-peak') || c.classList.contains('scan-mid')).length;
-  assert.ok(scanHighlightCount >= 1, '慢回包扫描阶段必须存在纯中性灰 scan-peak / scan-mid 单元格');
+  assert.ok(scanHighlightCount >= 1, '慢回包扫描阶段必须存在中性灰 scan-peak / scan-mid 单元格高光');
 
   const sameSnap = core.buildModelQuotaSnapshot({
     userStatusRes,

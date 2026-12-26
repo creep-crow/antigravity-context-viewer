@@ -4479,7 +4479,7 @@
           samples.push({ tsMs, latencyMs: ipcMs, seq, lane: 0, reqNum });
         }
         if (renMs !== null) {
-          samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+          samples.push({ tsMs, latencyMs: renMs, seq, lane: 1, reqNum });
         }
       });
     } else if (rawIpc.length || rawRen.length) {
@@ -4503,7 +4503,8 @@
             ? c12FiniteOr(ren.latencyMs, c12FiniteOr(ren.renderMs, c12FiniteOr(ren.frameMs, null)))
             : c12FiniteOr(s.renderMs, c12FiniteOr(s.frameMs, null));
           if (renMs !== null) {
-            samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+            const renTsMs = ren ? c12FiniteOr(ren.tsMs, tsMs) : tsMs;
+            samples.push({ tsMs: renTsMs, latencyMs: renMs, seq, lane: 1, reqNum });
           }
         });
       } else {
@@ -4549,7 +4550,7 @@
           samples.push({ tsMs, latencyMs: ipcMs, seq, lane: 0, reqNum });
         }
         if (renMs !== null) {
-          samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+          samples.push({ tsMs, latencyMs: renMs, seq, lane: 1, reqNum });
         }
       });
     }
@@ -4722,13 +4723,16 @@
       });
 
       const dot = (pen, x, y, rad, col) => { pen.beginPath(); pen.fillStyle = col; pen.arc(x, y, rad, 0, Math.PI * 2); pen.fill(); };
+      const ipcTsSet = new Set(state.D.samples.filter(a => a.lane === 0).map(a => a.tsMs));
       const points = [];
       [1, 0].forEach(lane => {
         const col = lane ? C.amber : C.sea;
         const items = state.D.samples.filter(a => a.lane === lane).map(a => {
           const t = Math.max(-90, (a.tsMs - state.D.clock) / 1000);
-          const x = X(t), y = Y(a.latencyMs);
-          return { ...a, x, y, t, topY: y - 2 * d, botY: y + 2 * d };
+          const rawX = X(t);
+          const x = lane === 1 && ipcTsSet.has(a.tsMs) ? Math.min(R, rawX + Math.round(2 * d)) : rawX;
+          const y = Y(a.latencyMs);
+          return { ...a, rawX, x, y, t, topY: y - 2 * d, botY: y + 2 * d };
         });
         points.push(...items);
         if (!items.length) return;
@@ -5253,7 +5257,10 @@
         if (!dragging) return;
         const x = clamp(pt.x, pg.left, pg.right), y = clamp(pt.y, pg.top, pg.bottom);
         box = { x: Math.min(start.x, x), y: Math.min(start.y, y), w: Math.abs(start.x - x), h: Math.abs(start.y - y) };
-        hit = pg.points.filter(p => p.x + 2 * pg.d >= box.x && p.x - 2 * pg.d <= box.x + box.w);
+        hit = pg.points.filter(p => {
+          const px = p.rawX != null ? p.rawX : p.x;
+          return px + 2 * pg.d >= box.x && px - 2 * pg.d <= box.x + box.w;
+        });
         pg.paint(box, hit);
       };
       cv.onpointerup = e => {

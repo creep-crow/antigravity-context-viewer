@@ -166,9 +166,16 @@ function createBootstrapDomHarness(bootConfig = {}) {
   registerEl('ag-ide-boot-retry', 'button', true);
 
   const bodyEl = makeEl('body');
+  const rootEl = makeEl('html');
+  rootEl.dir = 'ltr';
+  const rootStyleMap = new Map();
+  rootEl.style = {
+    setProperty(k, v) { rootStyleMap.set(k, String(v)); },
+    getPropertyValue(k) { return rootStyleMap.get(k) || ''; }
+  };
   const documentObj = {
     body: bodyEl,
-    documentElement: { dir: 'ltr' },
+    documentElement: rootEl,
     hidden: false,
     getElementById: (id) => elementsById.get(id) || null,
     querySelectorAll: () => [],
@@ -184,6 +191,10 @@ function createBootstrapDomHarness(bootConfig = {}) {
     addEventListener(type, fn) {
       if (!windowListeners.has(type)) windowListeners.set(type, []);
       windowListeners.get(type).push(fn);
+    },
+    dispatchEvent(ev) {
+      const list = windowListeners.get(ev?.type) || [];
+      for (const fn of list) fn(ev);
     }
   };
 
@@ -457,7 +468,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(bannerTitle.textContent, t('en', 'webview.connBannerWaitingTitle'));
   assert.equal(bannerDesc.textContent, t('en', 'webview.connBannerWaitingDesc'));
 
-  // Banner Retry -> refresh-all, Open Logs -> open-diagnostics
   harness.postedToHost.length = 0;
   await harness.el('ag-ide-conn-retry').trigger('click');
   assert.equal(
@@ -471,7 +481,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
     true
   );
 
-  // Transition to workspace-unmatched
   await harness.fireHostMessage({
     type: 'sessions-update',
     connected: true,
@@ -485,7 +494,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(banner.getAttribute('data-state'), 'unmatched');
   assert.equal(bannerTitle.textContent, t('en', 'webview.connBannerUnmatchedTitle'));
 
-  // Transition to no-folder
   await harness.fireHostMessage({
     type: 'sessions-update',
     connected: true,
@@ -498,7 +506,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(banner.hidden, false);
   assert.equal(bannerTitle.textContent, t('en', 'webview.connBannerNoFolderTitle'));
 
-  // Transition to connected -> hides banner
   await harness.fireHostMessage({
     type: 'sessions-update',
     connected: true,
@@ -511,7 +518,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(banner.hidden, true);
   assert.equal(banner.getAttribute('data-state'), 'connected');
 
-  // Disconnect mid-session -> banner reappears
   await harness.fireHostMessage({
     type: 'sessions-update',
     connected: false,
@@ -527,7 +533,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(bannerTitle.textContent.includes('/ide-sessions'), false);
   assert.equal(bannerDesc.textContent.includes('/ide-sessions'), false);
 
-  // Context Files drawer: loading indicator before /context-env-inventory resolves + stale response guard
   const pendingInvResolvers = [];
   let openItemMode = 'reject';
   harness.sandbox.window.__AGContextMeterHostTransport.invoke = (route) => {
@@ -554,7 +559,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(filesList.children[0].className, 'ag-ide-files-loading');
   assert.ok(filesList.textContent.includes(t('en', 'webview.filesLoading')));
 
-  // Rejecting /context-env-inventory renders error row with working Retry button
   pendingInvResolvers.shift().reject(new Error('Bridge offline'));
   await new Promise((r) => setImmediate(r));
 
@@ -565,14 +569,12 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   );
   assert.ok(retryBtn, 'drawer error state must include Retry button');
 
-  // Clicking Retry renders loading again, and non-ok response also renders error state
   await retryBtn.trigger('click');
   assert.equal(filesList.children[0].className, 'ag-ide-files-loading');
   pendingInvResolvers.shift().resolve({ ok: false });
   await new Promise((r) => setImmediate(r));
   assert.equal(filesList.children[0].className, 'ag-ide-files-error');
 
-  // Trigger two overlapping retries; stale first response must be ignored
   const retryBtn2 = filesList.children[0].children.find((c) =>
     c.className.includes('ag-ide-files-retry')
   );
@@ -595,7 +597,6 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(filesList.children[0].className, 'ag-ide-file-item');
   assert.ok(filesList.textContent.includes('AGENTS.md'));
 
-  // /open-context-item rejection displays dismissible inline error without crashing
   const fileBtn = filesList.children[0];
   const openErr = harness.el('ag-ide-files-open-error');
   const openErrText = harness.el('ag-ide-files-open-error-text');
@@ -606,13 +607,94 @@ test('webview-bootstrap: connection banner transitions, Retry/Open Logs actions,
   assert.equal(openErr.hidden, false);
   assert.ok(openErrText.textContent.includes('AGENTS.md'));
 
-  // Dismiss hides the inline error
   await harness.el('ag-ide-files-open-error-dismiss').trigger('click');
   assert.equal(openErr.hidden, true);
 
-  // /open-context-item returning { ok: false } also shows the inline error
   openItemMode = 'not-ok';
   await fileBtn.trigger('click');
   assert.equal(openErr.hidden, false);
   assert.ok(openErrText.textContent.includes('AGENTS.md'));
+});
+
+test('P2-5 Webview banner and drawer tokens guarantee WCAG >= 4.5:1 across dark/light themes and disable animations in lite/reduced-motion/hidden states', async () => {
+  const html = buildWebviewHtml({
+    cspSource: 'vscode-webview://test',
+    coreUri: 'vscode-webview://test/core.js',
+    bootstrapUri: 'vscode-webview://test/bootstrap.js',
+    rendererUri: 'vscode-webview://test/renderer.js',
+    nonce: 'nonce-p25',
+    lang: 'en',
+    bootConfig: { connected: false }
+  });
+
+  assert.ok(html.includes('body.vscode-light'));
+  assert.ok(html.includes(':root[data-theme="light"]'));
+  assert.ok(html.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(html.includes(':root[data-ag-lite-mode="1"]'));
+  assert.ok(html.includes(':root[data-ag-hidden="1"]'));
+  assert.ok(html.includes('var(--ag-ide-warn-desc-fg)'));
+  assert.ok(html.includes('var(--ag-ide-err-fg)'));
+
+  const parseHex = (hex) => {
+    const clean = String(hex).trim().replace(/^#/, '');
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  };
+  const lum = ({ r, g, b }) => {
+    const f = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (fgHex, bgHex) => {
+    const l1 = lum(parseHex(fgHex));
+    const l2 = lum(parseHex(bgHex));
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  const harness = createBootstrapDomHarness({ connected: false, lang: 'en', liteMode: false });
+  await harness.fireDomContentLoaded();
+  const rootProps = harness.sandbox.document.documentElement.style;
+
+  let simulatedCssVars = { '--vscode-sideBar-background': '#ffffff' };
+  harness.sandbox.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      return simulatedCssVars[name] || '';
+    }
+  });
+  harness.sandbox.document.body.classList.add('vscode-light');
+  harness.sandbox.window.dispatchEvent({ type: 'ag-host-theme-palette-change' });
+
+  const lightBannerDesc = rootProps.getPropertyValue('--ag-ide-banner-desc-fg');
+  const lightBannerTitle = rootProps.getPropertyValue('--ag-ide-banner-fg');
+  const lightErrFg = rootProps.getPropertyValue('--ag-ide-error-fg');
+  assert.ok(lightBannerDesc && ratio(lightBannerDesc, '#fef3e2') >= 4.5, `light banner desc contrast must be >= 4.5:1, got ${lightBannerDesc}`);
+  assert.ok(lightBannerTitle && ratio(lightBannerTitle, '#fef3e2') >= 4.5, `light banner title contrast must be >= 4.5:1, got ${lightBannerTitle}`);
+  assert.ok(lightErrFg && ratio(lightErrFg, '#fdecec') >= 4.5, `light error contrast must be >= 4.5:1, got ${lightErrFg}`);
+
+  simulatedCssVars = { '--vscode-sideBar-background': '#141416' };
+  harness.sandbox.document.body.classList.remove('vscode-light');
+  harness.sandbox.document.body.classList.add('vscode-dark');
+  harness.sandbox.window.dispatchEvent({ type: 'ag-host-theme-palette-change' });
+
+  const darkBannerDesc = rootProps.getPropertyValue('--ag-ide-banner-desc-fg');
+  const darkBannerTitle = rootProps.getPropertyValue('--ag-ide-banner-fg');
+  const darkErrFg = rootProps.getPropertyValue('--ag-ide-error-fg');
+  assert.ok(darkBannerDesc && ratio(darkBannerDesc, '#2f2515') >= 4.5, `dark banner desc contrast must be >= 4.5:1, got ${darkBannerDesc}`);
+  assert.ok(darkBannerTitle && ratio(darkBannerTitle, '#2f2515') >= 4.5, `dark banner title contrast must be >= 4.5:1, got ${darkBannerTitle}`);
+  assert.ok(darkErrFg && ratio(darkErrFg, '#2e191a') >= 4.5, `dark error contrast must be >= 4.5:1, got ${darkErrFg}`);
+
+  harness.sandbox.window.__AGContextMeterSettings = { liteMode: true };
+  harness.sandbox.window.dispatchEvent({ type: 'ag-lite-mode-change' });
+  assert.equal(harness.sandbox.document.documentElement.getAttribute('data-ag-lite-mode'), '1');
+  await harness.el('ag-ide-btn-refresh').trigger('click');
+  assert.equal(
+    harness.el('ag-ide-btn-refresh').classList.contains('is-spinning'),
+    false,
+    'lite mode must not add spinning animation class on refresh'
+  );
 });

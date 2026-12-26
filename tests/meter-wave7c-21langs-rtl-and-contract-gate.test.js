@@ -848,6 +848,7 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
         cwd: fakeCwd,
         encoding: 'utf8',
         timeout: 20000,
+        windowsHide: true,
         env: {
           ...process.env,
           LOCALAPPDATA: fakeLocalAppData,
@@ -880,6 +881,7 @@ test.describe('Group 5: 全仓 48 安装器依赖模块导出契约与纯加载�
         cwd: fakeCwd,
         encoding: 'utf8',
         timeout: 20000,
+        windowsHide: true,
         env: {
           ...process.env,
           LOCALAPPDATA: fakeLocalAppData,

@@ -41,19 +41,47 @@ function serializeBootConfigJson(bootConfig) {
 const WEBVIEW_STATIC_STYLE = `  <style>
     :root {
       --background: var(--vscode-sideBar-background, var(--vscode-editor-background, #141416));
-      --ag-host-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #141416));
-      --foreground: var(--vscode-foreground, #eceef2);
-      --secondary-foreground: var(--vscode-descriptionForeground, #9aa0ad);
+      --ag-host-bg: var(--background);
+      --foreground: var(--ag-host-fg, var(--vscode-foreground, #eceef2));
+      --secondary-foreground: var(--ag-host-muted, var(--vscode-descriptionForeground, #b4bac6));
       --secondary: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.06));
-      --border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 134, 148, 0.22)));
-      --primary: var(--vscode-focusBorder, #3b82f6);
+      --border: var(--ag-host-border, var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 134, 148, 0.28))));
+      --primary: var(--ag-host-accent, var(--vscode-focusBorder, #3b82f6));
       --ag-sc-card: rgba(255, 255, 255, 0.04);
       --ag-sc-ok: #10b981;
       --ag-sc-warn: #f59e0b;
+      --ag-ide-warn-bg: var(--vscode-inputValidation-warningBackground, rgba(245, 158, 11, 0.16));
+      --ag-ide-warn-border: var(--vscode-inputValidation-warningBorder, rgba(245, 158, 11, 0.48));
+      --ag-ide-warn-fg: var(--ag-ide-banner-fg, var(--foreground));
+      --ag-ide-warn-desc-fg: var(--ag-ide-banner-desc-fg, var(--foreground));
+      --ag-ide-warn-icon: var(--vscode-editorWarning-foreground, var(--ag-sc-warn));
+      --ag-ide-err-bg: var(--vscode-inputValidation-errorBackground, rgba(239, 68, 68, 0.16));
+      --ag-ide-err-border: var(--vscode-inputValidation-errorBorder, rgba(239, 68, 68, 0.52));
+      --ag-ide-err-fg: var(--ag-ide-error-fg, var(--vscode-errorForeground, #fca5a5));
+      --ag-ide-drawer-err-fg: var(--ag-ide-drawer-error-fg, var(--foreground));
     }
     body.vscode-light,
-    body.vscode-high-contrast-light {
+    body.vscode-high-contrast-light,
+    :root[data-theme="light"] {
+      --background: var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff));
+      --ag-host-bg: var(--background);
+      --foreground: var(--ag-host-fg, var(--vscode-foreground, #1f2328));
+      --secondary-foreground: var(--ag-host-muted, var(--vscode-descriptionForeground, #525965));
+      --secondary: var(--vscode-list-hoverBackground, rgba(0, 0, 0, 0.06));
+      --border: var(--ag-host-border, var(--vscode-panel-border, var(--vscode-widget-border, rgba(31, 35, 40, 0.18))));
+      --primary: var(--ag-host-accent, var(--vscode-focusBorder, #2563eb));
       --ag-sc-card: rgba(0, 0, 0, 0.035);
+      --ag-sc-ok: #047857;
+      --ag-sc-warn: #b45309;
+      --ag-ide-warn-bg: var(--vscode-inputValidation-warningBackground, #fef3e2);
+      --ag-ide-warn-border: var(--vscode-inputValidation-warningBorder, rgba(180, 83, 9, 0.42));
+      --ag-ide-warn-fg: var(--ag-ide-banner-fg, var(--vscode-foreground, #1f2328));
+      --ag-ide-warn-desc-fg: var(--ag-ide-banner-desc-fg, var(--vscode-foreground, #3b3f46));
+      --ag-ide-warn-icon: var(--vscode-editorWarning-foreground, #b45309);
+      --ag-ide-err-bg: var(--vscode-inputValidation-errorBackground, #fdecec);
+      --ag-ide-err-border: var(--vscode-inputValidation-errorBorder, rgba(185, 28, 28, 0.42));
+      --ag-ide-err-fg: var(--ag-ide-error-fg, var(--vscode-errorForeground, #991b1b));
+      --ag-ide-drawer-err-fg: var(--ag-ide-drawer-error-fg, var(--vscode-foreground, #1f2328));
     }
     * { box-sizing: border-box; }
     html, body {
@@ -216,9 +244,9 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       gap: 6px 10px;
       flex-shrink: 0;
       padding: 7px 10px;
-      border-bottom: 1px solid var(--vscode-inputValidation-warningBorder, rgba(245, 158, 11, 0.38));
-      background: var(--vscode-inputValidation-warningBackground, rgba(245, 158, 11, 0.12));
-      color: var(--foreground);
+      border-bottom: 1px solid var(--ag-ide-warn-border);
+      background: var(--ag-ide-warn-bg);
+      color: var(--ag-ide-warn-fg);
     }
     #ag-ide-conn-banner[hidden] {
       display: none !important;
@@ -235,7 +263,7 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       height: 15px;
       margin-top: 1px;
       flex-shrink: 0;
-      color: var(--ag-sc-warn);
+      color: var(--ag-ide-warn-icon);
     }
     .ag-ide-conn-banner-copy {
       display: flex;
@@ -248,11 +276,11 @@ const WEBVIEW_STATIC_STYLE = `  <style>
     #ag-ide-conn-banner-title {
       font-size: 11.5px;
       font-weight: 600;
-      color: var(--foreground);
+      color: var(--ag-ide-warn-fg);
     }
     #ag-ide-conn-banner-desc {
-      font-size: 11px;
-      color: var(--secondary-foreground);
+      font-size: 11.5px;
+      color: var(--ag-ide-warn-desc-fg);
     }
     .ag-ide-conn-banner-actions {
       display: flex;
@@ -379,15 +407,15 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       align-items: center;
       gap: 6px;
       min-width: 0;
-      font-size: 11px;
-      color: var(--secondary-foreground);
+      font-size: 11.5px;
+      color: var(--ag-ide-drawer-err-fg);
       line-height: 1.38;
     }
     .ag-ide-files-error-icon {
       width: 14px;
       height: 14px;
       flex-shrink: 0;
-      color: var(--vscode-errorForeground, #f87171);
+      color: var(--ag-ide-err-fg);
     }
     #ag-ide-files-open-error {
       display: flex;
@@ -397,10 +425,10 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       margin-bottom: 6px;
       padding: 5px 8px;
       border-radius: 6px;
-      border: 1px solid var(--vscode-inputValidation-errorBorder, rgba(239, 68, 68, 0.45));
-      background: var(--vscode-inputValidation-errorBackground, rgba(239, 68, 68, 0.12));
-      color: var(--vscode-errorForeground, var(--foreground));
-      font-size: 11px;
+      border: 1px solid var(--ag-ide-err-border);
+      background: var(--ag-ide-err-bg);
+      color: var(--ag-ide-err-fg);
+      font-size: 11.5px;
       line-height: 1.35;
     }
     #ag-ide-files-open-error[hidden] {
@@ -483,6 +511,50 @@ const WEBVIEW_STATIC_STYLE = `  <style>
     }
     #ag-ide-boot-retry[hidden] {
       display: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #ag-ide-status-dot,
+      #ag-ide-session-select,
+      .ag-ide-icon-btn,
+      .ag-ide-seg-btn,
+      .ag-ide-banner-btn {
+        transition: none !important;
+      }
+      .ag-ide-icon-btn.is-spinning svg,
+      .ag-ide-files-spinner,
+      #ag-ide-boot-spinner {
+        animation: none !important;
+      }
+    }
+    :root[data-ag-lite-mode="1"] #ag-ide-status-dot,
+    :root[data-ag-lite-mode="1"] #ag-ide-session-select,
+    :root[data-ag-lite-mode="1"] .ag-ide-icon-btn,
+    :root[data-ag-lite-mode="1"] .ag-ide-seg-btn,
+    :root[data-ag-lite-mode="1"] .ag-ide-banner-btn,
+    :root[data-ag-reduced-motion="1"] #ag-ide-status-dot,
+    :root[data-ag-reduced-motion="1"] #ag-ide-session-select,
+    :root[data-ag-reduced-motion="1"] .ag-ide-icon-btn,
+    :root[data-ag-reduced-motion="1"] .ag-ide-seg-btn,
+    :root[data-ag-reduced-motion="1"] .ag-ide-banner-btn,
+    :root[data-ag-hidden="1"] #ag-ide-status-dot,
+    :root[data-ag-hidden="1"] #ag-ide-session-select,
+    :root[data-ag-hidden="1"] .ag-ide-icon-btn,
+    :root[data-ag-hidden="1"] .ag-ide-seg-btn,
+    :root[data-ag-hidden="1"] .ag-ide-banner-btn {
+      transition: none !important;
+    }
+    :root[data-ag-lite-mode="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-lite-mode="1"] .ag-ide-files-spinner,
+    :root[data-ag-lite-mode="1"] #ag-ide-boot-spinner,
+    :root[data-ag-reduced-motion="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-reduced-motion="1"] .ag-ide-files-spinner,
+    :root[data-ag-reduced-motion="1"] #ag-ide-boot-spinner,
+    :root[data-ag-hidden="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-hidden="1"] .ag-ide-files-spinner,
+    :root[data-ag-hidden="1"] #ag-ide-boot-spinner,
+    #ag-ide-files-drawer[hidden] .ag-ide-files-spinner,
+    #ag-ide-boot-overlay[hidden] #ag-ide-boot-spinner {
+      animation: none !important;
     }
   </style>`;
 

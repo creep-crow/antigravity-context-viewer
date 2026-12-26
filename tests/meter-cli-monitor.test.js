@@ -1376,7 +1376,6 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
 
     const scan = cliMonitor.scanCliSessions({ agDir, agCliDir: cliDir, stateDir, nowMs });
 
-    // Verify computeCacheHitRate.toString() executes cleanly in a standalone browser-like VM context
     const browserFn = vm.runInNewContext(
       `(${cliMonitor.computeCacheHitRate.toString()})`,
       Object.create(null)
@@ -1402,7 +1401,6 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
       assert.ok(scanned, `${fx.name}: scanCliSessions should find session`);
       assert.equal(detail.ok, true, `${fx.name}: getSessionDetail should succeed`);
 
-      // Total tokens = 12500 across all four surfaces
       assert.equal(
         ledgerNorm.totalTokens,
         12500,
@@ -1439,7 +1437,6 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
         `${fx.name}: getSessionDetail contextUsedTokens`
       );
 
-      // Cache hit rate parity across all surfaces + standalone browser computeCacheHitRate
       assert.equal(
         exportRow.cacheHitRate,
         fx.expectedHitRate,

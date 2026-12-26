@@ -1488,13 +1488,11 @@ test('/ide-status-summary skips caching disconnected and error_fallback summarie
   });
   t.after(() => bridge.dispose());
 
-  // 1. Disconnected summary must not be cached.
   const disconnected1 = await bridge.dispatch('/ide-status-summary', { force: false });
   assert.equal(disconnected1.ok, true);
   assert.equal(disconnected1.connected, false);
   assert.equal(quotaCalls, 0);
 
-  // 2. Hub appears; next force:false poll must see connected state, and error_fallback must not be cached.
   hubs = [{ origin: 'http://127.0.0.1:41902', hostKind: 'vscode' }];
   const fallbackPoll = await bridge.dispatch('/ide-status-summary', { force: false });
   assert.equal(fallbackPoll.connected, true);
@@ -1502,13 +1500,11 @@ test('/ide-status-summary skips caching disconnected and error_fallback summarie
   assert.equal(fallbackPoll.syncState, 'stale');
   assert.equal(quotaCalls, 1);
 
-  // 3. Mismatch summary must not be cached either.
   quotaMode = 'mismatch';
   const mismatchPoll = await bridge.dispatch('/ide-status-summary', { force: false });
   assert.equal(mismatchPoll.syncState, 'mismatch');
   assert.equal(quotaCalls, 2);
 
-  // 4. Healthy fresh summary should be cached and hit on the next poll.
   quotaMode = 'fresh';
   const freshPoll1 = await bridge.dispatch('/ide-status-summary', { force: false });
   assert.equal(freshPoll1.syncState, 'fresh');
@@ -1520,13 +1516,11 @@ test('/ide-status-summary skips caching disconnected and error_fallback summarie
   assert.equal(freshPoll2.quotaSummary, '77%');
   assert.equal(quotaCalls, 3, 'healthy fresh summary should hit cache');
 
-  // 5. Failed forced refresh must evict the previously cached healthy summary.
   quotaMode = 'error';
   const failedForcePoll = await bridge.dispatch('/ide-status-summary', { force: true });
   assert.equal(failedForcePoll.syncState, 'error');
   assert.equal(quotaCalls, 4);
 
-  // 6. Next force:false poll must not serve the evicted pre-error summary.
   quotaMode = 'fresh';
   const recoveredPoll = await bridge.dispatch('/ide-status-summary', { force: false });
   assert.equal(recoveredPoll.syncState, 'fresh');

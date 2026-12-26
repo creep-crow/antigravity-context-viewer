@@ -231,8 +231,7 @@
             const slot = day.quota[poolKey][wk];
             const pendingEst = Number(slot.pendingEstimatedPp) || 0;
             if (pendingEst > 0) {
-              const hadMidnightEst =
-                Boolean(slot.midnightEstimated) || (Boolean(slot.estimated) && pendingEst <= 0);
+              const hadMidnightEst = Boolean(slot.midnightEstimated);
               slot.pp = Number(Math.max(0, (Number(slot.pp) || 0) - pendingEst).toFixed(6));
               slot.pendingEstimatedPp = 0;
               slot.estimated = hadMidnightEst;
@@ -401,14 +400,22 @@
     const mergeSlot = (a, b) => {
       if (!a) return b ? { ...b } : null;
       if (!b) return { ...a };
+      const aMidnight = Boolean(a.midnightEstimated);
+      const bMidnight = Boolean(b.midnightEstimated);
       const aReal = !a.estimated && !(Number(a.pendingEstimatedPp) > 0);
       const bReal = !b.estimated && !(Number(b.pendingEstimatedPp) > 0);
-      if (aReal && !bReal && Number(a.pp || 0) >= Number(b.pp || 0) * 0.5) return { ...a };
-      if (bReal && !aReal && Number(b.pp || 0) >= Number(a.pp || 0) * 0.5) return { ...b };
+      const aReplacesB = aReal && !bReal
+        && (!bMidnight || a.authoritativeFullDayReal === true)
+        && Number(a.pp || 0) >= Number(b.pp || 0) * 0.5;
+      const bReplacesA = bReal && !aReal
+        && (!aMidnight || b.authoritativeFullDayReal === true)
+        && Number(b.pp || 0) >= Number(a.pp || 0) * 0.5;
+      if (aReplacesB) return { ...a };
+      if (bReplacesA) return { ...b };
       const pickB = (Number(b.events || 0) > Number(a.events || 0))
         || (Number(b.events || 0) === Number(a.events || 0) && Number(b.pp || 0) > Number(a.pp || 0));
       const chosen = pickB ? b : a;
-      const midnightEstimated = Boolean(a.midnightEstimated || b.midnightEstimated);
+      const midnightEstimated = Boolean(aMidnight || bMidnight);
       const estimated = Boolean(midnightEstimated || (a.estimated && b.estimated));
       return {
         pp: Number(Math.max(Number(a.pp) || 0, Number(b.pp) || 0).toFixed(6)),

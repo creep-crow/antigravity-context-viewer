@@ -78,7 +78,6 @@ function makeTurn({
     calibrationStore,
     nowMs: nowMs ?? endedAtMs ?? startedAtMs ?? Date.now()
   });
-  // Allow explicitly testing null/empty poolKey or missing timestamps without altering createEstimatedTurnQuotaObservation
   turn.poolKey = poolKey;
   if (startedAtMs === null) turn.startedAtMs = null;
   if (endedAtMs === null) turn.endedAtMs = null;
@@ -158,7 +157,6 @@ test('Reconciler 2A: missing/empty turn.poolKey stays estimated while valid main
   assert.equal(adj5h[0].reconciledCount, 1);
   assert.equal(adj5h[0].realDeltaPp, 10);
 
-  // Known fallback sub-pools (helium, argon, carbon) still merge into shared_gemini_main
   const turnHelium = makeTurn({
     taskId: 't-helium',
     accountScopeKey: 'acct_a',
@@ -299,7 +297,6 @@ test('Reconciler 2B: out-of-window turns stay estimated in normal and crossedRes
   assert.equal(rep5h.excludedInvalidTimestampCount, 1);
   assert.equal(rep5h.excludedOutOfWindowCount, 5);
 
-  // All turns out of window -> zero reconciled, zero calibration updates, zero daily adjustments
   const allOutCal = new Map();
   const allOutRec = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
     prevRealSnap: prevSnap,
@@ -315,7 +312,6 @@ test('Reconciler 2B: out-of-window turns stay estimated in normal and crossedRes
   assert.equal(allOutRec.windowReports['shared_gemini_main:5h'].reconciledCount, 0);
   assert.equal(allOutRec.windowReports['shared_gemini_main:5h'].excludedOutOfWindowCount, 2);
 
-  // crossedReset path: enforce upper nextTs bound and keep post-nextTs turn pending for later snapshot
   const resetAt = t0 + 10 * 60000;
   const resetPrevSnap = buildSnap({
     accountScopeKey: 'acct_r',
@@ -389,7 +385,6 @@ test('Reconciler 2B: out-of-window turns stay estimated in normal and crossedRes
   assert.equal(resetRep5h.excludedAfterNextCount, 1);
   assert.equal(resetRep5h.excludedOutOfWindowCount, 2);
 
-  // Subsequent snapshot must still reconcile the deferred post-nextTs turn
   const laterSnap = buildSnap({
     accountScopeKey: 'acct_r',
     fetchedAtMs: t0 + 30 * 60000,
@@ -433,7 +428,6 @@ test('Reconciler 2C & 2D: unattributed and half-attributed snapshots fail closed
     endedAtMs: t0 + 30000
   });
 
-  // 2C-1: Both snapshots unattributed
   const prevUnattr = buildSnap({ accountScopeKey: null, fetchedAtMs: t0, frac5h: 0.9 });
   const nextUnattr = buildSnap({ accountScopeKey: '', fetchedAtMs: t0 + 60000, frac5h: 0.8 });
   const calBothUnattr = new Map();
@@ -452,7 +446,6 @@ test('Reconciler 2C & 2D: unattributed and half-attributed snapshots fail closed
   assert.equal(resBothUnattr.turns[0].windows['5h'].status, 'estimated');
   assert.equal(resBothUnattr.turns[1].windows['5h'].status, 'estimated');
 
-  // 2C-2: Single next snapshot unattributed (prevRealSnap omitted)
   const resSingleUnattr = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
     prevRealSnap: null,
     nextRealSnap: nextUnattr,
@@ -465,7 +458,6 @@ test('Reconciler 2C & 2D: unattributed and half-attributed snapshots fail closed
   assert.equal(resSingleUnattr.calibrationUpdates.length, 0);
   assert.equal(resSingleUnattr.turns[0].windows['5h'].status, 'estimated');
 
-  // 2D-1: Half-attributed (prev has scope, next missing)
   const prevAttrA = buildSnap({ accountScopeKey: 'acct_a', fetchedAtMs: t0, frac5h: 0.9 });
   const calHalf1 = new Map();
   const resHalf1 = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
@@ -482,7 +474,6 @@ test('Reconciler 2C & 2D: unattributed and half-attributed snapshots fail closed
   assert.equal(calHalf1.size, 0);
   assert.equal(resHalf1.turns[0].windows['5h'].status, 'estimated');
 
-  // 2D-2: Half-attributed (prev missing, next has scope)
   const nextAttrA = buildSnap({ accountScopeKey: 'acct_a', fetchedAtMs: t0 + 60000, frac5h: 0.8 });
   const calHalf2 = new Map();
   const resHalf2 = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
@@ -499,7 +490,6 @@ test('Reconciler 2C & 2D: unattributed and half-attributed snapshots fail closed
   assert.equal(calHalf2.size, 0);
   assert.equal(resHalf2.turns[0].windows['5h'].status, 'estimated');
 
-  // Valid same-account snapshots exclude other-account and unattributed turns and record counts
   const calValid = new Map();
   const resValid = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
     prevRealSnap: prevAttrA,

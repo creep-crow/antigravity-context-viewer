@@ -134,7 +134,7 @@ test('billing center in host settings and profile, Chrome interactions and pixel
     '--no-default-browser-check',
     '--window-size=1200,760',
     `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
   let cdp = null;
   try {
@@ -758,8 +758,6 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       ]
     };
 
-    // Build cycles including a cycle straddling the 30-day cutoff:
-    // cutoff = baseNow - 30 * day; straddleStart = cutoff - 2h, straddleEnd = cutoff + 3h
     const straddleEnd = baseNow - 30 * day + 3 * hour;
     const straddleStart = straddleEnd - 5 * hour;
     const histEnds = [
@@ -805,26 +803,18 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       }
     };
 
-    // Labels: 0:scopeA, 1:scopeB, 2:sess1, 3:Gemini, 4:Claude, 5:High, 6:shared_gemini_main, 7:shared_3p_pool, 8:chat, 9:terminal
     const labels = [scopeA, scopeB, 'sess1', 'Gemini 2.5 Pro', 'Claude 4 Sonnet', 'High', 'shared_gemini_main', 'shared_3p_pool', 'chat', 'terminal'];
-    // Unsorted calls: include calls BEFORE 30-day cutoff inside straddle cycle, and calls in other cycles
     const calls = [
-      // Current 5h cycle (scopeA): 1000 chat (Gemini) + 3000 terminal (Claude)
       [fiveStart + 60 * 60000, 0, 2, 3, 5, 6, 1, 0, 1000, 0, 0.1, 0, 3, 0, 100, 8],
       [fiveStart + 90 * 60000, 0, 2, 4, 5, 6, 1, 0, 3000, 0, 0.3, 0, 4, 0, 100, 9],
-      // Previous 5h cycle (histEnds[0] = fiveStart): 2000 chat (Gemini) + 6000 terminal (Claude)
       [fiveStart - 2 * hour, 0, 2, 4, 5, 6, 1, 0, 6000, 0, 0.6, 0, 4, 0, 100, 9],
       [fiveStart - 4 * hour, 0, 2, 3, 5, 6, 1, 0, 2000, 0, 0.2, 0, 3, 0, 100, 8],
-      // Straddling 30-day boundary cycle: one call BEFORE cutoff (baseNow - 30*day - 1h), one AFTER cutoff (baseNow - 30*day + 1h)
       [straddleStart + hour, 0, 2, 3, 5, 6, 1, 0, 4000, 0, 0.4, 0, 3, 0, 100, 8],
       [straddleEnd - hour, 0, 2, 4, 5, 6, 1, 0, 1000, 0, 0.1, 0, 4, 0, 100, 9],
-      // Weekly historical cycle (weekStart - 7d .. weekStart): 5000 chat (Gemini)
       [weekStart - 2 * day, 0, 2, 3, 5, 6, 1, 0, 5000, 0, 0.5, 0, 3, 0, 100, 8],
-      // Account B call in current 5h cycle: only Claude/terminal
       [fiveStart + 30 * 60000, 1, 2, 4, 5, 6, 1, 0, 9000, 0, 0.9, 0, 4, 0, 100, 9]
     ];
 
-    // Pre-seed reset journal with minute-bucket boundary events (+59s matches, -59s matches, +60s does not)
     const store = new Map();
     const storageKey = 'ag-usage-resets-v1:' + scopeA;
     store.set(storageKey, JSON.stringify({
@@ -859,7 +849,6 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
     const { host, root, listHtmlByKey } = createMinimalBillingHost();
     const inst = api.mount(host);
     try {
-      // Switch to analytics tab
       inst.state.tab = 'analytics';
       inst.render({ force: true });
 
@@ -868,7 +857,6 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       assert.equal(fiveInitial.length, 4, '默认展示 4 条 5H 周期');
       assert.equal(weekInitial.length, 4, '默认展示 4 条 Weekly 周期');
 
-      // First item is open and eagerly rendered; collapsed items are lazy
       assert.equal(fiveInitial[0].expanded, true);
       assert.equal(fiveInitial[0].lazy, false);
       assert.ok(fiveInitial[0].detailHtml.includes('cy-item'), '首项默认展开应立即渲染明细');
@@ -879,14 +867,12 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
         assert.equal(fiveInitial[i].detailHtml, '', '折叠项初始不渲染明细 HTML');
       }
 
-      // Verify minute-bucket boundary matching on histEnds[0] (+59s -> prevRemainingPct=12 -> used=88.0%)
       const byKeyFive = new Map(fiveInitial.map(c => [c.key, c]));
       const k0 = `five|shared_gemini_main:five|${histEnds[0] - 5 * hour}`;
       const k1 = `five|shared_gemini_main:five|${histEnds[1] - 5 * hour}`;
       const k2 = `five|shared_gemini_main:five|${histEnds[2] - 5 * hour}`;
       assert.equal(byKeyFive.get(k0)?.usedText, '88.0%', '+59s 跨分钟桶事件应命中 prevRemainingPct=12 -> 88.0%');
 
-      // Lazy expand k0: 2000 chat (25% of 88% = 22%) + 6000 terminal (75% of 88% = 66%)
       const fake0 = makeFakeCycleButton(k0, false);
       root.dispatchClick(fake0.btn);
       assert.equal(fake0.btn.getAttribute('aria-expanded'), 'true');
@@ -895,7 +881,6 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       assert.match(fake0.panel.innerHTML, /66\.0%/, '展开 k0 后应包含 terminal 75% * 88% = 66.0%');
       assert.match(fake0.panel.innerHTML, /22\.0%/, '展开 k0 后应包含 chat 25% * 88% = 22.0%');
 
-      // Toggle moreFive in place -> exposes k1, k2, straddling 30-day cycle and preserves week cycleItemsByKey
       const moreFiveBtn = {
         dataset: { action: 'moreFive' },
         closest(sel) { return sel === '[data-action]' ? moreFiveBtn : null; }
@@ -909,15 +894,12 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       const straddleCycle = byKeyAll.get(straddleKey);
       assert.ok(straddleCycle, '展开 moreFive 后应包含跨 30 天边界的周期');
 
-      // Expand straddling cycle: 4000 tokens before cutoff + 1000 tokens after cutoff = 80% / 20% split
-      // Snapshot endPct for i=5 is 40 + 5*5 = 65 -> used = 35% -> 28.0% and 7.0%
       const fakeStraddle = makeFakeCycleButton(straddleKey, false);
       root.dispatchClick(fakeStraddle.btn);
       assert.equal(fakeStraddle.panel.hasAttribute('data-lazy-breakdown'), false, '首次展开后应移除 data-lazy-breakdown');
       assert.match(fakeStraddle.panel.innerHTML, /28\.0%/, '跨 30 天边界周期必须计入 cutoff 之前的 4000 token (80% * 35% = 28.0%)');
       assert.match(fakeStraddle.panel.innerHTML, /7\.0%/, '跨 30 天边界周期必须计入 cutoff 之后的 1000 token (20% * 35% = 7.0%)');
 
-      // Collapse -> render (seeds collapsed signature) -> update pre-cutoff row from 4000 to 1000 -> render (hits early return) -> reopen
       root.dispatchClick(fakeStraddle.btn);
       assert.equal(fakeStraddle.btn.getAttribute('aria-expanded'), 'false');
       assert.equal(fakeStraddle.panel.hidden, true);
@@ -932,14 +914,12 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       assert.doesNotMatch(fakeStraddle.panel.innerHTML, /28\.0%/, '重新展开后不得残留旧的 28.0% 明细');
       assert.doesNotMatch(fakeStraddle.panel.innerHTML, /7\.0%/, '重新展开后不得残留旧的 7.0% 明细');
 
-      // Week column lazy expansion still works after patching moreFive in place
       const weekKey1 = weekInitial[1].key;
       const fakeWeek1 = makeFakeCycleButton(weekKey1, false);
       root.dispatchClick(fakeWeek1.btn);
       assert.equal(fakeWeek1.panel.hasAttribute('data-lazy-breakdown'), false);
       assert.ok(fakeWeek1.panel.innerHTML.length > 0, 'moreFive 局部更新不得清空 week 列的 cycleItemsByKey');
 
-      // Switch limitGroup to 'model' -> lazy expansion renders model labels instead of feature labels
       const groupOpt = {
         dataset: { ddPick: 'limitGroup', value: 'model' },
         closest(sel) { return sel === '[data-dd-pick]' ? groupOpt : null; }
@@ -950,7 +930,6 @@ test('limit history indexed pool rows, reset buckets, 30-day boundary straddling
       assert.match(fakeStraddleModel.panel.innerHTML, /Gemini 2\.5/, '切换 limitGroup=model 后懒加载明细应按模型分组');
       assert.match(fakeStraddleModel.panel.innerHTML, /Claude 4/, '切换 limitGroup=model 后懒加载明细应包含 Claude 4');
 
-      // Switch account to scopeB -> rowsByPool and cycleItemsByKey refresh without leaking scopeA rows
       const acctOpt = {
         dataset: { ddPick: 'account', value: scopeB },
         closest(sel) { return sel === '[data-dd-pick]' ? acctOpt : null; }
@@ -1012,7 +991,6 @@ test('limit history scales cleanly across 3 pools, 435 five-hour cycles, and 25,
     const totalRows = 25000;
     const calls = new Array(totalRows);
     for (let i = 0; i < totalRows; i++) {
-      // Deterministic unsorted timestamps across 31 days and 3 pools
       const ts = baseNow - ((i * 107119) % (31 * day));
       const poolIdx = 5 + (i % 3);
       const modelIdx = 2 + (i % 2);
@@ -1057,7 +1035,6 @@ test('limit history scales cleanly across 3 pools, 435 five-hour cycles, and 25,
       assert.equal(rendered[0].lazy, false);
       assert.ok(rendered.slice(1).every(c => c.lazy && c.detailHtml === ''), '除首项外其余折叠周期均应懒加载');
 
-      // Measure repeated limitHistory refreshes (moreFive toggle back and forth uses cached rowsByPool)
       const toggleBtn = {
         dataset: { action: 'moreFive' },
         closest(sel) { return sel === '[data-action]' ? toggleBtn : null; }
@@ -1066,7 +1043,7 @@ test('limit history scales cleanly across 3 pools, 435 five-hour cycles, and 25,
       for (let i = 0; i < 5; i++) {
         inst.state.moreFive = false;
         const t0 = performance.now();
-        root.dispatchClick(toggleBtn); // expands all ~435 cycles via patchListSectionInPlace('moreFive')
+        root.dispatchClick(toggleBtn);
         times.push(performance.now() - t0);
       }
       times.sort((a, b) => a - b);

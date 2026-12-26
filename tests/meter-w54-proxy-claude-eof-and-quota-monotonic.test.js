@@ -2180,7 +2180,11 @@ test('W54-C3: A->B、A->B->A、缓存、身份不符、切换锁错误码优先�
       explicitVerify: true,
       fetchActiveHostSnapshot: async () => await gateNext.promise
     });
-    await assert.rejects(pSyncThrow, /SYNC_FETCHER_BOOM/);
+    const syncErrRes = await pSyncThrow;
+    assert.equal(syncErrRes.ok, false);
+    assert.equal(syncErrRes.status, 'error');
+    assert.equal(syncErrRes.reason, 'host_snapshot_failed');
+    assert.match(String(syncErrRes.error || ''), /SYNC_FETCHER_BOOM/);
     assert.equal(mgr.getAccountRefreshStatus('a@example.com').state, 'refreshing');
     gateNext.resolve({
       ok: true,
@@ -2192,6 +2196,37 @@ test('W54-C3: A->B、A->B->A、缓存、身份不符、切换锁错误码优先�
     const nextRes = await pNext;
     assert.equal(nextRes.ok, true);
     assert.equal(nextRes.fetchedAtMs, T + 8000);
+  }
+
+  {
+    const gateReject = createDeferred();
+    const gateAfterReject = createDeferred();
+    const pAsyncReject = mgr.refreshAccountQuota('a@example.com', {
+      nowMs: T + 8100,
+      fetchActiveHostSnapshot: async () => await gateReject.promise
+    });
+    const pExplicitAfterReject = mgr.refreshAccountQuota('a@example.com', {
+      nowMs: T + 8200,
+      explicitVerify: true,
+      fetchActiveHostSnapshot: async () => await gateAfterReject.promise
+    });
+    gateReject.reject(new Error('ASYNC_FETCHER_BOOM'));
+    const asyncErrRes = await pAsyncReject;
+    assert.equal(asyncErrRes.ok, false);
+    assert.equal(asyncErrRes.status, 'error');
+    assert.equal(asyncErrRes.reason, 'host_snapshot_failed');
+    assert.match(String(asyncErrRes.error || ''), /ASYNC_FETCHER_BOOM/);
+    assert.equal(mgr.getAccountRefreshStatus('a@example.com').state, 'refreshing');
+    gateAfterReject.resolve({
+      ok: true,
+      email: 'a@example.com',
+      identityVerified: true,
+      fetchedAtMs: T + 9000,
+      snapshot: buildMainAndCarbonQuotaSnapshot({ fetchedAtMs: T + 9000, rem5h: 0.78, reset5hIso, rem7d: 0.88, reset7dIso })
+    });
+    const afterRejectRes = await pExplicitAfterReject;
+    assert.equal(afterRejectRes.ok, true);
+    assert.equal(afterRejectRes.fetchedAtMs, T + 9000);
   }
 
   assert.equal(directFetchCalls, 0, '同号旧快照与并发场景均不得触发额外直连请求');

@@ -797,7 +797,6 @@ test('8. missing cache telemetry stays null/unknown while real 0% telemetry repo
     'signature must distinguish unknown null cacheHitPct from real 0%'
   );
 
-  // Verify execution-trace.js renders null cacheHitPct safely without "null" or empty "%"
   const doc = createLightweightDom();
   const sandbox = {
     console,

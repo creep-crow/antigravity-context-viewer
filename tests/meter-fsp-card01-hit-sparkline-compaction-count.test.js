@@ -464,7 +464,6 @@ for (const [label, source, filename] of [
   test(`Card 01 (${label}): hit sparkline includes cache writes and handles zero-input without defaulting to 100%`, () => {
     const { env, packA } = loadPackA(source, filename, 'en');
 
-    // 1. Pure cache-write call: cache=0, fresh=0, wr=120000 -> 0.0%
     const pureWriteHost = env.document.createElement('div');
     env.document.body.appendChild(pureWriteHost);
     const pureWriteCard = packA.mountCard01(
@@ -501,7 +500,6 @@ for (const [label, source, filename] of [
     );
     pureWriteCard.destroy();
 
-    // 2. Mixed cache-read + fresh + cache-write call: cache=50000, fresh=10000, wr=40000 -> 50.0%
     const mixedHost = env.document.createElement('div');
     env.document.body.appendChild(mixedHost);
     const mixedCard = packA.mountCard01(
@@ -535,7 +533,6 @@ for (const [label, source, filename] of [
     );
     mixedCard.destroy();
 
-    // 3. Zero-input call: cache=0, fresh=0, wr=0 -> 0.0% (no 100% or NaN) and compact d3
     const zeroHost = env.document.createElement('div');
     env.document.body.appendChild(zeroHost);
     const zeroCard = packA.mountCard01(
@@ -569,7 +566,6 @@ for (const [label, source, filename] of [
     );
     zeroCard.destroy();
 
-    // 4. Multi-call sparkline series: verify every point independently
     const multiHost = env.document.createElement('div');
     env.document.body.appendChild(multiHost);
     const multiCalls = [

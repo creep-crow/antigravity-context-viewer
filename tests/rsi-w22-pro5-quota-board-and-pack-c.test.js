@@ -1508,9 +1508,7 @@ function createFspCard12PipelineEnv() {
 test('FSP updateData -> buildProtoLiveData -> Card 12: omits missing IPC samples without inventing fallbacks', () => {
   const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
   try {
-    // Initial updateData with no IPC latency
     ctrl.updateData(makePayload());
-    // Second identical updateData hitting the fast-poll equivalent-skip branch with no IPC latency
     ctrl.updateData(makePayload());
     const { liveData, normalized, html } = syncCard12();
 
@@ -1530,7 +1528,6 @@ test('FSP updateData -> buildProtoLiveData -> Card 12: omits missing IPC samples
 test('FSP updateData -> buildProtoLiveData -> Card 12: preserves single and repeated 0ms IPC samples without duplicating', () => {
   const { ctrl, makePayload, syncCard12 } = createFspCard12PipelineEnv();
   try {
-    // Single 0ms IPC sample must produce exactly [0], not [1.2, 1.2]
     ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
     const first = syncCard12();
     assert.equal(first.liveData.ipcLatencyMs, 0);
@@ -1546,7 +1543,6 @@ test('FSP updateData -> buildProtoLiveData -> Card 12: preserves single and repe
     );
     assert.ok(first.html.includes('0.0ms'), 'Card 12 should render genuine 0.0ms IPC latency');
 
-    // Two 0ms IPC samples (second hitting fast-poll skip path) must produce exactly [0, 0], not [1, 1, 1]
     ctrl.updateData(makePayload({ ipcLatencyMs: 0 }));
     const second = syncCard12();
     assert.equal(second.liveData.ipcLatencyMs, 0);
@@ -1571,7 +1567,6 @@ test('FSP updateData -> buildProtoLiveData -> Card 12: preserves exact nonzero I
   try {
     ctrl.updateData(makePayload({ ipcLatencyMs: 2.4 }));
     ctrl.updateData(makePayload({ ipcLatencyMs: 5.7 }), { force: true });
-    // Subsequent update without IPC latency must not append a synthetic reading
     ctrl.updateData(makePayload());
     const { liveData, normalized, html } = syncCard12();
 
@@ -1671,4 +1666,29 @@ test('FSP trange details drawer: preserves real 0.0ms when one channel spikes an
   } finally {
     ctrl.dispose();
   }
+});
+
+test('P2-6 Card 12 normalizeLiveData12 preserves original render sample timestamps without +20ms drift', () => {
+  const packC = require('../src/renderer/fsp-proto/proto-pack-c');
+  const baseTs = 1798321700000;
+  const normPairs = packC.helpers.normalizeLiveData12({
+    ipcSamples: [
+      { tsMs: baseTs - 3000, ipc: 0, frame: 0, seq: 1 },
+      { tsMs: baseTs, ipc: 4.5, frame: 3.2, seq: 2 }
+    ]
+  });
+  const ipcPts = normPairs.samples.filter((s) => s.lane === 0);
+  const renPts = normPairs.samples.filter((s) => s.lane === 1);
+  assert.equal(ipcPts.length, 2);
+  assert.equal(renPts.length, 2);
+  assert.equal(renPts[0].tsMs, ipcPts[0].tsMs, 'render sample timestamp must equal IPC sample timestamp without +20ms shift');
+  assert.equal(renPts[1].tsMs, ipcPts[1].tsMs, 'latest render sample timestamp must stay on exact window boundary');
+  assert.equal(normPairs.clock, baseTs, 'clock must match real sample timestamp rather than shifted render timestamp');
+  assert.equal(ipcPts[0].latencyMs, 0);
+  assert.equal(renPts[0].latencyMs, 0);
+
+  const normEmpty = packC.helpers.normalizeLiveData12({ ipcSamples: [] });
+  assert.equal(normEmpty.latency, null);
+  assert.equal(normEmpty.frameMs, null);
+  assert.equal(normEmpty.samples.length, 0);
 });

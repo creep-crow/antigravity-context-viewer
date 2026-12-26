@@ -887,7 +887,6 @@ test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整
   const r5b = at(2026, 12, 22, 17, 0);
   const r7 = at(2026, 12, 27, 5, 46);
 
-  // 1) Reset reconciliation with post_reset adjustments: 4pp pending + 5pp realDeltaPp => 5pp (not 9pp)
   const sPost = D.createEmptyState();
   D.applyQuotaSnapshot(
     sPost,
@@ -926,7 +925,6 @@ test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整
   assert.equal(postSlot.estimated, false);
   assert.equal(postDay.estimated, false);
 
-  // 2) Reset without adjustments: pending estimate deducted cleanly, prior real pp preserved
   const sNoAdj = D.createEmptyState();
   D.applyQuotaSnapshot(
     sNoAdj,
@@ -945,7 +943,6 @@ test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整
   });
   assert.equal(D.sumQuota(sNoAdj.accounts.B.days['2026-12-22'], '5h').pp, 14);
 
-  // Transient zero reading and stale pre-reset balance must be ignored before deducting pending estimate
   D.applyQuotaSnapshot(
     sNoAdj,
     snap('B', at(2026, 12, 22, 12, 1), 0, 0.8, { reset5: r5b, reset7: r7 })
@@ -965,7 +962,6 @@ test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整
   );
   assert.equal(sNoAdj.accounts.B.days['2026-12-22'].quota.shared_gemini_main['5h'].pp, 14);
 
-  // Genuine post-reset snapshot without adjustments deducts pending estimate back to 10pp
   D.applyQuotaSnapshot(
     sNoAdj,
     snap('B', at(2026, 12, 22, 12, 10), 1.0, 0.8, { reset5: r5b, reset7: r7 })
@@ -977,7 +973,6 @@ test('窗口重置扣除未结算估算：post_reset 对账不复计、无调整
   assert.equal(noAdjSlot.estimated, false);
   assert.equal(noAdjDay.estimated, false);
 
-  // Pure pending estimate without prior real pp clamps to 0 on reset
   const sOnlyEst = D.createEmptyState();
   D.applyQuotaSnapshot(
     sOnlyEst,
@@ -1011,7 +1006,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   const r5b = at(2026, 12, 22, 17, 0);
   const r7 = at(2026, 12, 27, 5, 46);
 
-  // 1) Same-window estimate replacement without midnight split clears estimated to false
   const sSame = D.createEmptyState();
   D.applyQuotaSnapshot(
     sSame,
@@ -1036,7 +1030,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(sameDay.quota.shared_gemini_main['5h'].midnightEstimated, undefined);
   assert.equal(sameDay.estimated, false);
 
-  // 2) Midnight-crossing drop followed by same-day drop, pending estimate, and post-reset reconciliation
   const sMid = D.createEmptyState();
   D.applyQuotaSnapshot(
     sMid,
@@ -1052,7 +1045,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(midDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
   assert.equal(midDay.estimated, true);
 
-  // Subsequent same-day drop must preserve midnight estimation
   D.applyQuotaSnapshot(
     sMid,
     snap('M', at(2026, 12, 22, 1, 0), 0.71, 0.9, { reset5: r5a, reset7: r7 })
@@ -1062,7 +1054,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(midDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
   assert.equal(midDay.estimated, true);
 
-  // Pending estimate + window reset + post_reset adjustment must deduct pending estimate while preserving midnightEstimated
   D.applyEstimatedTurnQuota(sMid, {
     accountKey: 'M',
     poolKey: 'shared_gemini_main',
@@ -1093,7 +1084,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(midDay.quota.shared_gemini_main['5h'].estimated, true);
   assert.equal(midDay.estimated, true);
 
-  // 3) Legacy persisted slot without midnightEstimated retains estimated: true on later same-day drop
   const sLegacy = {
     schemaVersion: 1,
     accounts: {
@@ -1128,7 +1118,6 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(legDay.quota.shared_gemini_main['5h'].midnightEstimated, true);
   assert.equal(legDay.estimated, true);
 
-  // 4) mergeStates preserves midnightEstimated provenance
   const stWithMid = {
     schemaVersion: 1,
     accounts: {
@@ -1171,4 +1160,59 @@ test('跨零点估算标记与临时估算分离：同窗口替换清估算、�
   assert.equal(mergedSlot.estimated, true);
   assert.equal(mergedSlot.midnightEstimated, true);
   assert.equal(merged.accounts.acct_m.days['2026-12-22'].estimated, true);
+
+  const stRealUpdate = {
+    schemaVersion: 1,
+    accounts: {
+      acct_m: {
+        last: {},
+        days: {
+          '2026-12-22': {
+            quota: { shared_gemini_main: { '5h': { pp: 6, events: 2, estimated: false } } },
+            estimated: false,
+            samples: 3,
+            checkpoints: []
+          }
+        }
+      }
+    }
+  };
+  const forwardMerged = D.mergeStates(stWithMid, stRealUpdate, at(2026, 12, 22, 12, 0));
+  const reverseMerged = D.mergeStates(stRealUpdate, stWithMid, at(2026, 12, 22, 12, 0));
+  for (const [label, res] of [['forward', forwardMerged], ['reverse', reverseMerged]]) {
+    const slot = res.accounts.acct_m.days['2026-12-22'].quota.shared_gemini_main['5h'];
+    assert.equal(slot.pp, 6, `${label} merge must preserve higher cumulative pp`);
+    assert.equal(slot.estimated, true, `${label} merge must preserve midnight estimated status`);
+    assert.equal(slot.midnightEstimated, true, `${label} merge must preserve midnightEstimated marker`);
+    assert.equal(res.accounts.acct_m.days['2026-12-22'].estimated, true, `${label} day estimated flag`);
+  }
+
+  const stAuthoritativeReal = {
+    schemaVersion: 1,
+    accounts: {
+      acct_m: {
+        last: {},
+        days: {
+          '2026-12-22': {
+            quota: {
+              shared_gemini_main: {
+                '5h': { pp: 6, events: 2, estimated: false, authoritativeFullDayReal: true }
+              }
+            },
+            estimated: false,
+            samples: 3,
+            checkpoints: []
+          }
+        }
+      }
+    }
+  };
+  const authForward = D.mergeStates(stWithMid, stAuthoritativeReal, at(2026, 12, 22, 12, 0));
+  const authReverse = D.mergeStates(stAuthoritativeReal, stWithMid, at(2026, 12, 22, 12, 0));
+  for (const [label, res] of [['auth-forward', authForward], ['auth-reverse', authReverse]]) {
+    const slot = res.accounts.acct_m.days['2026-12-22'].quota.shared_gemini_main['5h'];
+    assert.equal(slot.pp, 6, `${label} authoritative real replacement pp`);
+    assert.equal(slot.estimated, false, `${label} authoritative real replacement clears estimated`);
+    assert.equal(Boolean(slot.midnightEstimated), false, `${label} authoritative real replacement clears midnightEstimated`);
+  }
 });

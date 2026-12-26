@@ -105,6 +105,7 @@ const TEST_FILES = [
   'tests/meter-sidebar-quick-pin.test.js',
   'tests/meter-host-settings-search.test.js',
   'tests/meter-20-languages.test.js',
+  'tests/meter-wave7c-21langs-rtl-and-contract-gate.test.js',
   'tests/meter-v238-three-layer-maximize.test.js',
   'tests/meter-large-ledger-streaming.test.js',
   'tests/meter-issue192-four-views-studio.test.js',

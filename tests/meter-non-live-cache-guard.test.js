@@ -49,12 +49,10 @@ test('isNonLiveQuotaCacheResult classifies all non-live flags and dataFreshness 
     'lib/meter-accounts.js must reuse the canonical helper from lib/meter-task-quota.js'
   );
 
-  // Null / non-object inputs return false
   assert.equal(taskQuota.isNonLiveQuotaCacheResult(null), false);
   assert.equal(taskQuota.isNonLiveQuotaCacheResult(undefined), false);
   assert.equal(taskQuota.isNonLiveQuotaCacheResult('auto_quota_gated_cache'), false);
 
-  // All non-live boolean flags
   const nonLiveFlags = [
     { fromCacheOnly: true },
     { cacheHit: true },
@@ -74,7 +72,6 @@ test('isNonLiveQuotaCacheResult classifies all non-live flags and dataFreshness 
     );
   }
 
-  // All 8 non-live dataFreshness strings
   const nonLiveFreshness = [
     'auto_quota_gated_cache',
     'collector_ttl_cache',
@@ -98,7 +95,6 @@ test('isNonLiveQuotaCacheResult classifies all non-live flags and dataFreshness 
     );
   }
 
-  // Live payloads (including callers omitting dataFreshness / ok / identityVerified)
   assert.equal(taskQuota.isNonLiveQuotaCacheResult({ pools: [], fetchedAtMs: Date.now() }), false);
   assert.equal(taskQuota.isNonLiveQuotaCacheResult({ ok: true, identityVerified: true }), false);
   assert.equal(
@@ -148,7 +144,6 @@ test('normalizeHostQuotaSnapshot marks gated, TTL, and backoff cache snapshots i
   );
   assert.equal(backoff.isFresh, false);
 
-  // Backward compatibility: live payload without dataFreshness
   const liveNoFreshness = taskQuota.normalizeHostQuotaSnapshot(
     {
       pools: makeQuotaResult(0.8, recentMs).snapshot.pools,
@@ -159,7 +154,6 @@ test('normalizeHostQuotaSnapshot marks gated, TTL, and backoff cache snapshots i
   );
   assert.equal(liveNoFreshness.isFresh, true);
 
-  // Stale threshold (180s) preserved
   const staleLive = taskQuota.normalizeHostQuotaSnapshot(makeQuotaResult(0.8, nowMs - 180_001), {
     nowMs
   });
@@ -170,11 +164,9 @@ test('createTaskQuotaTracker keeps completed task pending_sync on cached snapsho
   const t0 = 1_770_000_000_000;
   const tracker = taskQuota.createTaskQuotaTracker();
 
-  // Live baseline at 0.80
   const baseSnap = tracker.recordSnapshot(makeQuotaResult(0.8, t0), { nowMs: t0 });
   assert.equal(baseSnap.isFresh, true);
 
-  // Task runs and finishes
   tracker.beginTask({
     taskId: 'task-1',
     sessionId: 'sess-1',
@@ -187,7 +179,6 @@ test('createTaskQuotaTracker keeps completed task pending_sync on cached snapsho
     nowMs: t0 + 5000
   });
 
-  // auto_quota_gated_cache at 0.80 arrives -> must NOT settle to observed_zero
   const gatedSnap = tracker.recordSnapshot(
     makeQuotaResult(0.8, t0 + 6000, {
       ok: true,
@@ -203,7 +194,6 @@ test('createTaskQuotaTracker keeps completed task pending_sync on cached snapsho
   assert.equal(taskState.windows['5h'].settled, false);
   assert.equal(taskState.windows['5h'].status, 'pending_sync');
 
-  // collector_ttl_cache and backoff_cached at 0.80 also must NOT settle
   tracker.recordSnapshot(
     makeQuotaResult(0.8, t0 + 7000, {
       ok: true,
@@ -225,7 +215,6 @@ test('createTaskQuotaTracker keeps completed task pending_sync on cached snapsho
   assert.equal(taskState.windows['5h'].settled, false);
   assert.equal(taskState.windows['5h'].status, 'pending_sync');
 
-  // Subsequent live snapshot at 0.75 settles task as observed with deltaPp: 5
   const liveSnap = tracker.recordSnapshot(makeQuotaResult(0.75, t0 + 10000), { nowMs: t0 + 10000 });
   assert.equal(liveSnap.isFresh, true);
 
@@ -480,7 +469,6 @@ test('renderer updates quota bar on gated/TTL-cached payloads without calling in
   assert.ok(api, 'renderer API must mount');
 
   try {
-    // 1. Live snapshot at 0.80 seeds tracker and displayed quota bar
     nextGetQuotaPayload = makeQuotaResult(0.8, t0, { dataFreshness: 'host_default' });
     await api.refreshQuotaForTest(false, {
       source: 'auto_poll',
@@ -498,7 +486,6 @@ test('renderer updates quota bar on gated/TTL-cached payloads without calling in
       'live snapshot must invoke ingestRendererQuotaSnapshot'
     );
 
-    // 2. Gated cache payload at 0.78 updates displayed quota bar but skips ingestRendererQuotaSnapshot
     nextGetQuotaPayload = makeQuotaResult(0.78, t0 + 2000, {
       ok: true,
       gated: true,
@@ -526,7 +513,6 @@ test('renderer updates quota bar on gated/TTL-cached payloads without calling in
       'gated cache must not call ingestRendererQuotaSnapshot'
     );
 
-    // 3. Sidecar TTL-cached payload updates displayed quota bar but skips ingestRendererQuotaSnapshot
     api.applySidecarQuotaSnapshot(
       makeQuotaResult(0.77, t0 + 3000, {
         ok: true,
@@ -560,23 +546,19 @@ test('single canonical non-live cache predicate across accounts, collector, and 
   const rendererMainSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
   const builtRendererSrc = fs.readFileSync(path.join(ROOT, 'lib', 'meter-renderer.js'), 'utf8');
 
-  // lib/meter-accounts.js imports shared helper and has no duplicate definition
   assert.ok(
     accountsSrc.includes("const { isNonLiveQuotaCacheResult } = require('./meter-task-quota');")
   );
   assert.equal(accountsSrc.includes('function isNonLiveQuotaCacheResult('), false);
 
-  // lib/meter-collector.js guards recordFreshQuotaForLedger with isNonLiveQuotaCacheResult
   assert.ok(
     collectorSrc.includes(
       'if (!out?.identityVerified || !out.ok || isNonLiveQuotaCacheResult(out)) return;'
     ),
     'recordFreshQuotaForLedger must reject non-live payloads via isNonLiveQuotaCacheResult'
   );
-  // Preserves ok: Boolean(cachedSnap) for auto_quota_gated_cache
   assert.ok(collectorSrc.includes('ok: Boolean(cachedSnap),'));
 
-  // src/renderer/main.js delegates to window.__AGTaskQuota.isNonLiveQuotaCacheResult and guards all 3 sites
   assert.ok(rendererMainSrc.includes('function isRendererNonLiveQuotaPayload(payload)'));
   assert.ok(rendererMainSrc.includes('tq.isNonLiveQuotaCacheResult(payload)'));
   assert.ok(rendererMainSrc.includes('if (isRendererNonLiveQuotaPayload(payload)) return null;'));
@@ -596,7 +578,6 @@ test('single canonical non-live cache predicate across accounts, collector, and 
     )
   );
 
-  // Built lib/meter-renderer.js includes the updated shared helper and guards
   assert.ok(builtRendererSrc.includes('isNonLiveQuotaCacheResult'));
   assert.ok(builtRendererSrc.includes('function isRendererNonLiveQuotaPayload(payload)'));
   assert.ok(
