@@ -1738,5 +1738,63 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   );
   assert.equal(drawerEl.classList.contains('fsp-float'), false);
 
+  // 8d) 1px CSS width-band transitions (579->580 sm->md, 979->980 md->lg) with drawer open and 20px inset:
+  //     verify both rendered data-fsp-w and wouldCrossDragBreakpoint() on hide-before-release and hidden resume
+  for (const [startW, endW, startBand, endBand] of [
+    [579, 580, 'sm', 'md'],
+    [979, 980, 'md', 'lg']
+  ]) {
+    advanceTime(200);
+    simulatedPanelWidth = startW;
+    ctrl.layout(false);
+    flushFrames(2, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      startBand,
+      `${startW}px panel (${startW - 20}px stage) must start at data-fsp-w=${startBand}`
+    );
+    assert.equal(
+      ctrl.wouldCrossDragBreakpoint(startW, endW),
+      true,
+      `wouldCrossDragBreakpoint(${startW}, ${endW}) must detect ${startBand}->${endBand} band crossing`
+    );
+
+    // Drag startW -> endW with 2 frames per step, hide before release, then show and resume
+    runGuardedDragStep(startW, startW);
+    runGuardedDragStep(startW, endW);
+    panelEl.hidden = true;
+    ctrl.setVisible(false);
+    flushFrames(30, 16);
+    panelEl.hidden = false;
+    ctrl.setVisible(true);
+    flushFrames(50, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      endBand,
+      `${startW}->${endW} hide-before-release + resume must update data-fsp-w to ${endBand}`
+    );
+    assert.equal(ctrl.getState().motionMode, 'stopped');
+    assert.equal(ctrl.getState().motionFrameCount, 0);
+
+    // Pure hidden 1px band crossing reconciled by resumeVisible()
+    advanceTime(200);
+    simulatedPanelWidth = startW;
+    ctrl.layout(false);
+    flushFrames(2, 16);
+    assert.equal(rootEl.getAttribute('data-fsp-w'), startBand);
+    panelEl.hidden = true;
+    ctrl.setVisible(false);
+    simulatedPanelWidth = endW;
+    flushFrames(30, 16);
+    panelEl.hidden = false;
+    ctrl.setVisible(true);
+    flushFrames(50, 16);
+    assert.equal(
+      rootEl.getAttribute('data-fsp-w'),
+      endBand,
+      `hidden ${startW}->${endW} + resumeVisible must update data-fsp-w to ${endBand}`
+    );
+  }
+
   ctrl.dispose();
 });

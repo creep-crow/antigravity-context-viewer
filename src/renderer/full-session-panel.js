@@ -10740,8 +10740,10 @@
       const sc = fb.querySelector('.fsp-scopes');
       const cntEl = fb.querySelector('.fsp-cnt');
       const qInp = qs('#fsp-q');
+      const stageEl = qs('#fsp-stage');
       const panelW = Math.round(rootEl?.clientWidth || fb.clientWidth || getPanelEl()?.clientWidth || 720);
-      const wBand = resolvePanelWidthBand(panelW);
+      const bandW = Math.round(stageEl?.clientWidth || panelW);
+      const wBand = resolvePanelWidthBand(bandW);
       if (rootEl) rootEl.setAttribute('data-fsp-w', wBand);
 
       const fullPh = tr('fsp.search.placeholder');
@@ -12806,7 +12808,14 @@
           contentW = Math.max(260, rawGridW > 0 ? rawGridW : (stageW - drawerDocked - (st.lastStagePadX || 0)));
         }
         const previewTier = pickPanoramaTier(contentW, st.curTier);
-        if (st.lastLayoutWidth != null && previewTier === st.curTier && Math.abs(st.lastLayoutWidth - contentW) < 4) {
+        const previewBand = resolvePanelWidthBand(Math.round(stageW || contentW));
+        const curBand = root.getAttribute('data-fsp-w');
+        if (
+          st.lastLayoutWidth != null
+          && previewTier === st.curTier
+          && curBand === previewBand
+          && Math.abs(st.lastLayoutWidth - contentW) < 4
+        ) {
           return null;
         }
       } else {
@@ -16910,20 +16919,31 @@
           didWork = true;
         }
       }
+      const stage = qs('#fsp-stage');
       const measuredW = Math.round(
         (grid && grid.clientWidth)
         || (root && root.clientWidth)
         || (panelEl && panelEl.clientWidth)
         || 0
       );
+      const measuredStageW = Math.round(
+        (stage && stage.clientWidth)
+        || (panelEl && panelEl.clientWidth)
+        || (root && root.clientWidth)
+        || measuredW
+        || 0
+      );
       const nextTierOnResume = measuredW > 0 ? pickPanoramaTier(measuredW, st.curTier) : st.curTier;
       const tierDrifted = Boolean(measuredW > 0 && st.curTier && nextTierOnResume !== st.curTier);
+      const curBandOnResume = root ? root.getAttribute('data-fsp-w') : null;
+      const nextBandOnResume = measuredStageW > 0 ? resolvePanelWidthBand(measuredStageW) : curBandOnResume;
+      const bandDrifted = Boolean(measuredStageW > 0 && nextBandOnResume && nextBandOnResume !== curBandOnResume);
       const widthDrifted = measuredW > 0 && st.lastLayoutWidth != null && Math.abs(measuredW - st.lastLayoutWidth) > 2;
       const hasDeferredCards = Boolean(
         st.hasPendingDeferredMounts
         || Object.values(st.cardEls).some((elCard) => elCard && elCard.style.display !== 'none' && elCard._fspDeferredPaint)
       );
-      if (widthDrifted || tierDrifted || drawerDockChanged || hasDeferredCards) {
+      if (widthDrifted || tierDrifted || bandDrifted || drawerDockChanged || hasDeferredCards) {
         st.hasPendingDeferredMounts = false;
         layout(false, false, opts && opts.deferOffscreen ? { deferOffscreen: true } : null);
         didWork = true;
@@ -16969,6 +16989,7 @@
         return true;
       }
       const inset = Number.isFinite(st.lastPanelToGridInset) ? Number(st.lastPanelToGridInset) : 14;
+      const padX = Number.isFinite(st.lastStagePadX) ? Number(st.lastStagePadX) : 0;
       const prevDocked = st.drawerOpen && prevPanelW >= 1080 ? 416 : 0;
       const nextDocked = st.drawerOpen && nextPanelW >= 1080 ? 416 : 0;
       const prevContentW = Math.max(0, Math.round(prevPanelW - prevDocked - inset));
@@ -16976,7 +16997,12 @@
       if (pickPanoramaTier(prevContentW, st.curTier) !== pickPanoramaTier(nextContentW, st.curTier)) {
         return true;
       }
-      if (resolvePanelWidthBand(prevContentW) !== resolvePanelWidthBand(nextContentW)) {
+      const prevStageW = Math.max(0, Math.round(prevContentW + prevDocked + padX));
+      const nextStageW = Math.max(0, Math.round(nextContentW + nextDocked + padX));
+      if (
+        resolvePanelWidthBand(prevContentW) !== resolvePanelWidthBand(nextContentW)
+        || resolvePanelWidthBand(prevStageW) !== resolvePanelWidthBand(nextStageW)
+      ) {
         return true;
       }
       return false;

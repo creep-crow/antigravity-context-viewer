@@ -693,7 +693,8 @@ const hasWindowsMediaFfi = (() => {
   }
 })();
 
-test('R14-04 P1: Windows directory scan fails closed to selected image when SystemRoot helper is unavailable and recovers immediately', async (t) => {
+test('R14-04 P1: Windows directory scan fails closed to selected image on one-shot ENOENT helper spawn and recovers immediately', async (t) => {
+  const childProcess = require('node:child_process');
   const smallDir = makeTmpDir('ag-w14-win-fallback-');
   t.after(() => rmDirSafe(smallDir));
   const imgA = path.join(smallDir, 'a.png');
@@ -701,33 +702,39 @@ test('R14-04 P1: Windows directory scan fails closed to selected image when Syst
   fs.writeFileSync(imgA, 'x');
   fs.writeFileSync(imgB, 'y');
 
-  const prevSystemRoot = process.env.SystemRoot;
-  const prevUpperSystemRoot = process.env.SYSTEMROOT;
+  const realSpawn = childProcess.spawn;
+  let stubCalls = 0;
+  childProcess.spawn = function oneShotEnoentSpawn(...args) {
+    if (stubCalls === 0) {
+      stubCalls += 1;
+      const err = new Error('spawn ENOENT');
+      err.code = 'ENOENT';
+      throw err;
+    }
+    return realSpawn.apply(this, args);
+  };
   try {
-    process.env.SystemRoot = 'Z:\\NonExistentWindowsRootForTest';
-    process.env.SYSTEMROOT = 'Z:\\NonExistentWindowsRootForTest';
     const fallbackRes = await listSiblingMedia(imgA);
     assert.equal(fallbackRes.ok, true);
     if (process.platform === 'win32' && !hasWindowsMediaFfi) {
+      assert.equal(stubCalls, 1, 'one-shot ENOENT spawn stub must run once on non-FFI Windows');
       assert.deepEqual(
         fallbackRes.items.map((i) => i.name),
         ['a.png']
       );
       assert.equal(fallbackRes.index, 0);
     } else {
+      assert.equal(stubCalls, 0, 'POSIX and FFI-capable Windows must not spawn fallback helper');
       assert.deepEqual(
         fallbackRes.items.map((i) => i.name),
         ['a.png', 'b.png']
       );
     }
   } finally {
-    if (prevSystemRoot === undefined) delete process.env.SystemRoot;
-    else process.env.SystemRoot = prevSystemRoot;
-    if (prevUpperSystemRoot === undefined) delete process.env.SYSTEMROOT;
-    else process.env.SYSTEMROOT = prevUpperSystemRoot;
+    childProcess.spawn = realSpawn;
   }
 
-  // Immediate recovery after restoring SystemRoot must return both files without waiting for cache TTL
+  // Immediate recovery after helper recovers must return both files without waiting for cache TTL
   const recoveredRes = await listSiblingMedia(imgB);
   assert.equal(recoveredRes.ok, true);
   assert.deepEqual(
@@ -737,7 +744,7 @@ test('R14-04 P1: Windows directory scan fails closed to selected image when Syst
   assert.equal(recoveredRes.index, 1);
 });
 
-test('R14-04 P1: oversized 4,005-file directory scan runs in a single opendir pass', async (t) => {
+test('R14-04 P1: oversized 4,005-file directory scan shares in-flight bounded result across concurrent identical calls and keeps retries uncached', async (t) => {
   const bigDir = makeTmpDir('ag-w14-bigdir-');
   t.after(() => rmDirSafe(bigDir));
   for (let i = 0; i < 4005; i += 1) {
@@ -752,13 +759,28 @@ test('R14-04 P1: oversized 4,005-file directory scan runs in a single opendir pa
     return originalOpendir.apply(this, args);
   };
   try {
-    const bigRes = await listSiblingMedia(targetFile, { maxItems: 500 });
-    assert.equal(bigRes.ok, true);
-    assert.equal(bigRes.truncated, true);
-    assert.equal(bigRes.items.length, 500);
-    assert.equal(bigRes.items[bigRes.index].name, 'frame_4004.png');
-    assert.equal(bigRes.items[0].name, 'frame_3505.png');
-    assert.equal(opendirCount, 1);
+    const concurrentResults = await Promise.all(
+      Array.from({ length: 6 }, () => listSiblingMedia(targetFile, { maxItems: 500 }))
+    );
+    assert.equal(
+      opendirCount,
+      1,
+      `6 identical concurrent 4,005-file scans must share 1 opendir pass, got ${opendirCount}`
+    );
+    for (const bigRes of concurrentResults) {
+      assert.equal(bigRes.ok, true);
+      assert.equal(bigRes.truncated, true);
+      assert.equal(bigRes.items.length, 500);
+      assert.equal(bigRes.items[bigRes.index].name, 'frame_4004.png');
+      assert.equal(bigRes.items[0].name, 'frame_3505.png');
+    }
+
+    // Subsequent retry must remain uncached for oversized directories
+    const retryRes = await listSiblingMedia(targetFile, { maxItems: 500 });
+    assert.equal(retryRes.ok, true);
+    assert.equal(retryRes.truncated, true);
+    assert.equal(retryRes.items.length, 500);
+    assert.equal(opendirCount, 2, 'subsequent oversized retry must remain uncached');
   } finally {
     fs.promises.opendir = originalOpendir;
   }

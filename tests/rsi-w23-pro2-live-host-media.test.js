@@ -866,6 +866,68 @@ test(
         'immediate retry after stdout EIO must recover all 45 visible items'
       );
       assert.equal(stdoutRecoveredRes.index, 44);
+
+      // 6 simultaneous identical calls when the helper fails must share 1 opendir + 1 spawn,
+      // let all waiters fall back to their selected file, and keep subsequent retry uncached
+      const concFailDir = path.join(dir, 'concurrent-helper-failure');
+      fs.mkdirSync(concFailDir);
+      const cf1 = path.join(concFailDir, 'pic_1.png');
+      const cf2 = path.join(concFailDir, 'pic_2.png');
+      fs.writeFileSync(cf1, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+      fs.writeFileSync(cf2, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+      let concOpendir = 0;
+      let concSpawn = 0;
+      const realOpendirConc = fs.promises.opendir;
+      const realSpawnConc = childProcess.spawn;
+      fs.promises.opendir = function patchedOpendirConc(...args) {
+        concOpendir += 1;
+        return realOpendirConc.apply(this, args);
+      };
+      childProcess.spawn = function patchedSpawnConc() {
+        concSpawn += 1;
+        const fake = new EventEmitter();
+        fake.stdout = new EventEmitter();
+        fake.stdout.setEncoding = () => {};
+        fake.stdin = new EventEmitter();
+        fake.stdin.write = () => true;
+        fake.stdin.end = () => {};
+        fake.kill = () => {};
+        setTimeout(() => fake.emit('close', 1), 25);
+        return fake;
+      };
+      try {
+        const failedBatch = await Promise.all(
+          Array.from({ length: 6 }, () => listSiblingMedia(cf1, { maxItems: 500 }))
+        );
+        assert.equal(
+          concOpendir,
+          1,
+          `6 concurrent calls on helper failure must run 1 opendir, got ${concOpendir}`
+        );
+        assert.equal(
+          concSpawn,
+          1,
+          `6 concurrent calls on helper failure must run 1 helper spawn, got ${concSpawn}`
+        );
+        for (const r of failedBatch) {
+          assert.equal(r.ok, true);
+          assert.deepEqual(
+            r.items.map((x) => x.name),
+            ['pic_1.png']
+          );
+          assert.equal(r.index, 0);
+        }
+      } finally {
+        fs.promises.opendir = realOpendirConc;
+        childProcess.spawn = realSpawnConc;
+      }
+      const concRecovered = await listSiblingMedia(cf2);
+      assert.equal(concRecovered.ok, true);
+      assert.deepEqual(
+        concRecovered.items.map((x) => x.name),
+        ['pic_1.png', 'pic_2.png']
+      );
+      assert.equal(concRecovered.index, 1);
     }
   }
 );
