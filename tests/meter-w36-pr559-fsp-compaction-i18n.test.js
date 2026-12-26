@@ -68,10 +68,12 @@ test('PR #559 FSP compaction i18n: strict i18n audit passes with zero bare Chine
 });
 
 test('PR #559 FSP compaction i18n: layoutCompactionBandLabels aggregates dense markers into ×N badge and degrades cleanly on narrow width', () => {
-  const packASrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'), 'utf8');
-  const match = packASrc.match(/function layoutCompactionBandLabels\([\s\S]*?\n  \}/);
-  assert.ok(match, 'layoutCompactionBandLabels must exist in proto-pack-a.js');
-  const layoutFn = new Function(`${match[0]}; return layoutCompactionBandLabels;`)();
+  const { layoutCompactionBandLabels: layoutFn } = require('../src/renderer/fsp-proto/proto-pack-a.js');
+  assert.equal(
+    typeof layoutFn,
+    'function',
+    'layoutCompactionBandLabels must be exported by proto-pack-a.js'
+  );
 
   const denseItems = Array.from({ length: 14 }, (_, idx) => ({
     anchorX: 62 + idx * 18,

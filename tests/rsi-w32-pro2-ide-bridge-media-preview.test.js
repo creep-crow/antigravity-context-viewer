@@ -43,10 +43,15 @@ function makeTempDir(prefix) {
 
 function rmDirSafe(dir) {
   try {
-    const target = process.platform === 'win32' && !dir.startsWith('\\\\?\\') ? '\\\\?\\' + path.win32.resolve(dir) : dir;
+    const target =
+      process.platform === 'win32' && !dir.startsWith('\\\\?\\')
+        ? '\\\\?\\' + path.win32.resolve(dir)
+        : dir;
     fs.rmSync(target, { recursive: true, force: true });
   } catch {
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
@@ -72,7 +77,9 @@ function postBridgeJson(baseUrl, routePath, body, headers = {}) {
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           let json = null;
-          try { json = JSON.parse(text); } catch { }
+          try {
+            json = JSON.parse(text);
+          } catch {}
           resolve({ status: res.statusCode, headers: res.headers, text, json });
         });
       }
@@ -131,7 +138,9 @@ test('R32-03a: createIdeBridge forwards sandbox stateDir/homeDir/agDir to every 
     stateDir,
     homeDir,
     daemonDir,
-    discoverLiveDaemonHubs: () => [{ origin: mockOrigin, pid: 43219, csrfToken: 'tok-r32', mtimeMs: 1 }],
+    discoverLiveDaemonHubs: () => [
+      { origin: mockOrigin, pid: 43219, csrfToken: 'tok-r32', mtimeMs: 1 }
+    ],
     inspectProcessCommandLines: async () => new Map([[43219, 'agy.exe --hub']]),
     connect: async () => ({
       origin: mockOrigin,
@@ -338,29 +347,37 @@ test('R32-03a: createIdeBridge forwards sandbox stateDir/homeDir/agDir to every 
     text: 'Sandbox isolated rule'
   });
   assert.equal(savePi.ok, true);
-  const sandboxRuleFile = path.join(realHome, '.gemini', 'config', 'rules', 'context-viewer-reply-preferences.md');
+  const sandboxRuleFile = path.join(
+    realHome,
+    '.gemini',
+    'config',
+    'rules',
+    'context-viewer-reply-preferences.md'
+  );
   assert.equal(fs.existsSync(sandboxRuleFile), true);
   const readPi = await realBridge.dispatch('/personal-instructions', { action: 'read' });
   assert.equal(readPi.ok, true);
   assert.equal(readPi.text, 'Sandbox isolated rule');
 
   const recRes = await realBridge.dispatch('/record-calls', {
-    calls: [{
-      callId: 'r32-real-call-001',
-      cascadeId: sessionId,
-      model: 'gemini-4-neon:high',
-      inputTokens: 120,
-      outputTokens: 80,
-      totalTokens: 200,
-      timestampMs: Date.now(),
-      source: 'ide'
-    }]
+    calls: [
+      {
+        callId: 'r32-real-call-001',
+        cascadeId: sessionId,
+        model: 'gemini-4-neon:high',
+        inputTokens: 120,
+        outputTokens: 80,
+        totalTokens: 200,
+        timestampMs: Date.now(),
+        source: 'ide'
+      }
+    ]
   });
   assert.equal(recRes.ok, true);
   assert.equal(recRes.changed, true);
   assert.equal(
-    fs.existsSync(path.join(realState, 'pricing_ledger_v1.json'))
-      || fs.existsSync(path.join(realState, 'pricing_ledger_v1.sqlite')),
+    fs.existsSync(path.join(realState, 'pricing_ledger_v1.json')) ||
+      fs.existsSync(path.join(realState, 'pricing_ledger_v1.sqlite')),
     true
   );
 
@@ -419,7 +436,10 @@ test('R32-03b: locked createIdeBridge rejects payload attempts to override state
   assert.equal(launchCalls[0].stateDir, lockedStateDir);
   assert.equal(launchCalls[0].homeDir, lockedHomeDir);
   assert.equal(launchCalls[0].agDir, lockedStateDir);
-  assert.equal(launchCalls[0].cliProfilesDir, path.join(lockedHomeDir, '.gemini', 'antigravity-cli', 'profiles'));
+  assert.equal(
+    launchCalls[0].cliProfilesDir,
+    path.join(lockedHomeDir, '.gemini', 'antigravity-cli', 'profiles')
+  );
 
   const homeOnlyCalls = [];
   const homeOnlyBridge = createIdeBridge({
@@ -484,7 +504,9 @@ test('R32-04a: vscode-webview://, originless bridge calls, and IPv6 [::1] video 
   assert.equal(wvSlice.kind, 'video');
   t.after(() => releaseMediaTicket(wvSlice.ticket));
 
-  const wvWithOrigin = await fetch(wvSlice.url, { headers: { Origin: webviewOrigin, Range: 'bytes=4-11' } });
+  const wvWithOrigin = await fetch(wvSlice.url, {
+    headers: { Origin: webviewOrigin, Range: 'bytes=4-11' }
+  });
   assert.equal(wvWithOrigin.status, 206);
   assert.equal(wvWithOrigin.headers.get('access-control-allow-origin'), webviewOrigin);
   assert.equal(await wvWithOrigin.text(), 'ftypisom');
@@ -493,10 +515,22 @@ test('R32-04a: vscode-webview://, originless bridge calls, and IPv6 [::1] video 
   assert.equal(wvWithoutOrigin.status, 206);
   assert.equal(await wvWithoutOrigin.text(), 'ftypisom');
 
-  assert.equal((await fetch(wvSlice.url, { headers: { Origin: 'http://evil.example' } })).status, 403);
-  assert.equal((await fetch(wvSlice.url, { headers: { Origin: 'https://evil.example' } })).status, 403);
-  assert.equal((await fetch(wvSlice.url, { headers: { Origin: 'vscode-webview://other-webview' } })).status, 403);
-  assert.equal((await fetch(wvSlice.url + 'tampered', { headers: { Origin: webviewOrigin } })).status, 403);
+  assert.equal(
+    (await fetch(wvSlice.url, { headers: { Origin: 'http://evil.example' } })).status,
+    403
+  );
+  assert.equal(
+    (await fetch(wvSlice.url, { headers: { Origin: 'https://evil.example' } })).status,
+    403
+  );
+  assert.equal(
+    (await fetch(wvSlice.url, { headers: { Origin: 'vscode-webview://other-webview' } })).status,
+    403
+  );
+  assert.equal(
+    (await fetch(wvSlice.url + 'tampered', { headers: { Origin: webviewOrigin } })).status,
+    403
+  );
 
   const evilDenied = await readLocalMediaSlice(videoFile, { origin: 'https://evil.example' });
   assert.equal(evilDenied.ok, true);
@@ -524,17 +558,43 @@ test('R32-04a: vscode-webview://, originless bridge calls, and IPv6 [::1] video 
   assert.equal(wvHttpRes.json.kind, 'video');
   t.after(() => releaseMediaTicket(wvHttpRes.json.ticket));
   assert.equal((await fetch(wvHttpRes.json.url, { headers: { Range: 'bytes=4-7' } })).status, 206);
-  assert.equal((await fetch(wvHttpRes.json.url, { headers: { Origin: 'http://evil.example' } })).status, 403);
+  assert.equal(
+    (await fetch(wvHttpRes.json.url, { headers: { Origin: 'http://evil.example' } })).status,
+    403
+  );
 
   const originlessDirect = await bridge.dispatch('/read-local-media', { path: videoFile });
   assert.equal(originlessDirect.ok, true);
   assert.equal(originlessDirect.kind, 'video');
   t.after(() => releaseMediaTicket(originlessDirect.ticket));
-  assert.equal((await fetch(originlessDirect.url, { headers: { Range: 'bytes=4-11' } })).status, 206);
-  assert.equal((await fetch(originlessDirect.url, { headers: { Origin: 'vscode-webview://ag-ext-webview-03', Range: 'bytes=4-7' } })).status, 206);
-  assert.equal((await fetch(originlessDirect.url, { headers: { Origin: 'http://127.0.0.1:4488', Range: 'bytes=4-7' } })).status, 206);
-  assert.equal((await fetch(originlessDirect.url, { headers: { Origin: 'http://evil.example' } })).status, 403);
-  assert.equal((await fetch(originlessDirect.url, { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal(
+    (await fetch(originlessDirect.url, { headers: { Range: 'bytes=4-11' } })).status,
+    206
+  );
+  assert.equal(
+    (
+      await fetch(originlessDirect.url, {
+        headers: { Origin: 'vscode-webview://ag-ext-webview-03', Range: 'bytes=4-7' }
+      })
+    ).status,
+    206
+  );
+  assert.equal(
+    (
+      await fetch(originlessDirect.url, {
+        headers: { Origin: 'http://127.0.0.1:4488', Range: 'bytes=4-7' }
+      })
+    ).status,
+    206
+  );
+  assert.equal(
+    (await fetch(originlessDirect.url, { headers: { Origin: 'http://evil.example' } })).status,
+    403
+  );
+  assert.equal(
+    (await fetch(originlessDirect.url, { headers: { Origin: 'https://evil.example' } })).status,
+    403
+  );
 
   resetIpv6LoopbackProbeCacheForTest();
   const ipv6Origin = 'http://[::1]:4488';
@@ -548,10 +608,15 @@ test('R32-04a: vscode-webview://, originless bridge calls, and IPv6 [::1] video 
   assert.equal(v6FallbackSlice.kind, 'video');
   t.after(() => releaseMediaTicket(v6FallbackSlice.ticket));
   assert.match(v6FallbackSlice.url, /^http:\/\/127\.0\.0\.1:\d+\/media\/[0-9a-f]{64}$/);
-  const v6FallbackFetch = await fetch(v6FallbackSlice.url, { headers: { Origin: ipv6Origin, Range: 'bytes=4-11' } });
+  const v6FallbackFetch = await fetch(v6FallbackSlice.url, {
+    headers: { Origin: ipv6Origin, Range: 'bytes=4-11' }
+  });
   assert.equal(v6FallbackFetch.status, 206);
   assert.equal(await v6FallbackFetch.text(), 'ftypisom');
-  assert.equal((await fetch(v6FallbackSlice.url, { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal(
+    (await fetch(v6FallbackSlice.url, { headers: { Origin: 'https://evil.example' } })).status,
+    403
+  );
   releaseMediaTicket(v6FallbackSlice.ticket);
 
   resetIpv6LoopbackProbeCacheForTest();
@@ -588,7 +653,12 @@ test('R32-04a: vscode-webview://, originless bridge calls, and IPv6 [::1] video 
     assert.match(v6NativeSlice.url, /^http:\/\/127\.0\.0\.1:\d+\/media\/[0-9a-f]{64}$/);
   }
 
-  const originlessHelperRes = await handleMediaRequest('/read-local-media', { path: videoFile }, '', { allowOriginless: true });
+  const originlessHelperRes = await handleMediaRequest(
+    '/read-local-media',
+    { path: videoFile },
+    '',
+    { allowOriginless: true }
+  );
   assert.equal(originlessHelperRes.ok, true);
   assert.equal(originlessHelperRes.kind, 'video');
   releaseMediaTicket(originlessHelperRes.ticket);
@@ -602,7 +672,8 @@ test('R32-04b: sibling media listing spawns zero child processes, supports >260 
   for (let i = 0; i < 6; i += 1) {
     deepDir = path.join(deepDir, `nested_dir_${i}_${'x'.repeat(42)}`);
   }
-  const mkdirTarget = process.platform === 'win32' ? '\\\\?\\' + path.win32.resolve(deepDir) : deepDir;
+  const mkdirTarget =
+    process.platform === 'win32' ? '\\\\?\\' + path.win32.resolve(deepDir) : deepDir;
   fs.mkdirSync(mkdirTarget, { recursive: true });
 
   const fileA = path.join(deepDir, 'frame_01.png');
@@ -661,7 +732,10 @@ test('R32-04b: sibling media listing spawns zero child processes, supports >260 
   try {
     const longList = await listSiblingMedia(fileA);
     assert.equal(longList.ok, true);
-    assert.deepEqual(longList.items.map(x => x.name), ['frame_01.png', 'frame_02.png']);
+    assert.deepEqual(
+      longList.items.map((x) => x.name),
+      ['frame_01.png', 'frame_02.png']
+    );
     assert.equal(longList.index, 0);
 
     const longRead = await readLocalMediaSlice(fileB);
@@ -671,9 +745,14 @@ test('R32-04b: sibling media listing spawns zero child processes, supports >260 
 
     const safeList = await listSiblingMedia(legitImg);
     assert.equal(safeList.ok, true);
-    assert.deepEqual(safeList.items.map(x => x.name), ['legit_1.png', 'legit_2.png']);
+    assert.deepEqual(
+      safeList.items.map((x) => x.name),
+      ['legit_1.png', 'legit_2.png']
+    );
 
-    const junctionBlockedRead = await readLocalMediaSlice(path.join(untrustedAncestor, 'secret.png'));
+    const junctionBlockedRead = await readLocalMediaSlice(
+      path.join(untrustedAncestor, 'secret.png')
+    );
     assert.equal(junctionBlockedRead.ok, false);
     assert.equal(junctionBlockedRead.reason, 'symlink_unsafe');
 
@@ -686,7 +765,10 @@ test('R32-04b: sibling media listing spawns zero child processes, supports >260 
     if (process.platform !== 'win32' || hasWindowsMediaFfi) {
       assert.equal(spawnCount, 0);
     } else {
-      assert.ok(spawnCount <= 2, `expected at most 1 fallback spawn per cold dir, got ${spawnCount}`);
+      assert.ok(
+        spawnCount <= 2,
+        `expected at most 1 fallback spawn per cold dir, got ${spawnCount}`
+      );
     }
     assert.equal(execFileCount, 0);
     assert.equal(execCount, 0);

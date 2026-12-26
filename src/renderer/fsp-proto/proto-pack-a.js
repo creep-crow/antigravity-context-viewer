@@ -6830,6 +6830,7 @@
     PROTO_A_I18N,
     createTranslator,
     normalizeLiveData,
+    layoutCompactionBandLabels,
     renderQuickPresetAddController,
     enhanceCustPopoverSelectNone,
     renderZeroCardsEmptyState,

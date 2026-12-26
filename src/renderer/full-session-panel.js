@@ -2169,6 +2169,7 @@
       needsRedrawOnVisible: false,
       resizeAnimClearTimer: null,
       lightDrawTrailTimer: null,
+      lastLightDrawW: 0,
       lastScrollTop: 0,
       lastObservedStageW: 0,
       lastObservedStageH: 0,
@@ -10491,18 +10492,25 @@
       if (isLight) {
         const now = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
         const elapsed = st.lastLightDrawAt ? (now - st.lastLightDrawAt) : 9999;
-        if (elapsed < 140) {
+        const curLayoutW = Number(st.lastLayoutWidth) || 0;
+        const prevDrawW = Number(st.lastLightDrawW) || 0;
+        const largeWidthJump = curLayoutW > 0 && prevDrawW > 0 && Math.abs(curLayoutW - prevDrawW) >= 120;
+        if (elapsed < 140 && !largeWidthJump) {
           if (!st.lightDrawTrailTimer && typeof setTimeout === 'function') {
             st.lightDrawTrailTimer = setTimeout(() => {
               st.lightDrawTrailTimer = null;
               if (st.disposed || !st.mounted) return;
               st.lastLightDrawAt = 0;
+              st.lastLightDrawW = 0;
               scheduleDraw();
             }, Math.max(24, Math.ceil(140 - elapsed)));
           }
           return;
         }
         st.lastLightDrawAt = now;
+        st.lastLightDrawW = curLayoutW;
+      } else {
+        st.lastLightDrawW = Number(st.lastLayoutWidth) || 0;
       }
       if (st.lightDrawTrailTimer) {
         clearTimeout(st.lightDrawTrailTimer);
@@ -15622,6 +15630,7 @@
         st.isLiveResizing = false;
         st.pendingLightW = null;
         st.lastLightDrawAt = 0;
+        st.lastLightDrawW = 0;
         if (st.disposed || !st.mounted) return;
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           st.needsRedrawOnVisible = true;
@@ -16933,11 +16942,26 @@
       return resumeVisible(opts);
     }
 
+    function wouldCrossDragBreakpoint(prevPanelW, nextPanelW) {
+      if (!Number.isFinite(prevPanelW) || !Number.isFinite(nextPanelW)) return true;
+      const inset = Number(st.lastPanelToGridInset) > 0 ? Number(st.lastPanelToGridInset) : 14;
+      const prevContentW = Math.max(0, Math.round(prevPanelW - inset));
+      const nextContentW = Math.max(0, Math.round(nextPanelW - inset));
+      if (pickPanoramaTier(prevContentW, st.curTier) !== pickPanoramaTier(nextContentW, st.curTier)) {
+        return true;
+      }
+      if (resolvePanelWidthBand(prevContentW) !== resolvePanelWidthBand(nextContentW)) {
+        return true;
+      }
+      return false;
+    }
+
     return {
       mount,
       updateData,
       layout,
       scheduleLightLayout,
+      wouldCrossDragBreakpoint,
       refreshI18nAndTheme,
       refreshThemeOnly,
       resumeVisible,
@@ -21772,6 +21796,7 @@
     PROTO_A_I18N,
     createTranslator,
     normalizeLiveData,
+    layoutCompactionBandLabels,
     renderQuickPresetAddController,
     enhanceCustPopoverSelectNone,
     renderZeroCardsEmptyState,

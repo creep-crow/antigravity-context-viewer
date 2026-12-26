@@ -10350,8 +10350,18 @@
     if (fspRoot && !fspRoot.hidden) {
       fspRoot.classList?.add?.('fsp-no-card-anim');
       const nextW = Number(knownPluginW) || 0;
+      const fspCtrl = getFullSessionPanelCtrl();
+      if (
+        nextW > 0
+        && lastDragFspLightSyncW != null
+        && Math.abs(nextW - lastDragFspLightSyncW) < 4
+        && !hasCrossedFspBreakpoint(lastDragFspLightSyncW, nextW)
+        && !fspCtrl?.wouldCrossDragBreakpoint?.(lastDragFspLightSyncW, nextW)
+      ) {
+        return;
+      }
       if (nextW > 0) lastDragFspLightSyncW = nextW;
-      try { getFullSessionPanelCtrl()?.scheduleLightLayout?.(knownPluginW, { source: 'panel', immediate: false }); } catch { }
+      try { fspCtrl?.scheduleLightLayout?.(knownPluginW, { source: 'panel', immediate: false }); } catch { }
       return;
     }
     const grid = el('ctx-bento-grid');

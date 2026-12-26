@@ -732,6 +732,69 @@ test(
       childProcess.execFile = origExecFile;
       childProcess.exec = origExec;
     }
+
+    // Fail-closed + no-cache + immediate recovery on non-FFI Windows attribute helper failure
+    if (!hasWindowsMediaFfi) {
+      const { EventEmitter } = require('node:events');
+      for (const mode of ['eacces', 'exit1']) {
+        const recoveryDir = path.join(dir, `recovery-${mode}`);
+        fs.mkdirSync(recoveryDir);
+        const rf1 = path.join(recoveryDir, 'pic_1.png');
+        const rf2Hidden = path.join(recoveryDir, 'pic_2.png');
+        const rf3System = path.join(recoveryDir, 'pic_3.png');
+        const rf4 = path.join(recoveryDir, 'pic_4.png');
+        for (const f of [rf1, rf2Hidden, rf3System, rf4]) {
+          fs.writeFileSync(f, Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+        }
+        setWindowsFileAttributeFixture(rf2Hidden, 'hidden');
+        setWindowsFileAttributeFixture(rf3System, 'system');
+
+        const realSpawn = childProcess.spawn;
+        let injected = false;
+        childProcess.spawn = function failingSpawn(...args) {
+          if (!injected) {
+            injected = true;
+            if (mode === 'eacces') {
+              const e = new Error('spawn EACCES');
+              e.code = 'EACCES';
+              throw e;
+            }
+            const fake = new EventEmitter();
+            fake.stdout = new EventEmitter();
+            fake.stdout.setEncoding = () => {};
+            fake.stdin = new EventEmitter();
+            fake.stdin.write = () => true;
+            fake.stdin.end = () => {};
+            fake.kill = () => {};
+            setImmediate(() => fake.emit('close', 1));
+            return fake;
+          }
+          return realSpawn.apply(this, args);
+        };
+        try {
+          const failedRes = await listSiblingMedia(rf1);
+          assert.equal(failedRes.ok, true);
+          assert.deepEqual(
+            failedRes.items.map((x) => x.name),
+            ['pic_1.png'],
+            `mode=${mode}: failed attribute lookup must not expose hidden/system siblings`
+          );
+          assert.equal(failedRes.index, 0);
+        } finally {
+          childProcess.spawn = realSpawn;
+        }
+
+        // Immediate retry after restoring helper must NOT hit stale unchecked cache
+        const recoveredRes = await listSiblingMedia(rf4);
+        assert.equal(recoveredRes.ok, true);
+        assert.deepEqual(
+          recoveredRes.items.map((x) => x.name),
+          ['pic_1.png', 'pic_4.png'],
+          `mode=${mode}: restoring helper must immediately recover without waiting for cache TTL`
+        );
+        assert.equal(recoveredRes.index, 1);
+      }
+    }
   }
 );
 
