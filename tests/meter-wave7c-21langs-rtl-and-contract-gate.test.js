@@ -880,30 +880,17 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      63,
-      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js 应全部纳入安装清单'
+      64,
+      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js 应全部纳入安装清单'
     );
-    assert.ok(
-      installAdditions.includes('runtime-utils.js'),
-      'installAdditions 应包含 runtime-utils.js'
-    );
-    assert.ok(releaseCommon.includes('runtime-utils.js'), 'COMMON_FILES 应包含 runtime-utils.js');
-    assert.ok(
-      liveRuntime.includes('runtime-utils.js'),
-      'LIVE_RUNTIME_FILES 应包含 runtime-utils.js'
-    );
-    assert.ok(
-      nativePluginFiles.includes('runtime-utils.js'),
-      'NATIVE_PLUGIN_FILES 应包含 runtime-utils.js'
-    );
-    assert.ok(
-      restoreAdditions.includes('runtime-utils.js'),
-      'RESTORE_ADDITIONS 应包含 runtime-utils.js'
-    );
-    assert.ok(
-      vscodeRuntimeFiles.includes('runtime-utils.js'),
-      'VSCODE_RUNTIME_FILES 应包含 runtime-utils.js'
-    );
+    for (const sharedMod of ['runtime-utils.js', 'meter-ledger-filter.js']) {
+      assert.ok(installAdditions.includes(sharedMod), `INSTALL_ADDITIONS 缺少 ${sharedMod}`);
+      assert.ok(releaseCommon.includes(sharedMod), `COMMON_FILES 缺少 ${sharedMod}`);
+      assert.ok(liveRuntime.includes(sharedMod), `LIVE_RUNTIME_FILES 缺少 ${sharedMod}`);
+      assert.ok(nativePluginFiles.includes(sharedMod), `NATIVE_PLUGIN_FILES 缺少 ${sharedMod}`);
+      assert.ok(restoreAdditions.includes(sharedMod), `RESTORE_ADDITIONS 缺少 ${sharedMod}`);
+      assert.ok(vscodeRuntimeFiles.includes(sharedMod), `VSCODE_RUNTIME_FILES 缺少 ${sharedMod}`);
+    }
     assert.equal(
       new Set(installAdditions).size,
       installAdditions.length,
@@ -1125,6 +1112,11 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'normalizeReclaimPolicy'
       ],
       'meter-session-search-index.js': ['normalizeTag', 'normalizeTagList', 'normalizeCascadeId'],
+      'meter-ledger-filter.js': [
+        'normalizeLedgerFilter',
+        'pickLedgerQueryRequest',
+        'matchesLedgerFilter'
+      ],
       'meter-ledger-export.js': [
         'normalizeLedgerExportFormat',
         'normalizeStatusFilter',

@@ -702,6 +702,7 @@ function buildRenderer(options = {}) {
     return raw.replace(/\r\n/g, '\n').trim();
   };
   const metricsSpecMod = readOptionalRendererModule('meter-metrics-spec.js', effRootDir);
+  const ledgerFilterMod = readOptionalRendererModule('meter-ledger-filter.js', effRootDir);
   const taskQuotaMod = readOptionalRendererModule('meter-task-quota.js', effRootDir);
   const domUtils = readOptionalRendererModule('dom.js');
   const composerDomHeuristics = readOptionalRendererModule('composer-dom-heuristics.js');
@@ -908,7 +909,9 @@ function buildRenderer(options = {}) {
     )
     .replace('  /* @INSERT_HOST_SETTINGS_NAV_ALIGN_MODULE */', () => hostSettingsNavAlign)
     .replace('  /* @INSERT_REQ_SORT_DROPDOWN_MODULE */', () => reqSortDropdown)
-    .replace('  /* @INSERT_REQUESTS_TABLE_MODULE */', () => requestsTable)
+    .replace('  /* @INSERT_REQUESTS_TABLE_MODULE */', () =>
+      [ledgerFilterMod, requestsTable].filter(Boolean).join('\n\n')
+    )
     .replace('  /* @INSERT_PRESET_BOARD_UPGRADES_MODULE */', () => presetBoardUpgrades)
     .replace('  /* @INSERT_MORPH_INDICATOR_TOOLBAR_MODULE */', () => morphIndicatorToolbar)
     .replace('  /* @INSERT_NEXT_PROMPT_ALIGNMENT_MODULE */', () => nextPromptAlignment)
