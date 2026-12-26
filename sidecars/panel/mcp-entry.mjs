@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -18,8 +19,8 @@ const resolvePluginModule = (filename) => {
   const libPath = join(PLUGIN_ROOT, 'lib', filename);
   return existsSync(libPath) ? libPath : flatPath;
 };
-const { getStateDir } = require(resolvePluginModule('asar-engine.js'));
-const { PROJECT_VERSION } = require(resolvePluginModule('modules-config.js'));
+const { getStateDir, isIsolatedTestPath } = require(resolvePluginModule('asar-engine.js'));
+const { PROJECT_VERSION, loadModulesConfig } = require(resolvePluginModule('modules-config.js'));
 
 let cachedRemoteMcpModule = null;
 function loadRemoteMcpModule() {
@@ -318,6 +319,11 @@ export function isRemoteSwitchAllowed(env = process.env, argv = process.argv, op
 }
 
 const LEASE_TTL_MS = 12_000;
+export const MCP_WAKE_LEASE_TTL_MS = 30_000;
+export const MCP_WAKE_INITIAL_DELAY_MS = 1500;
+export const MCP_WAKE_THROTTLE_MS = 30_000;
+export const MCP_WAKE_LOCK_FILENAME = '.sidecar-wake.lock';
+const MCP_WAKE_LOCK_TTL_MS = 15_000;
 const MCP_READ_SINGLE_FLIGHT_WINDOW_MS = 400;
 const MCP_READ_CACHE_DEFAULT_MAX_ENTRIES = 64;
 const MCP_READ_ONLY_TOOLS = new Set(['get_accounts_quota', 'get_remote_switch_status']);
@@ -399,8 +405,42 @@ export function isProcessAlive(pid) {
   }
 }
 
-export function isSidecarLeaseActive({ leasePath = '', nowMs = Date.now(), isAliveFn = isProcessAlive } = {}) {
+export function shouldBlockSidecarAutoWake(env = process.env, options = {}) {
+  const opts = (options && typeof options === 'object') ? options : {};
+  const effectiveEnv = (env && typeof env === 'object') ? env : process.env;
+  if (
+    String(effectiveEnv?.AG_SIDECAR_DISABLE_AUTO_WAKE || process.env.AG_SIDECAR_DISABLE_AUTO_WAKE || '').trim() === '1'
+  ) {
+    return true;
+  }
+  const allowSpawnInTest = opts.allowSpawnInTest === true && typeof opts.spawnFn === 'function';
+  const isTestEnv = (
+    String(effectiveEnv?.AG_METER_TEST_MODE || process.env.AG_METER_TEST_MODE || '').trim() === '1'
+    || String(effectiveEnv?.NODE_ENV || process.env.NODE_ENV || '').trim() === 'test'
+    || Boolean(effectiveEnv?.NODE_TEST_CONTEXT || process.env.NODE_TEST_CONTEXT)
+  );
+  const explicitStateDir = typeof opts.stateDir === 'string' ? opts.stateDir.trim() : '';
+  const envStateDir = typeof effectiveEnv?.AG_METER_STATE_DIR === 'string' ? effectiveEnv.AG_METER_STATE_DIR.trim() : '';
+  const stateDir = explicitStateDir || envStateDir;
+  const appDataDir = typeof effectiveEnv?.APPDATA === 'string' ? effectiveEnv.APPDATA.trim() : '';
+  const isolated = Boolean(
+    (stateDir && isIsolatedTestPath(stateDir))
+    || (appDataDir && isIsolatedTestPath(appDataDir))
+  );
+  if (isTestEnv || isolated) {
+    return !allowSpawnInTest;
+  }
+  return false;
+}
+
+export function isSidecarLeaseActive({
+  leasePath = '',
+  nowMs = Date.now(),
+  isAliveFn = isProcessAlive,
+  ttlMs = LEASE_TTL_MS
+} = {}) {
   const targetPath = leasePath || join(getStateDir(), '.sidecar-lease.json');
+  const safeTtlMs = Number.isFinite(Number(ttlMs)) && Number(ttlMs) > 0 ? Number(ttlMs) : LEASE_TTL_MS;
   try {
     if (!existsSync(targetPath)) return false;
     const data = JSON.parse(readFileSync(targetPath, 'utf8'));
@@ -408,10 +448,156 @@ export function isSidecarLeaseActive({ leasePath = '', nowMs = Date.now(), isAli
     const pid = Number(data.pid || 0);
     if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return false;
     const age = nowMs - Number(data.updatedAtMs || 0);
-    if (!(age >= 0 && age < LEASE_TTL_MS)) return false;
+    if (!(age >= 0 && age < safeTtlMs)) return false;
     return Boolean(isAliveFn(pid));
   } catch {
     return false;
+  }
+}
+
+function tryAcquireSidecarWakeLock(stateDir, {
+  nowMs = Date.now(),
+  lockTtlMs = MCP_WAKE_LOCK_TTL_MS,
+  isAliveFn = isProcessAlive
+} = {}) {
+  if (!stateDir) return { acquired: false, lockPath: '' };
+  const lockPath = join(stateDir, MCP_WAKE_LOCK_FILENAME);
+  const safeTtlMs = Number.isFinite(Number(lockTtlMs)) && Number(lockTtlMs) > 0 ? Number(lockTtlMs) : MCP_WAKE_LOCK_TTL_MS;
+  const tryCreate = () => {
+    mkdirSync(stateDir, { recursive: true });
+    const fd = openSync(lockPath, 'wx');
+    try {
+      writeFileSync(fd, JSON.stringify({ pid: process.pid, createdAtMs: nowMs }), 'utf8');
+    } finally {
+      closeSync(fd);
+    }
+    return true;
+  };
+  try {
+    return { acquired: tryCreate(), lockPath };
+  } catch (err) {
+    if (err?.code !== 'EEXIST') {
+      return { acquired: false, lockPath };
+    }
+    try {
+      const existing = JSON.parse(readFileSync(lockPath, 'utf8'));
+      const createdAtMs = Number(existing?.createdAtMs || 0);
+      const lockPid = Number(existing?.pid || 0);
+      const expired = !Number.isFinite(createdAtMs) || (nowMs - createdAtMs) >= safeTtlMs;
+      const ownerAlive = Number.isInteger(lockPid) && lockPid > 0 && Boolean(isAliveFn(lockPid));
+      if (expired && !ownerAlive) {
+        try { unlinkSync(lockPath); } catch { }
+        try {
+          return { acquired: tryCreate(), lockPath };
+        } catch {
+          return { acquired: false, lockPath };
+        }
+      }
+    } catch {
+      try {
+        const st = statSync(lockPath);
+        if ((nowMs - Number(st.mtimeMs || 0)) >= safeTtlMs) {
+          try { unlinkSync(lockPath); } catch { }
+          try {
+            return { acquired: tryCreate(), lockPath };
+          } catch {
+            return { acquired: false, lockPath };
+          }
+        }
+      } catch { }
+    }
+    return { acquired: false, lockPath };
+  }
+}
+
+export function tryWakeSidecarIfNeeded(options = {}) {
+  const opts = (options && typeof options === 'object') ? options : {};
+  const env = opts.env || process.env;
+  if (shouldBlockSidecarAutoWake(env, opts)) {
+    return { ok: false, woke: false, skipped: true, reason: 'blocked_in_test_or_disabled' };
+  }
+  const nowFn = typeof opts.now === 'function' ? opts.now : Date.now;
+  const nowMs = Number(nowFn());
+  const isAliveFn = typeof opts.isAliveFn === 'function' ? opts.isAliveFn : isProcessAlive;
+  const stateDir = (typeof opts.stateDir === 'string' && opts.stateDir.trim())
+    ? opts.stateDir.trim()
+    : ((typeof env?.AG_METER_STATE_DIR === 'string' && env.AG_METER_STATE_DIR.trim())
+      ? env.AG_METER_STATE_DIR.trim()
+      : (() => {
+          try { return getStateDir({ env }); } catch { return ''; }
+        })());
+  if (!stateDir) {
+    return { ok: false, woke: false, skipped: true, reason: 'no_state_dir' };
+  }
+  const leasePath = opts.leasePath || join(stateDir, '.sidecar-lease.json');
+  const leaseTtlMs = Number.isFinite(Number(opts.leaseTtlMs)) && Number(opts.leaseTtlMs) > 0
+    ? Number(opts.leaseTtlMs)
+    : MCP_WAKE_LEASE_TTL_MS;
+  if (isSidecarLeaseActive({ leasePath, nowMs, isAliveFn, ttlMs: leaseTtlMs })) {
+    return { ok: true, woke: false, skipped: true, reason: 'lease_active' };
+  }
+  try {
+    const loadCfg = typeof opts.loadModulesConfigFn === 'function' ? opts.loadModulesConfigFn : loadModulesConfig;
+    const cfg = loadCfg({ stateDir });
+    if (cfg?.modules?.meter?.enabled === false) {
+      return { ok: true, woke: false, skipped: true, reason: 'meter_disabled' };
+    }
+  } catch { }
+  const lockTtlMs = Number.isFinite(Number(opts.lockTtlMs)) && Number(opts.lockTtlMs) > 0
+    ? Number(opts.lockTtlMs)
+    : MCP_WAKE_LOCK_TTL_MS;
+  const lock = tryAcquireSidecarWakeLock(stateDir, { nowMs, lockTtlMs, isAliveFn });
+  if (!lock.acquired) {
+    return { ok: true, woke: false, skipped: true, reason: 'wake_lock_busy', lockPath: lock.lockPath };
+  }
+  if (isSidecarLeaseActive({ leasePath, nowMs: Number(nowFn()), isAliveFn, ttlMs: leaseTtlMs })) {
+    try { unlinkSync(lock.lockPath); } catch { }
+    return { ok: true, woke: false, skipped: true, reason: 'lease_active_after_lock' };
+  }
+  const spawnImpl = typeof opts.spawnFn === 'function' ? opts.spawnFn : spawn;
+  const parentPid = Number.isInteger(Number(opts.parentPid)) && Number(opts.parentPid) > 0
+    ? Number(opts.parentPid)
+    : process.pid;
+  const childEnv = { ...env };
+  delete childEnv.ANTIGRAVITY_SIDECAR_WEB_PORT;
+  delete childEnv.ANTIGRAVITY_LS_ADDRESS;
+  delete childEnv.ANTIGRAVITY_CSRF_TOKEN;
+  if (typeof opts.stateDir === 'string' && opts.stateDir.trim()) {
+    childEnv.AG_METER_STATE_DIR = stateDir;
+  }
+  const mainEntryPath = join(PANEL_DIR, 'main.mjs');
+  const spawnArgs = [mainEntryPath, '--spawned-by-mcp', `--parent-mcp-pid=${parentPid}`];
+  try {
+    const child = spawnImpl(process.execPath, spawnArgs, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: childEnv
+    });
+    try { child?.unref?.(); } catch { }
+    const childPid = Number(child?.pid || 0);
+    if (Number.isInteger(childPid) && childPid > 0) {
+      try {
+        writeFileSync(lock.lockPath, JSON.stringify({
+          pid: childPid,
+          spawnerPid: parentPid,
+          createdAtMs: nowMs
+        }), 'utf8');
+      } catch { }
+    }
+    return {
+      ok: true,
+      woke: true,
+      pid: Number.isInteger(childPid) && childPid > 0 ? childPid : null,
+      lockPath: lock.lockPath
+    };
+  } catch (err) {
+    try { unlinkSync(lock.lockPath); } catch { }
+    return {
+      ok: false,
+      woke: false,
+      error: err?.message || 'spawn_failed'
+    };
   }
 }
 
@@ -612,6 +798,66 @@ export function createMcpEntryTransport(options = {}) {
   let closed = false;
   const pendingTasks = new Set();
   let writeBarrier = Promise.resolve();
+  const autoWakeSidecar = options.autoWakeSidecar === true;
+  const wakeInitialDelayMs = Number.isFinite(Number(options.wakeInitialDelayMs)) && Number(options.wakeInitialDelayMs) >= 0
+    ? Number(options.wakeInitialDelayMs)
+    : MCP_WAKE_INITIAL_DELAY_MS;
+  const wakeThrottleMs = Number.isFinite(Number(options.wakeThrottleMs)) && Number(options.wakeThrottleMs) >= 0
+    ? Number(options.wakeThrottleMs)
+    : MCP_WAKE_THROTTLE_MS;
+  const wakeNowFn = typeof options.now === 'function' ? options.now : Date.now;
+  let wakeTimer = null;
+  let wakeInitialScheduled = false;
+  let lastWakeCheckAt = 0;
+  const buildWakeOptions = () => ({
+    env: options.env || process.env,
+    ...(options.stateDir ? { stateDir: options.stateDir } : {}),
+    ...(options.leasePath ? { leasePath: options.leasePath } : {}),
+    ...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
+    ...(options.lockTtlMs !== undefined ? { lockTtlMs: options.lockTtlMs } : {}),
+    ...(options.allowSpawnInTest === true ? { allowSpawnInTest: true } : {}),
+    ...(typeof options.spawnFn === 'function' ? { spawnFn: options.spawnFn } : {}),
+    ...(typeof options.isAliveFn === 'function' ? { isAliveFn: options.isAliveFn } : {}),
+    ...(typeof options.loadModulesConfigFn === 'function' ? { loadModulesConfigFn: options.loadModulesConfigFn } : {}),
+    ...(options.parentPid !== undefined ? { parentPid: options.parentPid } : {}),
+    now: wakeNowFn
+  });
+  const runAutoWakeCheck = () => {
+    if (closed || !autoWakeSidecar) return null;
+    const wakeOpts = buildWakeOptions();
+    if (shouldBlockSidecarAutoWake(wakeOpts.env, wakeOpts)) return null;
+    lastWakeCheckAt = Number(wakeNowFn());
+    return tryWakeSidecarIfNeeded(wakeOpts);
+  };
+  const scheduleInitialAutoWake = () => {
+    if (closed || !autoWakeSidecar || wakeInitialScheduled) return;
+    const wakeOpts = buildWakeOptions();
+    if (shouldBlockSidecarAutoWake(wakeOpts.env, wakeOpts)) return;
+    wakeInitialScheduled = true;
+    wakeTimer = setTimeout(() => {
+      wakeTimer = null;
+      runAutoWakeCheck();
+    }, wakeInitialDelayMs);
+    wakeTimer.unref?.();
+  };
+  const maybeThrottleAutoWakeOnMessage = (msg) => {
+    if (closed || !autoWakeSidecar) return;
+    if (msg && typeof msg === 'object' && !Array.isArray(msg) && msg.method === 'initialize') {
+      scheduleInitialAutoWake();
+      return;
+    }
+    if (!wakeInitialScheduled) {
+      scheduleInitialAutoWake();
+      return;
+    }
+    if (wakeTimer) return;
+    const nowMs = Number(wakeNowFn());
+    if (lastWakeCheckAt > 0 && (nowMs - lastWakeCheckAt) < wakeThrottleMs) return;
+    runAutoWakeCheck();
+  };
+  if (autoWakeSidecar && options.wakeOnStart !== false) {
+    scheduleInitialAutoWake();
+  }
   const isWritePayload = (payload) => {
     if (Array.isArray(payload)) {
       return payload.some((item) => classifyMcpEntryRequest(item).kind === 'write');
@@ -679,6 +925,7 @@ export function createMcpEntryTransport(options = {}) {
       }, mode);
       return;
     }
+    maybeThrottleAutoWakeOnMessage(msg);
     const remoteEnabled = resolveCurrentRemoteEnabled();
     if (!remoteEnabled && pendingTasks.size === 0) {
       try {
@@ -884,6 +1131,10 @@ export function createMcpEntryTransport(options = {}) {
     invalidateReadCache: () => transportReadCache.invalidate(),
     destroy() {
       closed = true;
+      if (wakeTimer) {
+        clearTimeout(wakeTimer);
+        wakeTimer = null;
+      }
       discardRemainingBytes = 0;
       buffer = Buffer.alloc(0);
       transportReadCache.invalidate();
@@ -985,7 +1236,8 @@ if (isDirectExecution) {
     input: process.stdin,
     output: process.stdout,
     env: process.env,
-    argv: process.argv
+    argv: process.argv,
+    autoWakeSidecar: true
   });
   bindMcpEntryLifecycle({
     proc: process,
