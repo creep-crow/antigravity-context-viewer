@@ -7,9 +7,14 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { createRedactionStats, redactText } = require('../lib/meter-redaction');
+const {
+  createRedactionStats,
+  redactText,
+  redactTranscriptValue
+} = require('../lib/meter-redaction');
 const { exportSessionTranscriptAsync } = require('../lib/meter-session-export');
 const { batchExportSessions } = require('../lib/meter-session-batch');
+const runtimeManifest = require('../lib/runtime-manifest');
 
 function buildSampleSecrets() {
   const ya29 = ['ya29', 'a0AfH6SM_sample_oauth_token_987654'].join('.');
@@ -615,4 +620,127 @@ test('4. Share & Export modal defaults redactSecrets ON, redactPiiAndPaths OFF, 
   assert.equal(exportCalls[2].redactPiiAndPaths, false);
 
   controller.dispose();
+});
+
+test('5. redactText and redactTranscriptValue redact unprefixed secret keys and non-numeric token values while preserving numeric token counts and counters', () => {
+  const passStats = createRedactionStats();
+  const passRes = redactText('password=example-pass', { stats: passStats });
+  assert.equal(passRes.text, 'password=[REDACTED_SECRET]');
+  assert.equal(passStats.total, 1);
+  assert.equal(passStats.categories.envSecrets, 1);
+
+  const apiKeyStats = createRedactionStats();
+  const apiKeyRes = redactText('API_KEY=example-key', { stats: apiKeyStats });
+  assert.equal(apiKeyRes.text, 'API_KEY=[REDACTED_SECRET]');
+  assert.equal(apiKeyStats.total, 1);
+  assert.equal(apiKeyStats.categories.envSecrets, 1);
+
+  const jsonInput = '{"token":"demovalue","secret":"demovalue","api_key":"demovalue"}';
+  const jsonStats = createRedactionStats();
+  const jsonRes = redactText(jsonInput, { stats: jsonStats });
+  assert.deepEqual(JSON.parse(jsonRes.text), {
+    token: '[REDACTED_SECRET]',
+    secret: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]'
+  });
+  assert.equal(jsonStats.total, 3);
+  assert.equal(jsonStats.categories.envSecrets, 3);
+
+  // Unquoted token assignment and non-numeric tokens value are redacted
+  const unquotedStats = createRedactionStats();
+  const unquotedRes = redactText('token=demovalue\nsecret: my-demo-secret', {
+    stats: unquotedStats
+  });
+  assert.equal(unquotedRes.text, 'token=[REDACTED_SECRET]\nsecret: [REDACTED_SECRET]');
+  assert.equal(unquotedStats.total, 2);
+  assert.equal(unquotedStats.categories.envSecrets, 2);
+
+  // Numeric token counts remain untouched
+  const numericInput = '{"token":42,"tokens":500,"max_tokens":4096,"input_tokens":1200}';
+  const numericStats = createRedactionStats();
+  const numericRes = redactText(numericInput, { stats: numericStats });
+  assert.equal(numericRes.text, numericInput);
+  assert.equal(numericStats.total, 0);
+
+  // Structured object redaction also redacts secret keys with non-numeric string values
+  const objStats = createRedactionStats();
+  const objRes = redactTranscriptValue(
+    {
+      token: 'demovalue',
+      secret: 'demovalue',
+      api_key: 'demovalue',
+      password: 'example-pass',
+      tokens: 500,
+      max_tokens: 4096
+    },
+    { redactSecrets: true, stats: objStats }
+  );
+  assert.deepEqual(objRes, {
+    token: '[REDACTED_SECRET]',
+    secret: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]',
+    password: '[REDACTED_SECRET]',
+    tokens: 500,
+    max_tokens: 4096
+  });
+  assert.equal(objStats.total, 4);
+  assert.equal(objStats.categories.envSecrets, 4);
+});
+
+test('6. runtime-manifest registers meter-redaction.js and an installed copy assembled strictly from INSTALL_ADDITIONS loads export and batch modules', () => {
+  assert.equal(runtimeManifest.CORE_SHARED_RUNTIME_FILES.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.INSTALL_ADDITIONS.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.RESTORE_ADDITIONS.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.LIVE_RUNTIME_FILES.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.NATIVE_PLUGIN_FILES.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.COMMON_FILES.includes('meter-redaction.js'), true);
+  assert.equal(runtimeManifest.VSCODE_RUNTIME_FILES.includes('meter-redaction.js'), true);
+
+  const installDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-install-manifest-'));
+  const libDir = path.join(__dirname, '..', 'lib');
+  try {
+    for (const fileName of runtimeManifest.INSTALL_ADDITIONS) {
+      fs.copyFileSync(path.join(libDir, fileName), path.join(installDir, fileName));
+    }
+
+    const installedExportPath = path.join(installDir, 'meter-session-export.js');
+    const installedBatchPath = path.join(installDir, 'meter-session-batch.js');
+    const installedExport = require(installedExportPath);
+    const installedBatch = require(installedBatchPath);
+
+    assert.equal(typeof installedExport.exportSessionTranscriptAsync, 'function');
+    assert.equal(typeof installedExport.renderTranscriptMarkdown, 'function');
+    assert.equal(typeof installedBatch.batchExportSessions, 'function');
+
+    const stats = installedExport.renderTranscriptMarkdown(
+      {
+        title: 'API_KEY=example-key',
+        totalTurns: 1,
+        turns: [
+          {
+            turnNumber: 1,
+            models: [],
+            userText: 'password=example-pass',
+            attachments: [],
+            thinkingParts: [],
+            toolEvents: [],
+            assistantParts: [{ markdown: '{"token":"demovalue"}' }],
+            compactionSummaries: [],
+            errors: []
+          }
+        ]
+      },
+      { redactSecrets: true }
+    );
+    assert.equal(stats.includes('example-key'), false);
+    assert.equal(stats.includes('example-pass'), false);
+    assert.equal(stats.includes('demovalue'), false);
+  } finally {
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(installDir)) {
+        delete require.cache[key];
+      }
+    }
+    fs.rmSync(installDir, { recursive: true, force: true });
+  }
 });
