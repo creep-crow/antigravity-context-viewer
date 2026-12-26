@@ -1475,3 +1475,440 @@ test('evaluateAutoSwitch isolates single-candidate refresh errors without aborti
     fixture.cleanup();
   }
 });
+
+test('single-account refresh_quota catches fetchActiveHostSnapshot rejections, sets error status, and clears inFlightAccountRefresh for retry', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-single-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const activeEmail = 'alice@example.com';
+  const activeScopeKey = accountsMod.buildAccountScopeKey(activeEmail);
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: {
+          [activeEmail]: {
+            email: activeEmail,
+            accountScopeKey: activeScopeKey,
+            name: 'Alice',
+            projectId: 'proj-alice',
+            tierId: 'g1-pro-tier',
+            tierName: 'Google AI Pro',
+            lastQuotaUpdatedAtMs: nowMs - 60000,
+            quotaSnapshot: makeMockQuotaSnapshot(60, 70, 80, 90),
+            credential: {
+              accessToken: 'access-token-alice',
+              refreshToken: 'refresh-token-alice',
+              expiresAt: futureExpIso
+            }
+          }
+        },
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  let hostCalls = 0;
+  const fetchActiveHostSnapshot = async () => {
+    hostCalls += 1;
+    if (hostCalls === 1) {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:4242');
+    }
+    return {
+      ok: true,
+      email: activeEmail,
+      accountScopeKey: activeScopeKey,
+      fetchedAtMs: nowMs + 1000,
+      snapshot: makeMockQuotaSnapshot(95, 95, 95, 95)
+    };
+  };
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore(),
+      oauthClientId: 'test-client-id',
+      oauthClientSecret: 'test-client-secret'
+    });
+
+    const firstRes = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        email: activeEmail,
+        force: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(hostCalls, 1);
+    assert.equal(firstRes.ok, false);
+    assert.equal(firstRes.status, 'error');
+    assert.equal(firstRes.reason, 'host_snapshot_failed');
+    assert.match(firstRes.error, /ECONNREFUSED/);
+    assert.equal(firstRes.lastSuccessAtMs, nowMs - 60000);
+    assert.ok(firstRes.account && firstRes.account.email === activeEmail);
+
+    const statusAfterReject = mgr.getAccountRefreshStatus(activeEmail);
+    assert.equal(
+      statusAfterReject.state,
+      'error',
+      'active account must transition from refreshing to error on hostFetcher rejection'
+    );
+    assert.equal(statusAfterReject.reason, 'host_snapshot_failed');
+    assert.match(statusAfterReject.error, /ECONNREFUSED/);
+
+    const retryRes = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        email: activeEmail,
+        force: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(
+      hostCalls,
+      2,
+      'inFlightAccountRefresh must be cleared so subsequent retry invokes hostFetcher again'
+    );
+    assert.equal(retryRes.ok, true);
+    assert.equal(retryRes.status, 'updated');
+    assert.equal(mgr.getAccountRefreshStatus(activeEmail).state, 'updated');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('multi-account batch refresh_quota preserves backup results and returns partialOk when fetchActiveHostSnapshot rejects', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-batch-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const activeEmail = 'alice@example.com';
+  const backupCount = 5;
+  const accountsObj = {
+    [activeEmail]: {
+      email: activeEmail,
+      accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+      name: 'Alice Active',
+      projectId: 'proj-alice',
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${activeEmail}`,
+        refreshToken: `refresh-token-${activeEmail}`,
+        expiresAt: futureExpIso
+      }
+    }
+  };
+  for (let i = 0; i < backupCount; i++) {
+    const email = `backup${i}@example.com`;
+    accountsObj[email] = {
+      email,
+      accountScopeKey: accountsMod.buildAccountScopeKey(email),
+      name: `Backup ${i}`,
+      projectId: `proj-backup-${i}`,
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${email}`,
+        refreshToken: `refresh-token-${email}`,
+        expiresAt: futureExpIso
+      }
+    };
+  }
+
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: accountsObj,
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(stateDir, 'plugin_settings.json'),
+    JSON.stringify({ directBackupAccountQuotaQueryEnabled: true }, null, 2),
+    'utf8'
+  );
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ models: {} })
+      };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                groupId: 'gemini-main',
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: '5h',
+                    window: '5h',
+                    remainingFraction: 0.88,
+                    resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+                  }
+                ]
+              }
+            ]
+          })
+      };
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  let hostCalls = 0;
+  const fetchActiveHostSnapshot = async () => {
+    hostCalls += 1;
+    throw new Error('connect ECONNREFUSED 127.0.0.1:4242');
+  };
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore(),
+      oauthClientId: 'test-client-id',
+      oauthClientSecret: 'test-client-secret',
+      fetch: mockFetch
+    });
+
+    const res = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        force: true,
+        directBackupAccountQuotaQueryEnabled: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(hostCalls, 1);
+    assert.equal(res.ok, false);
+    assert.equal(res.partialOk, true, 'backup account successes must yield partialOk: true');
+    assert.equal(res.successCount, backupCount);
+    assert.equal(res.failCount, 1);
+    assert.equal(res.results.length, backupCount + 1);
+
+    const activeResult = res.results.find((r) => r.email === activeEmail);
+    assert.ok(activeResult);
+    assert.equal(activeResult.ok, false);
+    assert.equal(activeResult.status, 'error');
+    assert.equal(activeResult.reason, 'host_snapshot_failed');
+    assert.match(activeResult.error, /ECONNREFUSED/);
+
+    const activeStatus = mgr.getAccountRefreshStatus(activeEmail);
+    assert.equal(activeStatus.state, 'error');
+    assert.equal(activeStatus.reason, 'host_snapshot_failed');
+
+    const persisted = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+    for (let i = 0; i < backupCount; i++) {
+      const email = `backup${i}@example.com`;
+      const backupRes = res.results.find((r) => r.email === email);
+      assert.equal(backupRes?.ok, true, `backup ${email} result must be preserved`);
+      const rec = persisted.accounts[email];
+      assert.ok(
+        rec && rec.quotaSnapshot && rec.lastQuotaUpdatedAtMs >= nowMs,
+        `backup ${email} quota snapshot must be persisted`
+      );
+    }
+
+    // Confirm inFlightAccountRefresh was cleared by retrying active account directly
+    const retryRes = await mgr.refreshAccountQuota(activeEmail, {
+      force: true,
+      fetchActiveHostSnapshot: async () => ({
+        ok: true,
+        email: activeEmail,
+        accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+        fetchedAtMs: nowMs + 2000,
+        snapshot: makeMockQuotaSnapshot(90, 90, 90, 90)
+      })
+    });
+    assert.equal(retryRes.ok, true);
+    assert.equal(mgr.getAccountRefreshStatus(activeEmail).state, 'updated');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('refreshAccountQuota handles active account switch or deletion before fetchActiveHostSnapshot rejects', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-edge-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const alice = 'alice@example.com';
+  const bob = 'bob@example.com';
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: alice,
+        accounts: {
+          [alice]: {
+            email: alice,
+            accountScopeKey: accountsMod.buildAccountScopeKey(alice),
+            name: 'Alice',
+            credential: {
+              accessToken: 'at-alice',
+              refreshToken: 'rt-alice',
+              expiresAt: futureExpIso
+            }
+          },
+          [bob]: {
+            email: bob,
+            accountScopeKey: accountsMod.buildAccountScopeKey(bob),
+            name: 'Bob',
+            credential: {
+              accessToken: 'at-bob',
+              refreshToken: 'rt-bob',
+              expiresAt: futureExpIso
+            }
+          }
+        },
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore()
+    });
+
+    // Edge case 1: active account switches while hostFetcher is in flight, then hostFetcher rejects
+    const switchGate = createDeferred();
+    const switchPromise = mgr.refreshAccountQuota(alice, {
+      force: true,
+      fetchActiveHostSnapshot: () => switchGate.promise
+    });
+
+    const storeForSwitch = mgr.loadStore();
+    storeForSwitch.activeAccountEmail = bob;
+    mgr.saveStore(storeForSwitch);
+
+    switchGate.reject(new Error('ECONNREFUSED after switch'));
+    const switchRes = await switchPromise;
+    assert.equal(switchRes.ok, false);
+    assert.equal(switchRes.status, 'stale_discarded');
+    assert.equal(switchRes.reason, 'active_account_switched_during_refresh');
+    assert.equal(switchRes.currentActiveEmail, bob);
+
+    // Edge case 2: active account is deleted while hostFetcher is in flight, then hostFetcher rejects
+    const deleteGate = createDeferred();
+    const deletePromise = mgr.refreshAccountQuota(bob, {
+      force: true,
+      fetchActiveHostSnapshot: () => deleteGate.promise
+    });
+
+    const storeForDelete = mgr.loadStore();
+    delete storeForDelete.accounts[bob];
+    mgr.saveStore(storeForDelete);
+
+    deleteGate.reject(new Error('ECONNREFUSED after delete'));
+    const deleteRes = await deletePromise;
+    assert.equal(deleteRes.ok, false);
+    assert.equal(deleteRes.status, 'error');
+    assert.equal(deleteRes.error, '账号已被移除');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('dispatchAccountsAction batch refresh_quota isolates unexpected worker rejections without aborting sibling accounts', async () => {
+  const accounts = [
+    { email: 'active@example.com', isActive: true, hasRefreshToken: true, suspended: false },
+    { email: 'backup1@example.com', isActive: false, hasRefreshToken: true, suspended: false },
+    { email: 'backup2@example.com', isActive: false, hasRefreshToken: true, suspended: false }
+  ];
+
+  const mockMgr = {
+    getOverviewState: () => ({ accounts }),
+    refreshAccountQuota: async (email) => {
+      if (email === 'active@example.com') {
+        throw new Error('UNEXPECTED_WORKER_BOOM');
+      }
+      return { ok: true, status: 'updated' };
+    }
+  };
+
+  const res = await accountsMod.dispatchAccountsAction(mockMgr, {
+    action: 'refresh_quota',
+    force: true
+  });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.partialOk, true);
+  assert.equal(res.successCount, 2);
+  assert.equal(res.failCount, 1);
+  assert.equal(res.results.length, 3);
+  assert.equal(res.results[0].email, 'active@example.com');
+  assert.equal(res.results[0].ok, false);
+  assert.equal(res.results[0].status, 'error');
+  assert.equal(res.results[0].error, 'UNEXPECTED_WORKER_BOOM');
+  assert.equal(res.results[1].ok, true);
+  assert.equal(res.results[2].ok, true);
+});

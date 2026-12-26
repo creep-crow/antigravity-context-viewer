@@ -45,6 +45,7 @@ const TEST_FILES = [
   'tests/meter-v089-usage.test.js',
   'tests/meter-elv91-speed.test.js',
   'tests/meter-accounts.test.js',
+  'tests/meter-accounts-candidate-refresh.test.js',
   'tests/meter-account-refresh-worker-pool.test.js',
   'tests/meter-v234-compat.test.js',
   'tests/meter-cdp-runtime-i18n.test.js',

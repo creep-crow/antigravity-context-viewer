@@ -73,17 +73,19 @@ function createBigSyntheticEnv(rootDir, callCount = 3500) {
   fs.mkdirSync(oldLogDir, { recursive: true });
   const oldLines = [];
   for (let s = 1; s <= 12; s++) {
-    oldLines.push(JSON.stringify({
-      type: 'MODEL_RESPONSE',
-      created_at: new Date(baseTs + s * 60000).toISOString(),
-      responseId: `old_resp_${s}`,
-      stepIndex: s,
-      chatModel: {
-        model: 'MODEL_PLACEHOLDER_M26',
-        usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 0 }
-      },
-      content: 'x'.repeat(200)
-    }));
+    oldLines.push(
+      JSON.stringify({
+        type: 'MODEL_RESPONSE',
+        created_at: new Date(baseTs + s * 60000).toISOString(),
+        responseId: `old_resp_${s}`,
+        stepIndex: s,
+        chatModel: {
+          model: 'MODEL_PLACEHOLDER_M26',
+          usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 0 }
+        },
+        content: 'x'.repeat(200)
+      })
+    );
   }
   fs.writeFileSync(path.join(oldLogDir, 'transcript.jsonl'), oldLines.join('\n') + '\n', 'utf8');
 
@@ -106,35 +108,70 @@ test('fix193b-1: 30s CLI 会话追加非用量日志时走增量快路径，0 �
   process.env.HOME = root;
   process.env.USERPROFILE = root;
   t.after(() => {
-    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     collector.resetTokenHistoryMemoryCacheForTest?.();
   });
   collector.resetTokenHistoryMemoryCacheForTest?.();
 
-  const baseOut = await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir: env.stateDir });
+  const baseOut = await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   assert.ok(baseOut.summary.grandTotalTokens > 0);
   const ledgerSize = fs.statSync(env.ledgerPath).size;
   assert.ok(ledgerSize > 2 * 1024 * 1024, `合成大账本应 >2MB，实际 ${ledgerSize}`);
 
-  const cliSessDir = path.join(env.cliBrainDir, '33333333-3333-4333-8333-000000000001', '.system_generated', 'logs');
+  const cliSessDir = path.join(
+    env.cliBrainDir,
+    '33333333-3333-4333-8333-000000000001',
+    '.system_generated',
+    'logs'
+  );
   fs.mkdirSync(cliSessDir, { recursive: true });
   const cliTranscript = path.join(cliSessDir, 'transcript.jsonl');
-  fs.writeFileSync(cliTranscript, JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), content: 'cli-ping-1' }) + '\n', 'utf8');
+  fs.writeFileSync(
+    cliTranscript,
+    JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), content: 'cli-ping-1' }) +
+      '\n',
+    'utf8'
+  );
 
   collector.expireTokenHistoryTtlForTest?.();
-  const afterFirstCli = await collector.collectTokenHistoryAsync({ useWorker: false, stateDir: env.stateDir });
+  const afterFirstCli = await collector.collectTokenHistoryAsync({
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   assert.equal(afterFirstCli.summary.grandTotalTokens, baseOut.summary.grandTotalTokens);
 
   const statsBefore = collector.getIncrementalReadStats();
-  fs.appendFileSync(cliTranscript, JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), content: 'cli-ping-2' }) + '\n', 'utf8');
+  fs.appendFileSync(
+    cliTranscript,
+    JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), content: 'cli-ping-2' }) +
+      '\n',
+    'utf8'
+  );
   collector.expireTokenHistoryTtlForTest?.();
 
-  const afterSecondCli = await collector.collectTokenHistoryAsync({ useWorker: false, stateDir: env.stateDir });
+  const afterSecondCli = await collector.collectTokenHistoryAsync({
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   const statsAfter = collector.getIncrementalReadStats();
 
-  assert.equal(afterSecondCli.summary.grandTotalTokens, baseOut.summary.grandTotalTokens, '总 Token 必须完全一致');
-  assert.equal(afterSecondCli.costEstimate.pricedCostUSD, baseOut.costEstimate.pricedCostUSD, '总费用必须完全一致');
+  assert.equal(
+    afterSecondCli.summary.grandTotalTokens,
+    baseOut.summary.grandTotalTokens,
+    '总 Token 必须完全一致'
+  );
+  assert.equal(
+    afterSecondCli.costEstimate.pricedCostUSD,
+    baseOut.costEstimate.pricedCostUSD,
+    '总费用必须完全一致'
+  );
   assert.ok(
     (statsAfter.transcriptNoopFastPathHits || 0) > (statsBefore.transcriptNoopFastPathHits || 0),
     `CLI 无新用量追加应命中增量快路径而不是全量重读账本 (before=${statsBefore.transcriptNoopFastPathHits}, after=${statsAfter.transcriptNoopFastPathHits})`
@@ -145,18 +182,29 @@ test('fix193b-1: 30s CLI 会话追加非用量日志时走增量快路径，0 �
     '命中增量快路径时不得再次全量读取大账本'
   );
 
-  fs.appendFileSync(cliTranscript, JSON.stringify({
-    type: 'MODEL_RESPONSE',
-    responseId: 'cli_real_usage_001',
-    created_at: new Date().toISOString(),
-    chatModel: {
-      model: 'MODEL_PLACEHOLDER_M532',
-      usage: { inputTokens: 500, outputTokens: 100, cacheReadTokens: 400 }
-    }
-  }) + '\n', 'utf8');
+  fs.appendFileSync(
+    cliTranscript,
+    JSON.stringify({
+      type: 'MODEL_RESPONSE',
+      responseId: 'cli_real_usage_001',
+      created_at: new Date().toISOString(),
+      chatModel: {
+        model: 'MODEL_PLACEHOLDER_M532',
+        usage: { inputTokens: 500, outputTokens: 100, cacheReadTokens: 400 }
+      }
+    }) + '\n',
+    'utf8'
+  );
   collector.expireTokenHistoryTtlForTest?.();
-  const afterRealUsage = await collector.collectTokenHistoryAsync({ useWorker: false, stateDir: env.stateDir });
-  assert.equal(afterRealUsage.summary.grandTotalTokens, baseOut.summary.grandTotalTokens + 1000, '真实新用量必须穿透快路径并准确计入');
+  const afterRealUsage = await collector.collectTokenHistoryAsync({
+    useWorker: false,
+    stateDir: env.stateDir
+  });
+  assert.equal(
+    afterRealUsage.summary.grandTotalTokens,
+    baseOut.summary.grandTotalTokens + 1000,
+    '真实新用量必须穿透快路径并准确计入'
+  );
 });
 
 test('fix193b-2: 旧会话 hasPendingDbMeta=true 但 .db 未变时经 checkedDbSig 跳过重复开库扫表', async (t) => {
@@ -168,27 +216,38 @@ test('fix193b-2: 旧会话 hasPendingDbMeta=true 但 .db 未变时经 checkedDbS
   process.env.HOME = root;
   process.env.USERPROFILE = root;
   t.after(() => {
-    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     collector.resetTokenHistoryMemoryCacheForTest?.();
   });
   collector.resetTokenHistoryMemoryCacheForTest?.();
 
-  await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir: env.stateDir });
+  await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   const cachePath = path.join(env.agDir, 'transcript_scan_cache_v1.json');
   assert.ok(fs.existsSync(cachePath), '应生成 transcript_scan_cache_v1.json');
   const cacheData = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-  const oldKey = Object.keys(cacheData.files || {}).find(k => k.includes(env.oldCid));
+  const oldKey = Object.keys(cacheData.files || {}).find((k) => k.includes(env.oldCid));
   assert.ok(oldKey, '应缓存老会话条目');
   assert.ok(
-    typeof cacheData.files[oldKey].checkedDbSig === 'string' && cacheData.files[oldKey].checkedDbSig.length > 0,
+    typeof cacheData.files[oldKey].checkedDbSig === 'string' &&
+      cacheData.files[oldKey].checkedDbSig.length > 0,
     '缓存条目必须记录 checkedDbSig 以避免重复打开未变动的 .db'
   );
 
   collector.resetTokenHistoryMemoryCacheForTest?.();
   collector.transcriptFileCache?.clear?.();
   const statsBefore = collector.getIncrementalReadStats();
-  await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir: env.stateDir });
+  await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   const statsAfter = collector.getIncrementalReadStats();
   assert.ok(
     (statsAfter.dbBackfillSigSkips || 0) > (statsBefore.dbBackfillSigSkips || 0),
@@ -205,24 +264,41 @@ test('fix193b-3: 独立子进程历史重算与直接执行结果完全一致（
   process.env.HOME = root;
   process.env.USERPROFILE = root;
   t.after(() => {
-    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     collector.resetTokenHistoryMemoryCacheForTest?.();
   });
   collector.resetTokenHistoryMemoryCacheForTest?.();
 
-  assert.equal(typeof collector.runHistorySubprocessTask, 'function', '应导出独立子进程历史重算入口 runHistorySubprocessTask');
+  assert.equal(
+    typeof collector.runHistorySubprocessTask,
+    'function',
+    '应导出独立子进程历史重算入口 runHistorySubprocessTask'
+  );
 
-  const directOut = await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir: env.stateDir });
+  const directOut = await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   collector.resetTokenHistoryMemoryCacheForTest?.();
-  const subResp = await collector.runHistorySubprocessTask({
-    options: { force: true, stateDir: env.stateDir },
-    livePlanStatus: null,
-    prevAccountEmail: null,
-    prevArchiveSig: null
-  }, 'collectTokenHistory', { workerTimeoutMs: 30000 });
+  const subResp = await collector.runHistorySubprocessTask(
+    {
+      options: { force: true, stateDir: env.stateDir },
+      livePlanStatus: null,
+      prevAccountEmail: null,
+      prevArchiveSig: null
+    },
+    'collectTokenHistory',
+    { workerTimeoutMs: 30000 }
+  );
 
-  assert.ok(subResp && subResp._workerHandled === true && subResp.result && subResp.result.out, '独立子进程应成功返回历史结果');
+  assert.ok(
+    subResp && subResp._workerHandled === true && subResp.result && subResp.result.out,
+    '独立子进程应成功返回历史结果'
+  );
   const subOut = subResp.result.out;
   assert.equal(subOut.summary.grandTotalTokens, directOut.summary.grandTotalTokens);
   assert.equal(subOut.costEstimate.pricedCostUSD, directOut.costEstimate.pricedCostUSD);
@@ -235,7 +311,7 @@ test('fix193b-4: 标准版 app.asar 子进程优先 ELECTRON_RUN_AS_NODE 且不�
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-collector.js'), 'utf8');
   assert.match(
     src,
-    /\.toLowerCase\(\)\.includes\(['"]\.asar['"]\)/,
+    /\.toLowerCase\(\)\s*\.includes\(['"]\.asar['"]\)/,
     'resolveHistorySubprocessNodeExec 必须检测 .asar 路径并优先 ELECTRON_RUN_AS_NODE 以免系统 node 加载失败退回主进程'
   );
   assert.match(
@@ -257,26 +333,43 @@ test('fix193b-4: 标准版 app.asar 子进程优先 ELECTRON_RUN_AS_NODE 且不�
   process.env.HOME = root;
   process.env.USERPROFILE = root;
   t.after(() => {
-    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    if (prevUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevUserProfile;
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+    if (prevUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevUserProfile;
     collector.resetTokenHistoryMemoryCacheForTest?.();
   });
   collector.resetTokenHistoryMemoryCacheForTest?.();
 
-  const baseOut = await collector.collectTokenHistoryAsync({ force: true, useWorker: false, stateDir: env.stateDir });
+  const baseOut = await collector.collectTokenHistoryAsync({
+    force: true,
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   collector.resetTokenHistoryMemoryCacheForTest?.();
   const simDir = path.join(env.agCliDir, 'brain', 'sim-cli-new-001', '.system_generated', 'logs');
   fs.mkdirSync(simDir, { recursive: true });
-  fs.writeFileSync(path.join(simDir, 'transcript.jsonl'), JSON.stringify({
-    type: 'user',
-    timestamp: new Date().toISOString(),
-    content: 'cli-sim-tick-1'
-  }) + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(simDir, 'transcript.jsonl'),
+    JSON.stringify({
+      type: 'user',
+      timestamp: new Date().toISOString(),
+      content: 'cli-sim-tick-1'
+    }) + '\n',
+    'utf8'
+  );
 
   const statsBefore = collector.getIncrementalReadStats();
-  const coldOut = await collector.collectTokenHistoryAsync({ useWorker: false, stateDir: env.stateDir });
+  const coldOut = await collector.collectTokenHistoryAsync({
+    useWorker: false,
+    stateDir: env.stateDir
+  });
   const statsAfter = collector.getIncrementalReadStats();
 
   assert.equal(coldOut.summary.grandTotalTokens, baseOut.summary.grandTotalTokens);
-  assert.equal(statsAfter.ledgerFullReads || 0, statsBefore.ledgerFullReads || 0, '冷启动命中持久化快照 baseSig 且新增会话无实质用量时不得全量重读大账本');
+  assert.equal(
+    statsAfter.ledgerFullReads || 0,
+    statsBefore.ledgerFullReads || 0,
+    '冷启动命中持久化快照 baseSig 且新增会话无实质用量时不得全量重读大账本'
+  );
 });
