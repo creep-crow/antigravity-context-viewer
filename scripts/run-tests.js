@@ -17,6 +17,7 @@ const TEST_FILES = [
   'tests/meter-quota-6h-ledger-and-charts.test.js',
   'tests/meter-renderer.test.js',
   'tests/meter-quota.test.js',
+  'tests/meter-non-live-cache-guard.test.js',
   'tests/meter-settings-locator.test.js',
   'tests/meter-storage-proxy.test.js',
   'tests/meter-issue225-proxy-recovery.test.js',
@@ -503,7 +504,8 @@ const TEST_FILES = [
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
-  'tests/check-dead-functions.test.js'
+  'tests/check-dead-functions.test.js',
+  'tests/meter-reconciler-boundary-guards.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
