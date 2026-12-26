@@ -8086,7 +8086,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const metaParts = [];
     if (snap.modelLabel) metaParts.push(snap.modelLabel);
     metaParts.push(fmtDur(snap.elapsedMs));
-    metaParts.push(tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct }));
+    if (snap.contextCache.cacheHitPct !== null && snap.contextCache.cacheHitPct !== undefined) {
+      metaParts.push(tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct }));
+    }
     sLeft.appendChild(mk('span', 'om-kx-summary-meta', metaParts.join(' · ')));
     strip.appendChild(sLeft);
 
@@ -8256,11 +8258,18 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     const subSigs = mk('div', 'om-kx-subsignals');
     const l2Row = mk('div', 'om-kx-subsig-row');
     l2Row.appendChild(mk('span', 'om-kx-card-sub', `L2 · ${tx('kernelXray.ctxPacked', { tok: fmtTok(snap.contextCache.packedTokens) })}`));
-    l2Row.appendChild(mk('span', '', snap.contextCache.compactionTriggered
-      ? `${tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct })} · ${tx('kernelXray.ctxCompacted', { tok: fmtTok(snap.contextCache.compactionFreedTokens) })}`
-      : (snap.contextCache.cacheRebuildTokens > 0
-        ? `${tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct })} · ${tx('kernelXray.ctxCacheRebuild', { tok: fmtTok(snap.contextCache.cacheRebuildTokens) })}`
-        : `${tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct })} · ${tx('kernelXray.ctxNoCompact')}`)));
+    const l2DetailParts = [];
+    if (snap.contextCache.cacheHitPct !== null && snap.contextCache.cacheHitPct !== undefined) {
+      l2DetailParts.push(tx('kernelXray.ctxCacheHit', { pct: snap.contextCache.cacheHitPct }));
+    }
+    l2DetailParts.push(
+      snap.contextCache.compactionTriggered
+        ? tx('kernelXray.ctxCompacted', { tok: fmtTok(snap.contextCache.compactionFreedTokens) })
+        : snap.contextCache.cacheRebuildTokens > 0
+          ? tx('kernelXray.ctxCacheRebuild', { tok: fmtTok(snap.contextCache.cacheRebuildTokens) })
+          : tx('kernelXray.ctxNoCompact')
+    );
+    l2Row.appendChild(mk('span', '', l2DetailParts.join(' · ')));
     subSigs.appendChild(l2Row);
 
     const l3Row = mk('div', 'om-kx-subsig-row');

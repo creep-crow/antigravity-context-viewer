@@ -2125,7 +2125,14 @@
       lastVisibleThemeDrawAt: 0,
       hasPendingDeferredMounts: false,
       protoLiveDataBaseCache: { key: '', base: null },
-      protoLiveDataIpcCache: { seq: -1, ipcLatencyMs: 2.0, frameMs: 3.2, ipcSamples: [] },
+      protoLiveDataIpcCache: {
+        seq: -1,
+        ipcLatencyMs: null,
+        frameMs: null,
+        ipcSamples: [],
+        ipcLatencySamples: [],
+        renderLatencySamples: []
+      },
       themePerfStats: {
         refreshThemeOnlyCalls: 0,
         refreshI18nCalls: 0,
@@ -4014,36 +4021,59 @@
         + '</g></svg>';
     }
 
+    function parseNonNegFiniteMs(val) {
+      if (val == null || val === '') return null;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+
     function buildIpcTimelinePoints(winSec = 90) {
       const nowMs = Date.now();
-      const rawMerged = [...st.ipcLatencySamples, ...st.liveTelemetrySamples].sort((a, b) => a.tsMs - b.tsMs).slice(-120);
-      const baseRenderMs = Math.max(0.6, Number(st.lastCanvasDrawDurationMs || 1.4));
-      if (rawMerged.length === 0) {
-        return [
-          { t: -winSec, v: 1.2, ipcMs: 1.2, rMs: baseRenderMs, renderMs: baseRenderMs, seq: Math.max(1, st.refreshSeq - 2), tsMs: nowMs - winSec * 1000 },
-          { t: -winSec * 0.5, v: 1.4, ipcMs: 1.4, rMs: baseRenderMs + 0.3, renderMs: baseRenderMs + 0.3, seq: Math.max(1, st.refreshSeq - 1), tsMs: nowMs - winSec * 500 },
-          { t: 0, v: 1.2, ipcMs: 1.2, rMs: baseRenderMs, renderMs: baseRenderMs, seq: Math.max(1, st.refreshSeq), tsMs: nowMs }
-        ];
-      }
+      const rawMerged = [...st.ipcLatencySamples, ...st.liveTelemetrySamples]
+        .filter(
+          (s) =>
+            s &&
+            typeof s === 'object' &&
+            (parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc) != null ||
+              parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame) != null)
+        )
+        .sort((a, b) => (Number(a.tsMs) || 0) - (Number(b.tsMs) || 0))
+        .slice(-120);
+      if (rawMerged.length === 0) return [];
       if (rawMerged.length === 1) {
         const s0 = rawMerged[0];
-        const v0 = Number(s0.latencyMs || 1.2);
-        const r0 = Number(s0.renderMs != null ? s0.renderMs : baseRenderMs);
+        const v0 = parseNonNegFiniteMs(s0.latencyMs ?? s0.ipcMs ?? s0.ipc);
+        const r0 = parseNonNegFiniteMs(s0.renderMs ?? s0.frameMs ?? s0.frame);
+        const ts0 = Number.isFinite(Number(s0.tsMs)) ? Number(s0.tsMs) : nowMs;
+        const t0 = clampNum((ts0 - nowMs) / 1000, -winSec, 0);
         return [
-          { t: -winSec, v: v0, ipcMs: v0, rMs: r0, renderMs: r0, seq: Math.max(1, (s0.seq || 1) - 1), tsMs: nowMs - winSec * 1000 },
-          { t: 0, v: v0, ipcMs: v0, rMs: r0, renderMs: r0, seq: s0.seq || 1, tsMs: s0.tsMs }
+          {
+            t: Number(t0.toFixed(2)),
+            v: v0,
+            ipcMs: v0,
+            rMs: r0,
+            renderMs: r0,
+            seq: s0.seq || 1,
+            tsMs: ts0
+          }
         ];
       }
-      const rawSpanSec = Math.max(0, (rawMerged[rawMerged.length - 1].tsMs - rawMerged[0].tsMs) / 1000);
+      const rawSpanSec = Math.max(
+        0,
+        ((Number(rawMerged[rawMerged.length - 1].tsMs) || nowMs) -
+          (Number(rawMerged[0].tsMs) || nowMs)) /
+          1000
+      );
       const spreadSpan = rawSpanSec >= winSec * 0.65 ? Math.min(winSec, rawSpanSec) : winSec * 0.94;
       const n = rawMerged.length;
-      const mapped = rawMerged.map((s, idx) => {
+      return rawMerged.map((s, idx) => {
         const frac = n > 1 ? (idx / (n - 1)) : 1;
+        const tsVal = Number.isFinite(Number(s.tsMs)) ? Number(s.tsMs) : nowMs;
         const tVal = rawSpanSec >= winSec * 0.65
-          ? clampNum((s.tsMs - nowMs) / 1000, -winSec, 0)
+            ? clampNum((tsVal - nowMs) / 1000, -winSec, 0)
           : (-spreadSpan * (1 - frac));
-        const v = Number(s.latencyMs || 1.0);
-        const rMs = Number(s.renderMs != null ? s.renderMs : (baseRenderMs + (idx % 3) * 0.35));
+        const v = parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc);
+        const rMs = parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame);
         return {
           t: Number(tVal.toFixed(2)),
           v,
@@ -4051,33 +4081,9 @@
           rMs,
           renderMs: rMs,
           seq: s.seq || (idx + 1),
-          tsMs: s.tsMs
+          tsMs: tsVal
         };
       });
-      if (mapped[0].t > -winSec + 1.5) {
-        mapped.unshift({
-          t: -winSec,
-          v: mapped[0].v,
-          ipcMs: mapped[0].ipcMs,
-          rMs: mapped[0].rMs,
-          renderMs: mapped[0].renderMs,
-          seq: Math.max(1, mapped[0].seq - 1),
-          tsMs: nowMs - winSec * 1000
-        });
-      }
-      if (mapped[mapped.length - 1].t < -0.15) {
-        const tail = mapped[mapped.length - 1];
-        mapped.push({
-          t: 0,
-          v: tail.v,
-          ipcMs: tail.ipcMs,
-          rMs: tail.rMs,
-          renderMs: tail.renderMs,
-          seq: tail.seq,
-          tsMs: nowMs
-        });
-      }
-      return mapped;
     }
 
     function computeIpcTrangeDiagnostics(trangeStr) {
@@ -4095,7 +4101,7 @@
         matched = nearest ? [nearest] : [];
       }
       const statOf = (arr) => {
-        if (!arr.length) return { avg: 0, p95: 0, max: 0 };
+        if (!arr.length) return { avg: null, p95: null, max: null };
         const sorted = [...arr].sort((a, b) => a - b);
         const sum = sorted.reduce((a, b) => a + b, 0);
         return {
@@ -4104,9 +4110,15 @@
           max: sorted[sorted.length - 1]
         };
       };
-      const ipcStat = statOf(matched.map((p) => p.ipcMs));
-      const renStat = statOf(matched.map((p) => p.renderMs));
-      const spikes = matched.filter((p) => p.ipcMs > 16.7 || p.renderMs > 16.7);
+      const ipcStat = statOf(
+        matched.map((p) => p.ipcMs).filter((x) => x != null && Number.isFinite(x))
+      );
+      const renStat = statOf(
+        matched.map((p) => p.renderMs).filter((x) => x != null && Number.isFinite(x))
+      );
+      const spikes = matched.filter(
+        (p) => (p.ipcMs != null && p.ipcMs > 16.7) || (p.renderMs != null && p.renderMs > 16.7)
+      );
       const linkedReqs = (ld.asc || []).filter((r) => {
         const rEnd = Number(r.relSec || 0);
         const rStart = rEnd - Math.max(0.5, Number(r.totalDurationSec || 1));
@@ -5326,9 +5338,19 @@
 
       if (tier === 'S' && cardMode !== 'fs') return '';
       const techView = st.cardViews['tech-drawer'] || 'classic';
-      const lastIpc = st.ipcLatencySamples.length ? st.ipcLatencySamples[st.ipcLatencySamples.length - 1] : null;
-      const curLatMs = lastIpc ? lastIpc.latencyMs : 1.0;
-      const curRenMs = Math.max(0.5, Number(st.lastCanvasDrawDurationMs || 1.3));
+      const lastIpc =
+        [...st.ipcLatencySamples]
+          .reverse()
+          .find((s) => s && s.latencyMs != null && Number.isFinite(s.latencyMs)) || null;
+      const lastRen =
+        [...st.ipcLatencySamples]
+          .reverse()
+          .find((s) => s && s.renderMs != null && Number.isFinite(s.renderMs)) || null;
+      const curLatMs = lastIpc ? lastIpc.latencyMs : null;
+      const curRenMs = lastRen
+        ? lastRen.renderMs
+        : (st.lastCanvasDrawDurationMs > 0 ? Number(st.lastCanvasDrawDurationMs) : null);
+      const fmtTechMs = (v) => (v != null && Number.isFinite(v) ? `${v.toFixed(1)}ms` : '—');
       const techSubSeg = (cardMode !== 'sum' && iw < 620)
         ? `<div class="fsp-subbar">${buildViewSegHtml('tech-drawer', [['classic', tr('fsp.techView.classic')], ['digest', tr('fsp.techView.digest')], ['hybrid', tr('fsp.techView.hybrid')], ['pipeline', tr('fsp.techView.pipeline')], ['triage', tr('fsp.techView.triage')]], techView)}</div>`
         : '';
@@ -5345,16 +5367,18 @@
             : `<span class="fsp-ok">${escHtml(tr('fsp.techBrush.withinBudget'))}</span>`;
           const reqChips = dg.linkedReqs.slice(0, 6).map((r) => `<button type="button" class="fsp-ipc-reqchip" data-fsp-f="req:${r.n}">R${r.n}</button>`).join('');
           const reqWrap = reqChips ? `<span class="fsp-ipc-reqs"><span class="fsp-mu">${escHtml(tr('fsp.techBrush.relatedReqs'))}</span>${reqChips}</span>` : '';
-          ipcDiagBarHtml = `<div class="fsp-ipc-diagbar" data-testid="fsp-ipc-brush-diagbar">`
-            + `<b>${escHtml(tr('fsp.techBrush.title'))}</b>`
-            + `<span>${escHtml(rngTxt)}</span>`
-            + `<span>${escHtml(tr('fsp.techBrush.samples', { n: dg.sampleCount }))}</span>`
-            + `<span>${escHtml(tr('fsp.techBrush.ipcStat', { avg: dg.ipcStat.avg.toFixed(1), max: dg.ipcStat.max.toFixed(1) }))}</span>`
-            + `<span>${escHtml(tr('fsp.techBrush.renderStat', { avg: dg.renStat.avg.toFixed(1), max: dg.renStat.max.toFixed(1) }))}</span>`
-            + budgetHtml
-            + reqWrap
-            + `<button type="button" class="fsp-ipc-clr" data-fsp-act="clearipcbrush" title="${escHtml(tr('fsp.techBrush.clear'))}">× ${escHtml(tr('fsp.techBrush.clear'))}</button>`
-            + '</div>';
+          const fmtStatNum = (v) => (v != null && Number.isFinite(v) ? v.toFixed(1) : '—');
+          ipcDiagBarHtml =
+            `<div class="fsp-ipc-diagbar" data-testid="fsp-ipc-brush-diagbar">` +
+            `<b>${escHtml(tr('fsp.techBrush.title'))}</b>` +
+            `<span>${escHtml(rngTxt)}</span>` +
+            `<span>${escHtml(tr('fsp.techBrush.samples', { n: dg.sampleCount }))}</span>` +
+            `<span>${escHtml(tr('fsp.techBrush.ipcStat', { avg: fmtStatNum(dg.ipcStat.avg), max: fmtStatNum(dg.ipcStat.max) }))}</span>` +
+            `<span>${escHtml(tr('fsp.techBrush.renderStat', { avg: fmtStatNum(dg.renStat.avg), max: fmtStatNum(dg.renStat.max) }))}</span>` +
+            budgetHtml +
+            reqWrap +
+            `<button type="button" class="fsp-ipc-clr" data-fsp-act="clearipcbrush" title="${escHtml(tr('fsp.techBrush.clear'))}">× ${escHtml(tr('fsp.techBrush.clear'))}</button>` +
+            '</div>';
         }
       }
 
@@ -5364,7 +5388,7 @@
           ? ((ld.fieldCoverage.reduce((s, c) => s + (c.coveragePct || 0), 0)) / ld.fieldCoverage.length).toFixed(0)
           : '100';
         techExtraViewHtml = `<div class="fsp-tech-digest" data-testid="fsp-tech-digest-grid">`
-          + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.techDig.health'))}</span><b class="${curLatMs > 16.7 ? 'fsp-wa' : 'fsp-ok'}">${curLatMs.toFixed(1)}ms</b><small>${escHtml(tr('fsp.techBrush.renderCol'))} ${curRenMs.toFixed(1)}ms</small></div>`
+          + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.techDig.health'))}</span><b class="${curLatMs != null && curLatMs > 16.7 ? 'fsp-wa' : 'fsp-ok'}">${fmtTechMs(curLatMs)}</b><small>${escHtml(tr('fsp.techBrush.renderCol'))} ${fmtTechMs(curRenMs)}</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.kpi.context'))}</span><b>${escHtml(formatTokK(ld.contextUsed))} / ${escHtml(formatTokK(ld.contextLimit))}</b><small>${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))}</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.col.coverage'))}</span><b>${covAvg}%</b><small>${ld.requests.length} R · ${ld.steps.length} S</small></div>`
           + `<div class="fsp-dig-tile"><span>${escHtml(tr('fsp.col.attachment'))}</span><b>${ld.attachments.length}</b><small>#${st.refreshSeq}</small></div>`
@@ -5372,21 +5396,23 @@
       } else if (techView === 'pipeline') {
         techExtraViewHtml = `<div class="fsp-tech-pipe" data-testid="fsp-tech-pipeline">`
           + `<div class="fsp-pipe-node"><b>1. ${escHtml(tr('fsp.tech.source'))}</b><span>${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))}</span></div>`
-          + `<div class="fsp-pipe-node"><b>2. ${escHtml(tr('fsp.tech.collectorIpc'))}</b><span>${curLatMs.toFixed(1)}ms · #${st.refreshSeq}</span></div>`
-          + `<div class="fsp-pipe-node"><b>3. ${escHtml(tr('fsp.techBrush.renderCol'))}</b><span>${curRenMs.toFixed(1)}ms · ${st.lastViewportCanvasCount || 0} cv</span></div>`
+          + `<div class="fsp-pipe-node"><b>2. ${escHtml(tr('fsp.tech.collectorIpc'))}</b><span>${fmtTechMs(curLatMs)} · #${st.refreshSeq}</span></div>`
+          + `<div class="fsp-pipe-node"><b>3. ${escHtml(tr('fsp.techBrush.renderCol'))}</b><span>${fmtTechMs(curRenMs)} · ${st.lastViewportCanvasCount || 0} cv</span></div>`
           + `<div class="fsp-pipe-node"><b>4. ${escHtml(tr('fsp.tech.shadowDom'))}</b><span>≤ 16.7ms (60fps)</span></div>`
           + '</div>';
       } else if (techView === 'triage') {
         const totTtft = ld.requests.reduce((s, r) => s + (r.ttftSec || 0), 0);
         const totGen = ld.requests.reduce((s, r) => s + Math.max(0, (r.modelDurationSec || 0) - (r.ttftSec || 0)), 0);
         const totTool = ld.requests.reduce((s, r) => s + (r.toolDurationSec || 0), 0);
-        const mxTri = Math.max(0.1, totTtft, totGen, totTool, (curLatMs + curRenMs) / 1000);
+        const hasIpcOrRen = curLatMs != null || curRenMs != null;
+        const ipcRenSumMs = (curLatMs || 0) + (curRenMs || 0);
+        const mxTri = Math.max(0.1, totTtft, totGen, totTool, hasIpcOrRen ? ipcRenSumMs / 1000 : 0);
         const cobalt = isLightTheme() ? '#2E74D6' : '#3B87E8';
         const triRows = [
           [tr('fsp.col.out'), totGen, cobalt, `${totGen.toFixed(1)}s`],
           [tr('fsp.col.tool'), totTool, '#D49B38', `${totTool.toFixed(1)}s`],
           [tr('fsp.col.ttft'), totTtft, '#6F7C91', `${totTtft.toFixed(1)}s`],
-          [tr('fsp.techBrush.ipcCol'), (curLatMs + curRenMs) / 1000, '#2FBF71', `${(curLatMs + curRenMs).toFixed(1)}ms`]
+          [tr('fsp.techBrush.ipcCol'), hasIpcOrRen ? ipcRenSumMs / 1000 : 0, '#2FBF71', hasIpcOrRen ? `${ipcRenSumMs.toFixed(1)}ms` : '—']
         ];
         techExtraViewHtml = `<div class="fsp-tech-triage" data-testid="fsp-tech-triage">${triRows.map(([lbl, v, col, txt]) => (
           `<div class="fsp-tri-row"><span class="fsp-tri-lbl">${escHtml(lbl)}</span><div class="fsp-tri-track"><i style="width:${clampNum((v / mxTri) * 100, 3, 100).toFixed(1)}%;background:${col}"></i></div><span class="fsp-tri-val">${escHtml(txt)}</span></div>`
@@ -5395,19 +5421,19 @@
 
       const srcRows = [
         {
-          cells: [escHtml(tr('fsp.tech.source')), `<span class="fsp-mu">${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))} · ${ld.requests.length} R / ${ld.steps.length} S</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curLatMs.toFixed(1)}ms`],
-          sv: [1, ld.requests.length, 1, curLatMs]
+          cells: [escHtml(tr('fsp.tech.source')), `<span class="fsp-mu">${escHtml(ld.contextStructure.isEstimated ? tr('fsp.estimatedBadge') : tr('fsp.hostDbBadge'))} · ${ld.requests.length} R / ${ld.steps.length} S</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, fmtTechMs(curLatMs)],
+          sv: [1, ld.requests.length, 1, curLatMs ?? -1]
         },
         {
-          cells: [escHtml(tr('fsp.tech.collectorIpc')), `<span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))}</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curLatMs.toFixed(1)}ms`],
-          sv: [2, st.refreshSeq, 1, curLatMs]
+          cells: [escHtml(tr('fsp.tech.collectorIpc')), `<span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))}</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, fmtTechMs(curLatMs)],
+          sv: [2, st.refreshSeq, 1, curLatMs ?? -1]
         },
         {
-          cells: [escHtml(tr('fsp.tech.shadowDom')), `<span class="fsp-mu">ShadowRoot</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${curRenMs.toFixed(1)}ms / 16.7ms`],
-          sv: [3, 1, 1, curRenMs]
+          cells: [escHtml(tr('fsp.tech.shadowDom')), `<span class="fsp-mu">ShadowRoot</span>`, `<span class="fsp-ok">${escHtml(tr('fsp.tech.active'))}</span>`, `${fmtTechMs(curRenMs)} / 16.7ms`],
+          sv: [3, 1, 1, curRenMs ?? -1]
         }
       ];
-      const tSrc = `<div class="fsp-tech-meta"><button type="button" class="fsp-gbtn" data-fsp-act="rescan"><span class="fsp-rf-ico">↻</span> ${escHtml(tr('session.tech.rescan'))}</button><span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))} · ${curLatMs.toFixed(1)}ms</span></div>`
+      const tSrc = `<div class="fsp-tech-meta"><button type="button" class="fsp-gbtn" data-fsp-act="rescan"><span class="fsp-rf-ico">↻</span> ${escHtml(tr('session.tech.rescan'))}</button><span class="fsp-mu">${escHtml(tr('fsp.tech.seqTag', { seq: st.refreshSeq }))} · ${fmtTechMs(curLatMs)}</span></div>`
         + renderSortableTable({
           tableId: 'tech_src',
           cls: 'fsp-li',
@@ -5638,19 +5664,64 @@
       }
 
       if (st.protoLiveDataIpcCache.seq !== st.refreshSeq) {
-        const ipcPts = buildIpcTimelinePoints(90);
-        const latestIpc = ipcPts.length ? ipcPts[ipcPts.length - 1] : null;
-        st.protoLiveDataIpcCache = {
-          seq: st.refreshSeq,
-          ipcLatencyMs: Number(latestIpc?.ipcMs ?? st.lastIpcLatencyMs ?? 2.0),
-          frameMs: Number(latestIpc?.frameMs ?? st.lastCanvasDrawDurationMs ?? 3.2),
-          ipcSamples: ipcPts.map((pt) => ({
-            t: Number(pt.relSec || 0),
-            ipc: Number(pt.ipcMs || 0),
-            frame: Number(pt.frameMs || 0),
+        const hasRealIpc = st.ipcLatencySamples.length > 0 || st.liveTelemetrySamples.length > 0;
+        const ipcPts = hasRealIpc ? buildIpcTimelinePoints(90) : [];
+        const latestIpcPt =
+          [...ipcPts].reverse().find((pt) => (pt.ipcMs != null ? pt.ipcMs : pt.v) != null) || null;
+        const latestFramePt =
+          [...ipcPts].reverse().find((pt) => (pt.frameMs ?? pt.renderMs ?? pt.rMs) != null) || null;
+        const rawLat = latestIpcPt
+          ? latestIpcPt.ipcMs != null
+            ? latestIpcPt.ipcMs
+            : latestIpcPt.v
+          : st.lastIpcLatencyMs;
+        const rawFrame = latestFramePt
+          ? (latestFramePt.frameMs ?? latestFramePt.renderMs ?? latestFramePt.rMs)
+          : st.lastCanvasDrawDurationMs > 0
+            ? st.lastCanvasDrawDurationMs
+            : null;
+        const ipcSamples = ipcPts.map((pt) => {
+          const tRaw = pt.relSec != null ? pt.relSec : pt.t;
+          const ipcRaw = pt.ipcMs != null ? pt.ipcMs : pt.v;
+          const frameRaw =
+            pt.frameMs != null ? pt.frameMs : pt.renderMs != null ? pt.renderMs : pt.rMs;
+          const tVal =
+            tRaw != null && tRaw !== '' && Number.isFinite(Number(tRaw)) ? Number(tRaw) : 0;
+          const ipcVal =
+            ipcRaw != null && ipcRaw !== '' && Number.isFinite(Number(ipcRaw))
+              ? Number(ipcRaw)
+              : null;
+          const frameVal =
+            frameRaw != null && frameRaw !== '' && Number.isFinite(Number(frameRaw))
+              ? Number(frameRaw)
+              : null;
+          return {
+            t: tVal,
+            ipc: ipcVal,
+            frame: frameVal,
             tsMs: pt.tsMs,
             seq: pt.seq
-          }))
+          };
+        });
+        const ipcLatencySamples = ipcSamples
+          .filter((s) => s.ipc != null)
+          .map((s) => ({ tsMs: s.tsMs, latencyMs: s.ipc, seq: s.seq }));
+        const renderLatencySamples = ipcSamples
+          .filter((s) => s.frame != null)
+          .map((s) => ({ tsMs: s.tsMs, latencyMs: s.frame, seq: s.seq }));
+        st.protoLiveDataIpcCache = {
+          seq: st.refreshSeq,
+          ipcLatencyMs:
+            rawLat != null && rawLat !== '' && Number.isFinite(Number(rawLat))
+              ? Number(rawLat)
+              : null,
+          frameMs:
+            rawFrame != null && rawFrame !== '' && Number.isFinite(Number(rawFrame))
+              ? Number(rawFrame)
+              : null,
+          ipcSamples,
+          ipcLatencySamples,
+          renderLatencySamples
         };
       }
       const ipcCache = st.protoLiveDataIpcCache;
@@ -5660,6 +5731,8 @@
         ipcLatencyMs: ipcCache.ipcLatencyMs,
         frameMs: ipcCache.frameMs,
         ipcSamples: ipcCache.ipcSamples,
+        ipcLatencySamples: ipcCache.ipcLatencySamples,
+        renderLatencySamples: ipcCache.renderLatencySamples,
         activeFilter: {
           winScope: st.winScope,
           chain: st.chain,
@@ -9949,8 +10022,15 @@
 
         const cobalt = pal.genCobalt || (pal.light ? '#2E74D6' : '#3B87E8');
         const pts = buildIpcTimelinePoints(win);
-        const renPts = pts.map((p) => ({ t: p.t, v: p.rMs }));
-        const maxV = Math.max(24, fspArrMax(pts.map((p) => Math.max(p.v, p.rMs || 0)), 0) * 1.12);
+        const renPts = pts.filter((p) => p.rMs != null).map((p) => ({ t: p.t, v: p.rMs }));
+        const ipcDrawPts = pts.filter((p) => p.v != null);
+        const maxV = Math.max(
+          24,
+          fspArrMax(
+            pts.map((p) => Math.max(p.v ?? 0, p.rMs ?? 0)),
+            0
+          ) * 1.12
+        );
         const plotH = Math.max(8, h - 14);
         const yBudget = 2 + plotH * (1 - clampNum(16.7 / maxV, 0, 1));
 
@@ -9972,7 +10052,7 @@
         ctx.save();
         ctx.translate(x0, 2);
         const renEnd = drawSparkPoints(ctx, pw, plotH, renPts, cobalt, -win, 0, 0.14, 0, maxV);
-        const endPt = drawSparkPoints(ctx, pw, plotH, pts, pal.g, -win, 0, 0.24, 0, maxV);
+        const endPt = drawSparkPoints(ctx, pw, plotH, ipcDrawPts, pal.g, -win, 0, 0.24, 0, maxV);
         if (endPt) {
           drawGlowDot(ctx, Math.min(pw - 2.5, endPt.x), endPt.y, pal.g, 2.1, 0.15, pal);
         }
@@ -11696,14 +11776,34 @@
         const dg = computeIpcTrangeDiagnostics(node.v);
         let ipcHtml = '';
         if (dg) {
+          const fmtMs = (v) => (v != null && Number.isFinite(v) ? `${v.toFixed(1)}ms` : '—');
+          const fmtSpikeMs = (v) => {
+            if (v == null || !Number.isFinite(v)) return '—';
+            return v > 16.7
+              ? `<span class="fsp-bad">${v.toFixed(1)}ms</span>`
+              : `${v.toFixed(1)}ms`;
+          };
           ipcHtml += `<h4>${escHtml(tr('fsp.techBrush.title'))} (${escHtml(tr('fsp.techBrush.samples', { n: dg.sampleCount }))})</h4>`
             + kv([
-              [`${tr('fsp.techBrush.ipcCol')} (${tr('fsp.col.avg')})`, `${dg.ipcStat.avg.toFixed(1)}ms`],
-              [`${tr('fsp.techBrush.ipcCol')} (${tr('fsp.techBrush.p95')})`, `${dg.ipcStat.p95.toFixed(1)}ms`],
-              [`${tr('fsp.techBrush.ipcCol')} (${tr('fsp.col.max')})`, `${dg.ipcStat.max.toFixed(1)}ms`, '', dg.ipcStat.max > 16.7 ? 'fsp-bad' : ''],
-              [`${tr('fsp.techBrush.renderCol')} (${tr('fsp.col.avg')})`, `${dg.renStat.avg.toFixed(1)}ms`],
-              [`${tr('fsp.techBrush.renderCol')} (${tr('fsp.techBrush.p95')})`, `${dg.renStat.p95.toFixed(1)}ms`],
-              [`${tr('fsp.techBrush.renderCol')} (${tr('fsp.col.max')})`, `${dg.renStat.max.toFixed(1)}ms`, '', dg.renStat.max > 16.7 ? 'fsp-bad' : '']
+              [`${tr('fsp.techBrush.ipcCol')} (${tr('fsp.col.avg')})`, fmtMs(dg.ipcStat.avg)],
+              [`${tr('fsp.techBrush.ipcCol')} (${tr('fsp.techBrush.p95')})`, fmtMs(dg.ipcStat.p95)],
+              [
+                `${tr('fsp.techBrush.ipcCol')} (${tr('fsp.col.max')})`,
+                fmtMs(dg.ipcStat.max),
+                '',
+                dg.ipcStat.max != null && dg.ipcStat.max > 16.7 ? 'fsp-bad' : ''
+              ],
+              [`${tr('fsp.techBrush.renderCol')} (${tr('fsp.col.avg')})`, fmtMs(dg.renStat.avg)],
+              [
+                `${tr('fsp.techBrush.renderCol')} (${tr('fsp.techBrush.p95')})`,
+                fmtMs(dg.renStat.p95)
+              ],
+              [
+                `${tr('fsp.techBrush.renderCol')} (${tr('fsp.col.max')})`,
+                fmtMs(dg.renStat.max),
+                '',
+                dg.renStat.max != null && dg.renStat.max > 16.7 ? 'fsp-bad' : ''
+              ]
             ]);
           if (dg.spikes.length > 0) {
             const nowLbl = tr('fsp.now');
@@ -11712,8 +11812,8 @@
               cells: [
                 `#${sp.seq}`,
                 escHtml(formatRelSec(sp.t, nowLbl)),
-                sp.ipcMs > 16.7 ? `<span class="fsp-bad">${sp.ipcMs.toFixed(1)}ms</span>` : `${sp.ipcMs.toFixed(1)}ms`,
-                sp.renderMs > 16.7 ? `<span class="fsp-bad">${sp.renderMs.toFixed(1)}ms</span>` : `${sp.renderMs.toFixed(1)}ms`
+                fmtSpikeMs(sp.ipcMs),
+                fmtSpikeMs(sp.renderMs)
               ],
               sv: [sp.seq, sp.t, sp.ipcMs, sp.renderMs]
             }));
@@ -15664,14 +15764,16 @@
         updateStopwatchInPlace();
         if (now - st.lastTelemetrySampleAt >= 1000) {
           st.lastTelemetrySampleAt = now;
-          st.liveTelemetrySamples.push({
-            tsMs: Date.now(),
-            latencyMs: Number(Math.max(0.2, st.lastCanvasDrawDurationMs || 0.8).toFixed(2)),
-            seq: st.refreshSeq,
-            kind: 'frame'
-          });
-          if (st.liveTelemetrySamples.length > 120) {
-            st.liveTelemetrySamples.splice(0, st.liveTelemetrySamples.length - 120);
+          if (Number.isFinite(st.lastCanvasDrawDurationMs) && st.lastCanvasDrawDurationMs > 0) {
+            st.liveTelemetrySamples.push({
+              tsMs: Date.now(),
+              renderMs: Number(st.lastCanvasDrawDurationMs.toFixed(2)),
+              seq: st.refreshSeq,
+              kind: 'frame'
+            });
+            if (st.liveTelemetrySamples.length > 120) {
+              st.liveTelemetrySamples.splice(0, st.liveTelemetrySamples.length - 120);
+            }
           }
         }
       }
@@ -16240,12 +16342,22 @@
         st.equivSkipCount += 1;
         st.pendingData = null;
         st.pendingDataDirty = false;
-        const measuredMs = Number(input.ipcLatencyMs ?? input.latencyMs);
-        const latencyMs = Number.isFinite(measuredMs) && measuredMs > 0 ? Number(measuredMs.toFixed(1)) : 0.4;
-        const renderMs = Number(Math.max(0.5, st.lastCanvasDrawDurationMs || 1.2).toFixed(1));
+        const measuredMs = parseNonNegFiniteMs(input.ipcLatencyMs ?? input.latencyMs);
+        const explicitRenderMs = parseNonNegFiniteMs(input.frameMs ?? input.renderMs);
+        const measuredRenderMs =
+          explicitRenderMs != null
+            ? explicitRenderMs
+            : parseNonNegFiniteMs(
+                st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null
+              );
         st.refreshSeq += 1;
-        st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
-        if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+        if (measuredMs != null || explicitRenderMs != null) {
+          const latencyMs = measuredMs != null ? Number(measuredMs.toFixed(1)) : null;
+          const renderMs = measuredRenderMs != null ? Number(measuredRenderMs.toFixed(1)) : null;
+          st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
+          if (st.ipcLatencySamples.length > 120)
+            st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+        }
         updateStopwatchInPlace();
         if (st.needsRedrawOnVisible) {
           st.needsRedrawOnVisible = false;
@@ -16255,19 +16367,45 @@
         return st.ledger;
       }
 
-      const tStart = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       const nextLedger = core.buildFullSessionLedger(input);
       st.ledgerBuildCount = (st.ledgerBuildCount || 0) + 1;
-      const tEnd = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
       st.lastFastPollSig = fastPollSig;
-      const measuredMs = Number(input.ipcLatencyMs ?? input.latencyMs);
-      const latencyMs = Number.isFinite(measuredMs) && measuredMs > 0
-        ? Number(measuredMs.toFixed(1))
-        : Number(Math.max(0.4, tEnd - tStart).toFixed(1));
-      const renderMs = Number(Math.max(0.5, st.lastCanvasDrawDurationMs || (tEnd - tStart) || 1.2).toFixed(1));
+      const measuredMs = parseNonNegFiniteMs(input.ipcLatencyMs ?? input.latencyMs);
+      const explicitRenderMs = parseNonNegFiniteMs(input.frameMs ?? input.renderMs);
+      const measuredRenderMs =
+        explicitRenderMs != null
+          ? explicitRenderMs
+          : parseNonNegFiniteMs(
+              st.lastCanvasDrawDurationMs > 0 ? st.lastCanvasDrawDurationMs : null
+            );
       st.refreshSeq += 1;
-      st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
-      if (st.ipcLatencySamples.length > 120) st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+      if (
+        st.ipcLatencySamples.length === 0 &&
+        Array.isArray(input.ipcLatencySamples) &&
+        input.ipcLatencySamples.length > 0
+      ) {
+        for (const s of input.ipcLatencySamples.slice(-120)) {
+          if (!s || typeof s !== 'object') continue;
+          const sLat = parseNonNegFiniteMs(s.latencyMs ?? s.ipcMs ?? s.ipc);
+          const sRen = parseNonNegFiniteMs(s.renderMs ?? s.frameMs ?? s.frame);
+          if (sLat == null && sRen == null) continue;
+          const sTs = parseNonNegFiniteMs(s.tsMs);
+          const sSeq = parseNonNegFiniteMs(s.seq);
+          st.ipcLatencySamples.push({
+            tsMs: sTs != null ? sTs : Date.now(),
+            latencyMs: sLat,
+            renderMs: sRen,
+            seq: sSeq != null ? sSeq : st.refreshSeq
+          });
+        }
+      }
+      if (measuredMs != null || explicitRenderMs != null) {
+        const latencyMs = measuredMs != null ? Number(measuredMs.toFixed(1)) : null;
+        const renderMs = measuredRenderMs != null ? Number(measuredRenderMs.toFixed(1)) : null;
+        st.ipcLatencySamples.push({ tsMs: Date.now(), latencyMs, renderMs, seq: st.refreshSeq });
+        if (st.ipcLatencySamples.length > 120)
+          st.ipcLatencySamples.splice(0, st.ipcLatencySamples.length - 120);
+      }
 
       const sig = [
         nextLedger.route,
@@ -17396,6 +17534,7 @@
   "fsp.c01.mGap": "To Compaction",
   "fsp.c01.mCost": "Est. Cost",
   "fsp.c01.mHit": "Cache Hit",
+  "session.radar.filterWrite": "Write",
   "fsp.c01.mSpd": "Gen Speed",
   "fsp.c01.mErr": "Errors & Retries",
   "fsp.c01.mTok": "Total Tokens",
@@ -17825,7 +17964,7 @@
 
     let cmpSeen = 0;
     for (const c of calls) {
-      if (c.comp) cmpSeen = 1;
+      if (c.comp) cmpSeen += 1;
       c.cmp = cmpSeen;
     }
 
@@ -18477,8 +18616,11 @@
         tone: (m) => (m.hit >= 0.9 ? '--ok' : m.hit >= 0.75 ? '--warn' : '--bad'),
         v: (m) => pctF(m.hit) + '%',
         sub: (m) => `${m.brk}${__AG_TR__(null," 次断缓"," 次断缓"," cache breaks")}`,
-        d3: (m) => `${__AG_TR__(null,"读 ","读 ","Read ")}${fT(m.read)}${__AG_TR__(null," / 新 "," / 新 "," / Fresh ")}${fT(m.neu)}`,
-        s: (q) => (q.cache + q.fresh > 0 ? (q.cache / (q.cache + q.fresh)) * 100 : 100), pt: (x) => x.toFixed(1) + '%' },
+        d3: (m) => `${__AG_TR__(null,"读 ","读 ","Read ")}${fT(m.read)}${m.unc > 0 ? ` / ${t('session.radar.filterWrite')} ${fT(m.unc)}` : ''}${__AG_TR__(null," / 新 "," / 新 "," / Fresh ")}${fT(m.neu)}`,
+        s: (q) => {
+          const totalIn = (q.cache || 0) + (q.fresh || 0) + (q.wr || 0);
+          return totalIn > 0 ? ((q.cache || 0) / totalIn) * 100 : 0;
+        }, pt: (x) => x.toFixed(1) + '%' },
       { k: 'spd', th: [258, 228, 192], inv: 1, l: t('fsp.c01.mSpd'),
         tone: () => (isLive() ? '--live' : '--t3'),
         v: (m) => Math.round(m.spdLast) + ' tok/s',
@@ -27967,7 +28109,15 @@
   "c12.drawer.openedRange": "Drawer Open",
   "c12.drawer.crumbRange": "Brushed Window",
   "c12.drawer.iso": "Isolate",
-  "c12.drawer.all": "All"
+  "c12.drawer.all": "All",
+  "c12.emptySamples": "No latency samples yet",
+  "c12.emptyFields": "No API field coverage data",
+  "c12.emptyAtt": "No session attachments",
+  "c12.emptyReq": "No requests",
+  "c12.drawer.reqEmptyTitle": "Request Details",
+  "c12.drawer.reqEmpty": "No requests recorded in this session",
+  "c12.drawer.rangeReqsEmpty": "No linked requests in brushed window",
+  "c12.drawer.rangeStepsEmpty": "No atomic steps in brushed window"
 };
     const _mkProxy = (langCode) => new Proxy(_en, {
       get(target, prop) {
@@ -28031,7 +28181,11 @@
     if (sec < 10 && Math.abs(sec - Math.round(sec)) >= 0.05) return `${sec.toFixed(1)}s`;
     return `${Math.round(sec)}s`;
   }
-  function msStr(v) { return (Number(v) || 0).toFixed(1) + 'ms'; }
+  function msStr(v) {
+    return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))
+      ? Number(v).toFixed(1) + 'ms'
+      : '—';
+  }
   function pctStr(v) { return (Number(v) || 0).toFixed(1) + '%'; }
 
   function tierOf(w, h) {
@@ -31626,7 +31780,12 @@
           cat, list, weight: Math.max(2, sumArr(list.map(c => c.durationSec || 1)) + list.length * 0.5)
         }));
         const cRects = squarifyLayout(catNodes, 6, 6, W - 12, H - 12, 2);
-        const cStyles = { [__AG_TR__(null,"构建与打包","构建与打包","Info")]: pal.exec, [__AG_TR__(null,"自动化测试","自动化测试","Info")]: pal.ok, [__AG_TR__(null,"Git 版本控制","Git 版本控制","Git")]: pal.bgc, [__AG_TR__(null,"网络与脚本检索","网络与脚本检索","Info")]: pal.review };
+        const cStyles = {
+          [__AG_TR__(null,"构建与打包","构建与打包","Info")]: pal.exec,
+          [__AG_TR__(null,"自动化测试","自动化测试","Info")]: pal.ok,
+          [__AG_TR__(null,"Git 版本控制","Git 版本控制","Git")]: pal.bgc,
+          [__AG_TR__(null,"网络与脚本检索","网络与脚本检索","Info")]: pal.review
+        };
         cRects.forEach(cr => {
           const acc = cStyles[cr.cat] || pal.exec;
           rrect(ctx, cr.x + 0.5, cr.y + 0.5, Math.max(2, cr.w - 1), Math.max(2, cr.h - 1), 5);
@@ -31952,96 +32111,212 @@
     return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${C12_PATHS[key] || C12_PATHS.pipe}"/></svg>`;
   }
 
+  function c12FiniteOr(v, fb) {
+    return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fb;
+  }
+
+  function c12NumStr(v, digits, suffix = '', prefix = '') {
+    const n = c12FiniteOr(v, null);
+    if (n === null) return '—';
+    return `${prefix}${digits != null ? n.toFixed(digits) : Math.round(n)}${suffix}`;
+  }
+
+  function c12StepRange(r) {
+    if (!r || r.stepIndex == null) return '—';
+    const count = r.stepCount != null && r.stepCount > 0 ? r.stepCount : 1;
+    return count > 1 ? `S${r.stepIndex}–S${r.stepIndex + count - 1}` : `S${r.stepIndex}`;
+  }
+
   function normalizeLiveData12(liveData) {
     const raw = liveData || {};
     const now = Date.now();
-    const refreshSeq = Number(raw.refreshSeq) || 1268;
+    const refreshSeq = c12FiniteOr(raw.refreshSeq, 0);
     const rawReqs = Array.isArray(raw.requests) ? raw.requests : [];
-    const requests = rawReqs.length ? rawReqs.map((r, i) => ({
-      n: Number(r.n) || (i + 1),
-      contextTokens: Number(r.contextTokens) || 0,
-      freshInputTokens: Number(r.freshInputTokens) || 0,
-      cacheWriteTokens: Number(r.cacheWriteTokens) || 0,
-      cacheReadTokens: Number(r.cacheReadTokens) || 0,
-      cacheHitPct: Number(r.cacheHitPct) || 0,
-      outputTokens: Number(r.outputTokens) || 0,
-      thinkingTokens: Number(r.thinkingTokens) || 0,
-      ttftSec: Number(r.ttftSec) || 1.2,
-      tps: Number(r.tps) || 80,
-      costUSD: Number(r.costUSD) || 0.03,
-      totalDurationSec: Number(r.totalDurationSec) || 3.4,
-      cacheBreak: r.cacheBreak != null ? r.cacheBreak : null,
-      stepIndex: Number(r.stepIndex) || (i * 3 + 1),
-      stepCount: Number(r.stepCount) || 3
-    })) : Array.from({ length: 42 }, (_, j) => {
-      const n = j + 1, x = Math.abs(Math.sin(n * 23.719) * 154.31) % 1;
-      const fresh = Math.round(800 + 9500 * x), read = 12500 + n * 1215, write = 340 + n * 33;
-      return { n, contextTokens: fresh + read + write, freshInputTokens: fresh, cacheWriteTokens: write, cacheReadTokens: read, cacheHitPct: 100 * read / (read + write + fresh), outputTokens: Math.round(120 + x * 340), thinkingTokens: Math.round(900 * x), ttftSec: +(0.49 + 2.3 * x).toFixed(2), tps: 62 + Math.round(x * 43), costUSD: +(0.023 + 0.049 * x).toFixed(4), totalDurationSec: +(1.8 + x * 3.5).toFixed(2), cacheBreak: (n % 9 === 0) ? 1 : null, stepIndex: 1 + 3 * j, stepCount: 3 };
-    });
+    const requests = rawReqs.map((r, i) => ({
+      n: c12FiniteOr(r && r.n, i + 1),
+      contextTokens: c12FiniteOr(r && r.contextTokens, 0),
+      freshInputTokens: c12FiniteOr(r && r.freshInputTokens, 0),
+      cacheWriteTokens: c12FiniteOr(r && r.cacheWriteTokens, 0),
+      cacheReadTokens: c12FiniteOr(r && r.cacheReadTokens, 0),
+      cacheHitPct: c12FiniteOr(r && r.cacheHitPct, 0),
+      outputTokens: c12FiniteOr(r && r.outputTokens, 0),
+      thinkingTokens: c12FiniteOr(r && r.thinkingTokens, 0),
+      ttftSec: c12FiniteOr(r && r.ttftSec, null),
+      tps: c12FiniteOr(r && r.tps, null),
+      costUSD: c12FiniteOr(r && r.costUSD, null),
+      totalDurationSec: c12FiniteOr(r && r.totalDurationSec, null),
+      cacheBreak: r && r.cacheBreak != null ? r.cacheBreak : null,
+      stepIndex: c12FiniteOr(r && r.stepIndex, null),
+      stepCount: c12FiniteOr(r && r.stepCount, null)
+    }));
 
+    const pickReqNum = (s, i, len) => {
+      const explicit = c12FiniteOr(s && s.reqNum, null);
+      if (explicit !== null) return explicit;
+      if (!requests.length) return null;
+      const rIdx = Math.min(
+        requests.length - 1,
+        Math.floor((i / Math.max(1, len)) * requests.length)
+      );
+      return requests[rIdx].n;
+    };
+
+    const rawPreNorm = Array.isArray(raw.samples) ? raw.samples : [];
+    const rawIpcPairs = Array.isArray(raw.ipcSamples) ? raw.ipcSamples : [];
     const rawIpc = Array.isArray(raw.ipcLatencySamples) ? raw.ipcLatencySamples : [];
     const rawRen = Array.isArray(raw.renderLatencySamples) ? raw.renderLatencySamples : (Array.isArray(raw.liveTelemetrySamples) ? raw.liveTelemetrySamples : []);
+    const rawFlow = Array.isArray(raw.flowSamples) ? raw.flowSamples : [];
+
     let samples = [];
-    if (rawIpc.length) {
-      rawIpc.slice(-60).forEach((s, i) => {
-        const tsMs = Number(s.tsMs) || (now - (rawIpc.length - 1 - i) * 1500);
-        const rIdx = Math.min(requests.length - 1, Math.floor((i / Math.max(1, rawIpc.length)) * requests.length));
-        samples.push({ tsMs, latencyMs: Number(s.latencyMs) || 2.2, seq: Number(s.seq) || (refreshSeq - 60 + i), lane: 0, reqNum: Number(s.reqNum) || requests[rIdx].n });
-        const ren = rawRen[i];
-        samples.push({ tsMs: tsMs + 20, latencyMs: ren ? (Number(ren.latencyMs) || 3.4) : (2.1 + (i % 7) * 1.4), seq: Number(s.seq) || (refreshSeq - 60 + i), lane: 1, reqNum: Number(s.reqNum) || requests[rIdx].n });
+    if (rawPreNorm.length) {
+      const slice = rawPreNorm.slice(-120);
+      slice.forEach((s, i) => {
+        if (!s || typeof s !== 'object') return;
+        const latencyMs = c12FiniteOr(s.latencyMs, c12FiniteOr(s.ipc, c12FiniteOr(s.frame, null)));
+        if (latencyMs === null) return;
+        const tRel = c12FiniteOr(s.t, null);
+        const tsMs = c12FiniteOr(
+          s.tsMs,
+          tRel !== null ? now + tRel * 1000 : now - (slice.length - 1 - i) * 1500
+        );
+        const lane = s.lane === 1 ? 1 : 0;
+        const seq = c12FiniteOr(s.seq, i + 1);
+        samples.push({ tsMs, latencyMs, seq, lane, reqNum: pickReqNum(s, i, slice.length) });
       });
-    } else {
-      const spikesIpc = { 5: 7.1, 11: 13.2, 18: 8, 23: 9.2, 31: 19.4, 39: 10.6, 44: 23.8, 45: 16, 52: 9.4, 59: 2.4 };
-      const spikesRen = { 9: 8, 20: 11.2, 24: 17.4, 32: 12, 44: 9.5, 45: 18.6, 54: 11.7, 59: 4.1 };
-      for (let i = 0; i < 60; i++) {
-        const ts = now - (59 - i) * 1525;
-        const ipc = spikesIpc[i] !== undefined ? spikesIpc[i] : +(1.6 + (Math.abs(Math.sin((i + 1) * 23.719) * 154.31) % 1) * 3.5).toFixed(2);
-        const ren = spikesRen[i] !== undefined ? spikesRen[i] : +(2.1 + (Math.abs(Math.sin((7 * i + 21) * 23.719) * 154.31) % 1) * 4.0).toFixed(2);
-        const rNum = requests[Math.min(requests.length - 1, Math.floor((i / 60) * requests.length))].n;
-        samples.push({ tsMs: ts - 20, latencyMs: ipc, seq: refreshSeq - 59 + i, lane: 0, reqNum: rNum });
-        samples.push({ tsMs: ts, latencyMs: ren, seq: refreshSeq - 59 + i, lane: 1, reqNum: rNum });
+    } else if (rawIpcPairs.length) {
+      const slice = rawIpcPairs.slice(-60);
+      slice.forEach((s, i) => {
+        if (!s || typeof s !== 'object') return;
+        const tRel = c12FiniteOr(s.t, null);
+        const tsMs = c12FiniteOr(
+          s.tsMs,
+          tRel !== null ? now + tRel * 1000 : now - (slice.length - 1 - i) * 1500
+        );
+        const seq = c12FiniteOr(
+          s.seq,
+          refreshSeq > 0 ? Math.max(1, refreshSeq - slice.length + 1 + i) : i + 1
+        );
+        const reqNum = pickReqNum(s, i, slice.length);
+        const ipcMs = c12FiniteOr(s.ipc, c12FiniteOr(s.ipcMs, c12FiniteOr(s.latencyMs, null)));
+        const renMs = c12FiniteOr(s.frame, c12FiniteOr(s.frameMs, c12FiniteOr(s.renderMs, null)));
+        if (ipcMs !== null) {
+          samples.push({ tsMs, latencyMs: ipcMs, seq, lane: 0, reqNum });
+        }
+        if (renMs !== null) {
+          samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+        }
+      });
+    } else if (rawIpc.length || rawRen.length) {
+      const ipcSlice = rawIpc.slice(-60);
+      const renSlice = rawRen.slice(-60);
+      if (ipcSlice.length) {
+        ipcSlice.forEach((s, i) => {
+          if (!s || typeof s !== 'object') return;
+          const tsMs = c12FiniteOr(s.tsMs, now - (ipcSlice.length - 1 - i) * 1500);
+          const seq = c12FiniteOr(
+            s.seq,
+            refreshSeq > 0 ? Math.max(1, refreshSeq - ipcSlice.length + 1 + i) : i + 1
+          );
+          const reqNum = pickReqNum(s, i, ipcSlice.length);
+          const ipcMs = c12FiniteOr(s.latencyMs, c12FiniteOr(s.ipcMs, c12FiniteOr(s.ipc, null)));
+          if (ipcMs !== null) {
+            samples.push({ tsMs, latencyMs: ipcMs, seq, lane: 0, reqNum });
+          }
+          const ren = renSlice[i];
+          const renMs = ren
+            ? c12FiniteOr(ren.latencyMs, c12FiniteOr(ren.renderMs, c12FiniteOr(ren.frameMs, null)))
+            : c12FiniteOr(s.renderMs, c12FiniteOr(s.frameMs, null));
+          if (renMs !== null) {
+            samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+          }
+        });
+      } else {
+        renSlice.forEach((ren, i) => {
+          if (!ren || typeof ren !== 'object') return;
+          const renMs = c12FiniteOr(
+            ren.latencyMs,
+            c12FiniteOr(ren.renderMs, c12FiniteOr(ren.frameMs, null))
+          );
+          if (renMs === null) return;
+          const tsMs = c12FiniteOr(ren.tsMs, now - (renSlice.length - 1 - i) * 1500);
+          const seq = c12FiniteOr(
+            ren.seq,
+            refreshSeq > 0 ? Math.max(1, refreshSeq - renSlice.length + 1 + i) : i + 1
+          );
+          samples.push({
+            tsMs,
+            latencyMs: renMs,
+            seq,
+            lane: 1,
+            reqNum: pickReqNum(ren, i, renSlice.length)
+          });
+        });
       }
+    } else if (rawFlow.length) {
+      const slice = rawFlow.slice(-60);
+      slice.forEach((s, i) => {
+        if (!s || typeof s !== 'object') return;
+        const ipcMs = c12FiniteOr(s.latencyMs, c12FiniteOr(s.ipcMs, c12FiniteOr(s.ipc, null)));
+        const renMs = c12FiniteOr(s.frameMs, c12FiniteOr(s.renderMs, c12FiniteOr(s.frame, null)));
+        if (ipcMs === null && renMs === null) return;
+        const tRel = c12FiniteOr(s.t, null);
+        const tsMs = c12FiniteOr(
+          s.tsMs,
+          c12FiniteOr(
+            s.timestampMs,
+            tRel !== null ? now + tRel * 1000 : now - (slice.length - 1 - i) * 1500
+          )
+        );
+        const seq = c12FiniteOr(s.seq, i + 1);
+        const reqNum = pickReqNum(s, i, slice.length);
+        if (ipcMs !== null) {
+          samples.push({ tsMs, latencyMs: ipcMs, seq, lane: 0, reqNum });
+        }
+        if (renMs !== null) {
+          samples.push({ tsMs: tsMs + 20, latencyMs: renMs, seq, lane: 1, reqNum });
+        }
+      });
     }
     samples = samples.slice(-120);
     const clock = samples.length ? samples[samples.length - 1].tsMs : now;
     const lastIpc = samples.filter(s => s.lane === 0).slice(-1)[0];
     const lastRen = samples.filter(s => s.lane === 1).slice(-1)[0];
 
-    const fieldCoverage = (Array.isArray(raw.fieldCoverage) && raw.fieldCoverage.length)
-      ? raw.fieldCoverage
-      : ['promptTokenCount', 'cachedContentTokens', 'candidatesTokens', 'thoughtsTokenCount', 'firstTokenLatencyMs', 'contextCategoryMap'].map((fieldName, i) => {
-          const coveredCount = [requests.length, requests.length, requests.length, Math.max(0, requests.length - 3), Math.max(0, requests.length - 6), 0][i];
-          const totalCount = Math.max(1, requests.length);
-          return { fieldName, coveredCount, totalCount, coveragePct: (coveredCount / totalCount) * 100, precision: ['exact', 'exact', 'exact', 'estimated', 'estimated', 'missing'][i] };
-        });
+    const fieldCoverage = Array.isArray(raw.fieldCoverage) ? raw.fieldCoverage : [];
 
-    const attachments = (Array.isArray(raw.attachments) && raw.attachments.length)
-      ? raw.attachments.map(a => ({
-          name: String(a.name || 'attachment'),
-          icon: a.icon || (/\.(png|jpg|jpeg|webp)$/i.test(a.name || '') ? 'img' : (/\.pdf$/i.test(a.name || '') ? 'pdf' : (/\.(mp4|mov|webm)$/i.test(a.name || '') ? 'movie' : 'code'))),
-          tokens: Number(a.tokens) || 0,
-          reqNum: a.reqNum != null ? Number(a.reqNum) : null,
-          unreadable: a.readable === false || a.status === 'unreadable' || Boolean(a.error)
+    const attachments = Array.isArray(raw.attachments)
+      ? raw.attachments.map((a) => ({
+          name: String((a && a.name) || 'attachment'),
+          icon:
+            (a && a.icon) ||
+            (/\.(png|jpg|jpeg|webp)$/i.test((a && a.name) || '')
+              ? 'img'
+              : /\.pdf$/i.test((a && a.name) || '')
+                ? 'pdf'
+                : /\.(mp4|mov|webm)$/i.test((a && a.name) || '')
+                  ? 'movie'
+                  : 'code'),
+          tokens: c12FiniteOr(a && a.tokens, 0),
+          reqNum: c12FiniteOr(a && a.reqNum, null),
+          unreadable: Boolean(a && (a.readable === false || a.status === 'unreadable' || a.error))
         }))
-      : [
-          { name: 'layout.png', icon: 'img', tokens: 1480, reqNum: 32, unreadable: false },
-          { name: 'design.pdf', icon: 'pdf', tokens: 5824, reqNum: 35, unreadable: false },
-          { name: 'trace.mp4', icon: 'movie', tokens: 9210, reqNum: 38, unreadable: true },
-          { name: 'index.ts', icon: 'code', tokens: 824, reqNum: 41, unreadable: false }
-        ];
+      : [];
 
+    const fallbackSteps = Array.isArray(raw.steps) ? raw.steps.length : 0;
     return {
       refreshSeq,
       requests,
-      stepsCount: Number(raw.stepsCount || (Array.isArray(raw.steps) ? raw.steps.length : 157)),
+      stepsCount: c12FiniteOr(raw.stepsCount, fallbackSteps),
       samples,
       clock,
-      latency: lastIpc ? lastIpc.latencyMs : 2.4,
-      frameMs: lastRen ? lastRen.latencyMs : 4.1,
+      latency: lastIpc
+        ? lastIpc.latencyMs
+        : c12FiniteOr(raw.ipcLatencyMs, c12FiniteOr(raw.latency, null)),
+      frameMs: lastRen ? lastRen.latencyMs : c12FiniteOr(raw.frameMs, null),
       fieldCoverage,
       attachments,
-      contextUsed: Number(raw.contextUsed) || 112600,
-      contextLimit: Number(raw.contextLimit) || 200000
+      contextUsed: c12FiniteOr(raw.contextUsed, 0),
+      contextLimit: c12FiniteOr(raw.contextLimit, 200000)
     };
   }
 
@@ -32082,10 +32357,12 @@
       if (!sorted.length) return null;
       const from = Math.min(...sorted.map(b => b.t)), to = Math.max(...sorted.map(b => b.t));
       const ipcPts = sorted.filter(b => b.lane === 0), renPts = sorted.filter(b => b.lane === 1);
-      const avg = arr => arr.length ? sumArr(arr.map(b => b.latencyMs)) / arr.length : 0;
-      const peak = arr => arr.length ? Math.max(...arr.map(b => b.latencyMs)) : 0;
+      const avg = (arr) => (arr.length ? sumArr(arr.map((b) => b.latencyMs)) / arr.length : null);
+      const peak = (arr) => (arr.length ? Math.max(...arr.map((b) => b.latencyMs)) : null);
       const spikes = sorted.filter(b => b.latencyMs > 16.7);
-      const reqIds = Array.from(new Set(sorted.map(b => b.reqNum))).sort((a, b) => a - b);
+      const reqIds = Array.from(new Set(sorted.map((b) => b.reqNum).filter((n) => n != null))).sort(
+        (a, b) => a - b
+      );
       return { ids: sorted.map(b => b.seq * 2 + b.lane), from, to, spanSec: Math.max(0.1, to - from), items: sorted, ipcPts, renPts, ipcAvg: avg(ipcPts), ipcPeak: peak(ipcPts), renAvg: avg(renPts), renPeak: peak(renPts), spikes, reqIds };
     }
 
@@ -32190,6 +32467,15 @@
           }
         });
       });
+      if (!points.length) {
+        g.textAlign = 'center';
+        g.fillStyle = C.soft;
+        g.fillText(
+          tx('c12.emptySamples', "No latency samples yet"),
+          Math.round((L + R) / 2),
+          Math.round((T + B) / 2)
+        );
+      }
       points.sort((a, b) => a.tsMs - b.tsMs);
 
       const paint = (box, hits = []) => {
@@ -32265,6 +32551,7 @@
         const stepTargets = ['full-session-panel.js', 'node --check', 'full-session-panel.js', 'node --test'];
         const allSteps = [];
         reqs.forEach(r => {
+          if (r.stepIndex == null || r.stepCount == null || r.stepCount <= 0) return;
           for (let i = 0; i < r.stepCount; i++) {
             const sn = r.stepIndex + i;
             allSteps.push({ sn, reqNum: r.n, op: stepNames[i % 4], target: stepTargets[i % 4], durMs: Math.round(120 + ((sn * 73) % 620)) });
@@ -32282,17 +32569,41 @@
             <div><span>${__AG_TR__(null,"原子步骤","原子步骤","Info")}</span><strong>${allSteps.length}${__AG_TR__(null," 步"," 步","Info")}</strong></div>
           </div>
           <div class="item tr-sec">${c12Svg('alert')}${esc(tx('c12.drawer.spikes', "Spikes > 16.7ms Budget"))}<small>${rg.spikes.length}${__AG_TR__(null," 次"," 次"," ")}</small></div>
-          ${rg.spikes.length ? `<table class="fsp-tbl" data-fsp-table="dr_tr_spikes"><thead><tr><th>${__AG_TR__(null,"时刻","时刻","Info")}</th><th>${__AG_TR__(null,"通道","通道","Info")}</th><th>${__AG_TR__(null,"峰值","峰值","Info")}</th><th>${__AG_TR__(null,"超预算","超预算","Budget")}</th><th>${__AG_TR__(null,"请求","请求","Req")}</th></tr></thead><tbody>${rg.spikes.map(b => `<tr class="fsp-warnrow" data-fsp-f="req:${b.reqNum}" tabindex="0"><td>${b.t.toFixed(1)}s</td><td><span class="tag ${b.lane ? 'fsp-wa' : 'sea'}">${b.lane ? __AG_TR__(null,"渲染","渲染","Render") : 'IPC'}</span></td><td><span class="fsp-bad">${msStr(b.latencyMs)}</span></td><td>+${msStr(b.latencyMs - 16.7)}</td><td>R${b.reqNum}</td></tr>`).join('')}</tbody></table>` : `<div class="fsp-code">${__AG_TR__(null,"该框选窗口内全部采样均在 16.7ms 帧预算内运行.","该框选窗口内全部采样均在 16.7ms 帧预算内运行.","16.7ms Budget .")}</div>`}
+          ${rg.spikes.length ? `<table class="fsp-tbl" data-fsp-table="dr_tr_spikes"><thead><tr><th>${__AG_TR__(null,"时刻","时刻","Info")}</th><th>${__AG_TR__(null,"通道","通道","Info")}</th><th>${__AG_TR__(null,"峰值","峰值","Info")}</th><th>${__AG_TR__(null,"超预算","超预算","Budget")}</th><th>${__AG_TR__(null,"请求","请求","Req")}</th></tr></thead><tbody>${rg.spikes.map((b) => `<tr class="fsp-warnrow"${b.reqNum != null ? ` data-fsp-f="req:${b.reqNum}" tabindex="0"` : ''}><td>${b.t.toFixed(1)}s</td><td><span class="tag ${b.lane ? 'fsp-wa' : 'sea'}">${b.lane ? __AG_TR__(null,"渲染","渲染","Render") : 'IPC'}</span></td><td><span class="fsp-bad">${msStr(b.latencyMs)}</span></td><td>+${msStr(b.latencyMs - 16.7)}</td><td>${b.reqNum != null ? `R${b.reqNum}` : '—'}</td></tr>`).join('')}</tbody></table>` : `<div class="fsp-code">${__AG_TR__(null,"该框选窗口内全部采样均在 16.7ms 帧预算内运行.","该框选窗口内全部采样均在 16.7ms 帧预算内运行.","16.7ms Budget .")}</div>`}
           <div class="item tr-sec">${c12Svg('layers')}${esc(tx('c12.drawer.reqs', "Linked Requests"))}<small>${reqs.length}${__AG_TR__(null," 笔"," 笔","Info")}</small></div>
-          <table class="fsp-tbl" data-fsp-table="dr_tr_reqs"><thead><tr><th>${__AG_TR__(null,"请求","请求","Req")}</th><th>${__AG_TR__(null,"上下文","上下文","Context")}</th><th>TTFT</th><th>${__AG_TR__(null,"总耗时","总耗时","dur")}</th><th>${__AG_TR__(null,"步骤","步骤","Step")}</th></tr></thead><tbody>${reqs.slice(0, 4).map(r => `<tr data-fsp-f="req:${r.n}" tabindex="0"><td>R${r.n}</td><td>${fmtInt(r.contextTokens)}</td><td>${r.ttftSec.toFixed(2)}s</td><td>${r.totalDurationSec.toFixed(2)}s</td><td>S${r.stepIndex}–S${r.stepIndex + r.stepCount - 1}</td></tr>`).join('')}</tbody></table>
+          ${
+            reqs.length
+              ? `<table class="fsp-tbl" data-fsp-table="dr_tr_reqs"><thead><tr><th>${__AG_TR__(null,"请求","请求","Req")}</th><th>${__AG_TR__(null,"上下文","上下文","Context")}</th><th>TTFT</th><th>${__AG_TR__(null,"总耗时","总耗时","dur")}</th><th>${__AG_TR__(null,"步骤","步骤","Step")}</th></tr></thead><tbody>${reqs
+                  .slice(0, 4)
+                  .map(
+                    (r) =>
+                      `<tr data-fsp-f="req:${r.n}" tabindex="0"><td>R${r.n}</td><td>${fmtInt(r.contextTokens)}</td><td>${c12NumStr(r.ttftSec, 2, 's')}</td><td>${c12NumStr(r.totalDurationSec, 2, 's')}</td><td>${c12StepRange(r)}</td></tr>`
+                  )
+                  .join('')}</tbody></table>`
+              : `<div class="fsp-code">${esc(tx('c12.drawer.rangeReqsEmpty', "No linked requests in brushed window"))}</div>`
+          }
           <div class="item tr-sec">${c12Svg('clock')}${esc(tx('c12.drawer.steps', "Atomic Steps in Window"))}<small>${allSteps.length}${__AG_TR__(null," 步"," 步","Info")}</small></div>
-          <table class="fsp-tbl" data-fsp-table="dr_tr_steps"><thead><tr><th>${__AG_TR__(null,"步骤","步骤","Step")}</th><th>${__AG_TR__(null,"请求","请求","Req")}</th><th>${__AG_TR__(null,"操作与目标","操作与目标","Info")}</th><th>${__AG_TR__(null,"耗时","耗时","dur")}</th></tr></thead><tbody>${allSteps.slice(0, 5).map(s => `<tr data-fsp-f="req:${s.reqNum}" tabindex="0"><td>S${s.sn}</td><td>R${s.reqNum}</td><td>${esc(s.op)}<span class="dr-step-sub">${esc(s.target)}</span></td><td>${s.durMs} ms</td></tr>`).join('')}</tbody></table>`;
+          ${
+            allSteps.length
+              ? `<table class="fsp-tbl" data-fsp-table="dr_tr_steps"><thead><tr><th>${__AG_TR__(null,"步骤","步骤","Step")}</th><th>${__AG_TR__(null,"请求","请求","Req")}</th><th>${__AG_TR__(null,"操作与目标","操作与目标","Info")}</th><th>${__AG_TR__(null,"耗时","耗时","dur")}</th></tr></thead><tbody>${allSteps
+                  .slice(0, 5)
+                  .map(
+                    (s) =>
+                      `<tr data-fsp-f="req:${s.reqNum}" tabindex="0"><td>S${s.sn}</td><td>R${s.reqNum}</td><td>${esc(s.op)}<span class="dr-step-sub">${esc(s.target)}</span></td><td>${s.durMs} ms</td></tr>`
+                  )
+                  .join('')}</tbody></table>`
+              : `<div class="fsp-code">${esc(tx('c12.drawer.rangeStepsEmpty', "No atomic steps in brushed window"))}</div>`
+          }`;
       }
 
       if (k === 'req') {
         const r = D.requests.find(x => x.n === Number(v)) || D.requests[D.requests.length - 1];
+        if (!r) {
+          return `<div class="fsp-dt"><b>${esc(tx('c12.drawer.reqEmptyTitle', "Request Details"))}</b></div>${backRange}
+            <div class="fsp-code">${esc(tx('c12.drawer.reqEmpty', "No requests recorded in this session"))}</div>`;
+        }
         return `<div class="fsp-dt"><b>${__AG_TR__(null,"请求 R","请求 R","R")}${r.n}</b></div>${backRange}
-          <div class="subtitle">${__AG_TR__(null,"主代理 · S","主代理 · S","· S")}${r.stepIndex} – S${r.stepIndex + r.stepCount - 1}</div>
+          <div class="subtitle">${__AG_TR__(null,"主代理 · ","主代理 · ","·")}${c12StepRange(r)}</div>
           <div class="kv">
             <div>${__AG_TR__(null,"上下文","上下文","Context")}<strong>${fmtInt(r.contextTokens)}</strong></div>
             <div>${__AG_TR__(null,"纯新增","纯新增","Info")}<strong>${fmtInt(r.freshInputTokens)}</strong></div>
@@ -32301,9 +32612,9 @@
             <div>${__AG_TR__(null,"命中率","命中率","Info")}<strong>${pctStr(r.cacheHitPct)}</strong></div>
             <div>${__AG_TR__(null,"常规输出","常规输出","Output")}<strong>${fmtInt(r.outputTokens)}</strong></div>
             <div>${__AG_TR__(null,"思考","思考","Info")}<strong>${fmtInt(r.thinkingTokens)}</strong></div>
-            <div>TTFT<strong>${r.ttftSec.toFixed(2)} s</strong></div>
-            <div>${__AG_TR__(null,"速度","速度","Speed")}<strong>${r.tps} t/s</strong></div>
-            <div>${__AG_TR__(null,"费用","费用","Cost")}<strong>$${r.costUSD.toFixed(4)}</strong></div>
+            <div>TTFT<strong>${c12NumStr(r.ttftSec, 2, ' s')}</strong></div>
+            <div>${__AG_TR__(null,"速度","速度","Speed")}<strong>${c12NumStr(r.tps, null, ' t/s')}</strong></div>
+            <div>${__AG_TR__(null,"费用","费用","Cost")}<strong>${c12NumStr(r.costUSD, 4, '', '$')}</strong></div>
           </div>`;
       }
 
@@ -32315,26 +32626,114 @@
       const D = state.D;
       const badCnt = D.attachments.filter(a => a.unreadable).length;
       const usedPct = (D.contextUsed / Math.max(1, D.contextLimit) * 100).toFixed(1);
+      const lastReq = D.requests.length ? D.requests[D.requests.length - 1] : null;
+      const firstBadAtt = D.attachments.find((a) => a.unreadable && a.reqNum != null);
+      const attTarget = firstBadAtt
+        ? `req:${firstBadAtt.reqNum}`
+        : lastReq
+          ? `req:${lastReq.n}`
+          : 'dim:link';
+      const latTarget = lastReq ? `req:${lastReq.n}` : 'node:ipc';
+      const reqTarget = lastReq ? `req:${lastReq.n}` : 'dim:cost';
+      const latestTps = lastReq && lastReq.tps != null ? `${Math.round(lastReq.tps)} tok/s` : '—';
+      const exactCovCnt = D.fieldCoverage.filter((f) => f.precision === 'exact').length;
+      const hitBadge = D.requests.length ? `${pctStr(lastReq.cacheHitPct)}${__AG_TR__(null," 命中"," 命中","Hit")}` : '—';
+      const overIpc = D.latency != null && D.latency > 16.7;
       if (state.viz === 'digest') {
         const cards = [
           ['dim:ctx', 'layers', __AG_TR__(null,"上下文水位","上下文水位","Context"), `${kTok(D.contextUsed)} / ${kTok(D.contextLimit)}`, `${usedPct}%`, 'ok', __AG_TR__(null,"底座与动态构成","底座与动态构成","Info"), __AG_TR__(null,"健康余量","健康余量","Info")],
-          ['dim:cost', 'coin', __AG_TR__(null,"Token 与账单","Token 与账单","Token"), `${D.requests.length}${__AG_TR__(null," 轮"," 轮","Info")}`, __AG_TR__(null,"85.7% 命中","85.7% 命中","85.7%"), 'ok', __AG_TR__(null,"前缀缓存复用良好","前缀缓存复用良好","Info"), __AG_TR__(null,"低断缓损耗","低断缓损耗","break")],
-          ['dim:speed', 'zap', __AG_TR__(null,"响应与生成速度","响应与生成速度","Speed"), `${Math.round(D.requests[D.requests.length - 1]?.tps || 85)} tok/s`, 'P50', 'ok', __AG_TR__(null,"流式输出稳定","流式输出稳定","StreamOutput"), __AG_TR__(null,"流畅","流畅","Info")],
-          ['dim:files', 'code', __AG_TR__(null,"API 字段覆盖","API 字段覆盖","API segs"), `${D.fieldCoverage.filter(f => f.precision === 'exact').length}${__AG_TR__(null," 精确"," 精确","Info")}`, `${D.fieldCoverage.length}${__AG_TR__(null," 项"," 项"," items")}`, 'wa', __AG_TR__(null,"实时核对字段完整度","实时核对字段完整度","segs"), __AG_TR__(null,"只读","只读","Info")],
-          ['dim:cmd', 'shield', __AG_TR__(null,"采集管线 IPC","采集管线 IPC","IPC"), msStr(D.latency), `#${D.refreshSeq}`, D.latency > 16.7 ? 'wa' : 'ok', __AG_TR__(null,"宿主 DB 只读连接","宿主 DB 只读连接","Main DB"), '60 fps'],
-          ['dim:link', 'cpu', __AG_TR__(null,"会话附件校验","会话附件校验","Info"), `${D.attachments.length - badCnt} / ${D.attachments.length}${__AG_TR__(null," 可读"," 可读","Info")}`, badCnt ? `${badCnt}${__AG_TR__(null," 异常"," 异常","Anomalies")}` : __AG_TR__(null,"正常","正常","Info"), badCnt ? 'bad' : 'ok', __AG_TR__(null,"多媒体与文档 Token","多媒体与文档 Token","Token"), badCnt ? __AG_TR__(null,"需重扫","需重扫","retry") : __AG_TR__(null,"已核验","已核验","Info")]
+          [
+            'dim:cost',
+            'coin',
+            __AG_TR__(null,"Token 与账单","Token 与账单","Token"),
+            `${D.requests.length}${__AG_TR__(null," 轮"," 轮","Info")}`,
+            hitBadge,
+            'ok',
+            __AG_TR__(null,"前缀缓存复用","前缀缓存复用","Info"),
+            D.requests.length ? __AG_TR__(null,"实测","实测","Info") : '—'
+          ],
+          [
+            'dim:speed',
+            'zap',
+            __AG_TR__(null,"响应与生成速度","响应与生成速度","Speed"),
+            latestTps,
+            'P50',
+            'ok',
+            __AG_TR__(null,"流式输出速度","流式输出速度","StreamOutputSpeed"),
+            lastReq && lastReq.tps != null ? __AG_TR__(null,"实测","实测","Info") : '—'
+          ],
+          [
+            'dim:files',
+            'code',
+            __AG_TR__(null,"API 字段覆盖","API 字段覆盖","API segs"),
+            `${exactCovCnt}${__AG_TR__(null," 精确"," 精确","Info")}`,
+            `${D.fieldCoverage.length}${__AG_TR__(null," 项"," 项"," items")}`,
+            D.fieldCoverage.length ? 'wa' : 'ok',
+            __AG_TR__(null,"实时核对字段完整度","实时核对字段完整度","segs"),
+            __AG_TR__(null,"只读","只读","Info")
+          ],
+          [
+            'dim:cmd',
+            'shield',
+            __AG_TR__(null,"采集管线 IPC","采集管线 IPC","IPC"),
+            msStr(D.latency),
+            `#${D.refreshSeq}`,
+            overIpc ? 'wa' : 'ok',
+            __AG_TR__(null,"宿主 DB 只读连接","宿主 DB 只读连接","Main DB"),
+            '60 fps'
+          ],
+          [
+            'dim:link',
+            'cpu',
+            __AG_TR__(null,"会话附件校验","会话附件校验","Info"),
+            `${D.attachments.length - badCnt} / ${D.attachments.length}${__AG_TR__(null," 可读"," 可读","Info")}`,
+            badCnt ? `${badCnt}${__AG_TR__(null," 异常"," 异常","Anomalies")}` : D.attachments.length ? __AG_TR__(null,"正常","正常","Info") : __AG_TR__(null,"暂无","暂无","Info"),
+            badCnt ? 'bad' : 'ok',
+            __AG_TR__(null,"多媒体与文档 Token","多媒体与文档 Token","Token"),
+            badCnt ? __AG_TR__(null,"需重扫","需重扫","retry") : D.attachments.length ? __AG_TR__(null,"已核验","已核验","Info") : '—'
+          ]
         ];
         return `<div class="alt-wrap"><div class="alt-bar"><span class="alt-score"><span class="dot${badCnt ? ' bad' : ''}"></span>${__AG_TR__(null,"健康度 ","健康度 ","Info")}${badCnt ? 94 : 98}</span><span class="alt-sep"></span><span class="alt-kv"><strong>${D.requests.length}${__AG_TR__(null," 轮"," 轮","Info")}</strong>${__AG_TR__(null," 请求"," 请求","Req")}</span><span class="alt-sep"></span><span class="alt-kv">IPC <strong>${msStr(D.latency)}</strong>${__AG_TR__(null," · 渲染 "," · 渲染 ","·")}<strong>${msStr(D.frameMs)}</strong></span></div><div class="dig-grid" data-testid="fsp-tech-digest-grid">${cards.map(([f, ic, ttl, val, badge, st, sl, sr]) => `<button type="button" class="dig-cell${state.node === f ? ' is-sel' : ''}" data-fsp-f="${f}" aria-expanded="${state.node === f ? 'true' : 'false'}"><div class="dig-top"><span class="dig-lbl">${c12Svg(ic)}${esc(ttl)}</span><span class="tag fsp-${st}">${esc(badge)}</span></div><div class="dig-val"><strong>${esc(val)}</strong></div><div class="mbar"><i style="width:${st === 'ok' ? 76 : 48}%;background:var(--${st === 'bad' ? 'red' : (st === 'wa' ? 'amber' : 'sea')})"></i></div><div class="dig-sub"><span>${esc(sl)}</span><span>${esc(sr)}</span></div></button>`).join('')}</div></div>`;
       }
       if (state.viz === 'hybrid') {
-        const kpis = [[__AG_TR__(null,"上下文","上下文","Context"), kTok(D.contextUsed), `${usedPct}%`, 'dim:ctx'], [__AG_TR__(null,"请求数","请求数","Info"), `${D.requests.length} R`, `${D.stepsCount} S`, 'req:' + D.requests.length], [__AG_TR__(null,"IPC 延迟","IPC 延迟","IPC"), msStr(D.latency), __AG_TR__(null,"预算 16.7ms","预算 16.7ms","Budget 16.7ms"), 'node:ipc'], [__AG_TR__(null,"渲染帧","渲染帧","Info"), msStr(D.frameMs), '60 fps', 'node:renderer'], [__AG_TR__(null,"字段覆盖","字段覆盖","segs"), `${D.fieldCoverage.length}${__AG_TR__(null," 项"," 项"," items")}`, __AG_TR__(null,"3 精确","3 精确","3"), 'dim:files'], [__AG_TR__(null,"附件状态","附件状态","Info"), `${D.attachments.length - badCnt}/${D.attachments.length}`, badCnt ? __AG_TR__(null,"1 异常","1 异常","1") : __AG_TR__(null,"全部可读","全部可读","Info"), 'req:38']];
-        return `<div class="alt-wrap"><div class="hyb-strip">${kpis.map(([k, v, s, to]) => `<button type="button" class="hyb-kpi${state.node === to ? ' is-sel' : ''}" data-fsp-f="${to}" aria-expanded="${state.node === to ? 'true' : 'false'}"><small>${esc(k)}</small><strong>${esc(v)}</strong><em>${esc(s)}</em></button>`).join('')}</div><div class="hyb-cols"><div class="hyb-pane"><div class="item">${c12Svg('alert')}${__AG_TR__(null,"诊断重点","诊断重点","breakretry")}<small>${badCnt ? 2 : 1}${__AG_TR__(null," 项"," 项"," items")}</small></div><div class="diag-list"><button type="button" class="diag-item${state.node === 'req:38' ? ' is-sel' : ''}" data-fsp-f="req:38" aria-expanded="${state.node === 'req:38' ? 'true' : 'false'}"><span class="dot ${badCnt ? 'bad' : ''}"></span><div class="diag-item-main"><b>${badCnt ? __AG_TR__(null,"存在不可读附件需重扫","存在不可读附件需重扫","retry") : __AG_TR__(null,"所有附件均可读取","所有附件均可读取","Info")}</b><small>${__AG_TR__(null,"点击在右侧抽屉核查对应请求与采样","点击在右侧抽屉核查对应请求与采样","Info")}</small></div><span class="tag ${badCnt ? 'fsp-bad' : 'fsp-ok'}">${badCnt ? __AG_TR__(null,"异常","异常","Anomalies") : __AG_TR__(null,"正常","正常","Info")}</span></button></div></div><div class="hyb-pane"><div class="item">${c12Svg('pipe')}${__AG_TR__(null,"采集管线状态","采集管线状态","Info")}<small>#${D.refreshSeq}</small></div><div class="note"><span class="dot"></span>${__AG_TR__(null,"宿主 DB 只读通道连通正常 · Shadow DOM 60 fps","宿主 DB 只读通道连通正常 · Shadow DOM 60 fps","Main DB · Shadow DOM 60 fps")}</div></div></div></div>`;
+        const kpis = [
+          [__AG_TR__(null,"上下文","上下文","Context"), kTok(D.contextUsed), `${usedPct}%`, 'dim:ctx'],
+          [__AG_TR__(null,"请求数","请求数","Info"), `${D.requests.length} R`, `${D.stepsCount} S`, reqTarget],
+          [__AG_TR__(null,"IPC 延迟","IPC 延迟","IPC"), msStr(D.latency), __AG_TR__(null,"预算 16.7ms","预算 16.7ms","Budget 16.7ms"), 'node:ipc'],
+          [__AG_TR__(null,"渲染帧","渲染帧","Info"), msStr(D.frameMs), '60 fps', 'node:renderer'],
+          [__AG_TR__(null,"字段覆盖","字段覆盖","segs"), `${D.fieldCoverage.length}${__AG_TR__(null," 项"," 项"," items")}`, `${exactCovCnt}${__AG_TR__(null," 精确"," 精确","Info")}`, 'dim:files'],
+          [
+            __AG_TR__(null,"附件状态","附件状态","Info"),
+            `${D.attachments.length - badCnt}/${D.attachments.length}`,
+            badCnt ? `${badCnt}${__AG_TR__(null," 异常"," 异常","Anomalies")}` : D.attachments.length ? __AG_TR__(null,"全部可读","全部可读","Info") : __AG_TR__(null,"暂无附件","暂无附件","Info"),
+            attTarget
+          ]
+        ];
+        const attDiagTitle = badCnt
+          ? __AG_TR__(null,"存在不可读附件需重扫","存在不可读附件需重扫","retry")
+          : D.attachments.length
+            ? __AG_TR__(null,"所有附件均可读取","所有附件均可读取","Info")
+            : tx('c12.emptyAtt', "No session attachments");
+        return `<div class="alt-wrap"><div class="hyb-strip">${kpis.map(([k, v, s, to]) => `<button type="button" class="hyb-kpi${state.node === to ? ' is-sel' : ''}" data-fsp-f="${to}" aria-expanded="${state.node === to ? 'true' : 'false'}"><small>${esc(k)}</small><strong>${esc(v)}</strong><em>${esc(s)}</em></button>`).join('')}</div><div class="hyb-cols"><div class="hyb-pane"><div class="item">${c12Svg('alert')}${__AG_TR__(null,"诊断重点","诊断重点","breakretry")}<small>${badCnt ? 2 : 1}${__AG_TR__(null," 项"," 项"," items")}</small></div><div class="diag-list"><button type="button" class="diag-item${state.node === attTarget ? ' is-sel' : ''}" data-fsp-f="${attTarget}" aria-expanded="${state.node === attTarget ? 'true' : 'false'}"><span class="dot ${badCnt ? 'bad' : ''}"></span><div class="diag-item-main"><b>${esc(attDiagTitle)}</b><small>${__AG_TR__(null,"点击在右侧抽屉核查对应请求与采样","点击在右侧抽屉核查对应请求与采样","Info")}</small></div><span class="tag ${badCnt ? 'fsp-bad' : 'fsp-ok'}">${badCnt ? __AG_TR__(null,"异常","异常","Anomalies") : D.attachments.length ? __AG_TR__(null,"正常","正常","Info") : __AG_TR__(null,"暂无","暂无","Info")}</span></button></div></div><div class="hyb-pane"><div class="item">${c12Svg('pipe')}${__AG_TR__(null,"采集管线状态","采集管线状态","Info")}<small>#${D.refreshSeq}</small></div><div class="note"><span class="dot"></span>${__AG_TR__(null,"宿主 DB 只读通道连通正常 · Shadow DOM 60 fps","宿主 DB 只读通道连通正常 · Shadow DOM 60 fps","Main DB · Shadow DOM 60 fps")}</div></div></div></div>`;
       }
       if (state.viz === 'pipeline') {
-        const nodes = [['renderer', __AG_TR__(null,"客户端渲染层","客户端渲染层","Info"), msStr(D.frameMs), '60 fps', 'ok'], ['ipc', __AG_TR__(null,"本地 IPC","本地 IPC","IPC"), msStr(D.latency), `#${D.refreshSeq}`, D.latency > 16.7 ? 'wa' : 'ok'], ['ls', 'language_server', '18.2ms', __AG_TR__(null,"宿主 DB","宿主 DB","Main DB"), 'ok'], ['gateway', __AG_TR__(null,"CloudCode 网关","CloudCode 网关","CloudCode"), '85.7%', 'HTTP/2', 'ok'], ['safety', __AG_TR__(null,"工具安全审查","工具安全审查","Info"), __AG_TR__(null,"本地直通","本地直通","Info"), __AG_TR__(null,"0 阻断","0 阻断","0 break"), 'ok'], ['mcp', __AG_TR__(null,"MCP 与子代理","MCP 与子代理","MCP"), __AG_TR__(null,"在线","在线","Info"), `${D.attachments.length}${__AG_TR__(null," 附件"," 附件","Info")}`, badCnt ? 'wa' : 'ok']];
+        const nodes = [
+          ['renderer', __AG_TR__(null,"客户端渲染层","客户端渲染层","Info"), msStr(D.frameMs), '60 fps', 'ok'],
+          ['ipc', __AG_TR__(null,"本地 IPC","本地 IPC","IPC"), msStr(D.latency), `#${D.refreshSeq}`, overIpc ? 'wa' : 'ok'],
+          ['ls', 'language_server', '—', __AG_TR__(null,"宿主 DB","宿主 DB","Main DB"), 'ok'],
+          [
+            'gateway',
+            __AG_TR__(null,"CloudCode 网关","CloudCode 网关","CloudCode"),
+            D.requests.length ? pctStr(lastReq.cacheHitPct) : '—',
+            'HTTP/2',
+            'ok'
+          ],
+          ['safety', __AG_TR__(null,"工具安全审查","工具安全审查","Info"), __AG_TR__(null,"本地直通","本地直通","Info"), __AG_TR__(null,"0 阻断","0 阻断","0 break"), 'ok'],
+          ['mcp', __AG_TR__(null,"MCP 与子代理","MCP 与子代理","MCP"), __AG_TR__(null,"在线","在线","Info"), `${D.attachments.length}${__AG_TR__(null," 附件"," 附件","Info")}`, badCnt ? 'wa' : 'ok']
+        ];
         return `<div class="alt-wrap" data-testid="fsp-tech-pipeline"><div class="pip-rail">${nodes.map(([id, nm, val, sub, st]) => `<button type="button" class="pip-node${state.node === `node:${id}` ? ' is-sel' : ''}" data-fsp-f="node:${id}" aria-expanded="${state.node === `node:${id}` ? 'true' : 'false'}"><div class="pip-n-hd"><span class="dot${st === 'wa' ? ' wa' : ''}"></span>${esc(nm)}</div><div class="pip-n-val">${esc(val)}</div><div class="pip-n-sub">${esc(sub)}</div></button>`).join('')}</div></div>`;
       }
-      return `<div class="alt-wrap" data-testid="fsp-tech-triage"><div class="tri-cols"><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"空间归因 Top 3","空间归因 Top 3","Top 3")}</b><small>${kTok(D.contextUsed)}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === 'dim:ctx' ? ' is-sel' : ''}" data-fsp-f="dim:ctx" aria-expanded="${state.node === 'dim:ctx' ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"系统提示与规则底座","系统提示与规则底座","Info")}</span><span class="tri-num">34.0%</span></div><div class="mbar"><i style="width:68%;background:var(--amber)"></i></div></button></div></div><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"耗时归因 Top 3","耗时归因 Top 3","dur Top 3")}</b><small>IPC ${msStr(D.latency)}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === 'req:38' ? ' is-sel' : ''}" data-fsp-f="req:38" aria-expanded="${state.node === 'req:38' ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"采集延迟与工具链路","采集延迟与工具链路","Info")}</span><span class="tri-num">${msStr(D.latency)}</span></div><div class="mbar"><i style="width:52%;background:var(--sea)"></i></div></button></div></div><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"成本与附件 Top 3","成本与附件 Top 3","Top 3")}</b><small>${D.attachments.length}${__AG_TR__(null," 项"," 项"," items")}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === 'req:38' ? ' is-sel' : ''}" data-fsp-f="req:38" aria-expanded="${state.node === 'req:38' ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"会话附件核验","会话附件核验","Info")}</span><span class="tri-num">${badCnt ? `${badCnt}${__AG_TR__(null," 异常"," 异常","Anomalies")}` : __AG_TR__(null,"全部可读","全部可读","Info")}</span></div><div class="mbar"><i style="width:40%;background:var(--${badCnt ? 'red' : 'ok'})"></i></div></button></div></div></div></div>`;
+      return `<div class="alt-wrap" data-testid="fsp-tech-triage"><div class="tri-cols"><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"空间归因 Top 3","空间归因 Top 3","Top 3")}</b><small>${kTok(D.contextUsed)}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === 'dim:ctx' ? ' is-sel' : ''}" data-fsp-f="dim:ctx" aria-expanded="${state.node === 'dim:ctx' ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"系统提示与规则底座","系统提示与规则底座","Info")}</span><span class="tri-num">${usedPct}%</span></div><div class="mbar"><i style="width:${clamp(Number(usedPct), 0, 100)}%;background:var(--amber)"></i></div></button></div></div><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"耗时归因 Top 3","耗时归因 Top 3","dur Top 3")}</b><small>IPC ${msStr(D.latency)}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === latTarget ? ' is-sel' : ''}" data-fsp-f="${latTarget}" aria-expanded="${state.node === latTarget ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"采集延迟与工具链路","采集延迟与工具链路","Info")}</span><span class="tri-num">${msStr(D.latency)}</span></div><div class="mbar"><i style="width:52%;background:var(--sea)"></i></div></button></div></div><div class="tri-col"><div class="tri-hd"><b>${__AG_TR__(null,"成本与附件 Top 3","成本与附件 Top 3","Top 3")}</b><small>${D.attachments.length}${__AG_TR__(null," 项"," 项"," items")}</small></div><div class="tri-list"><button type="button" class="tri-row${state.node === attTarget ? ' is-sel' : ''}" data-fsp-f="${attTarget}" aria-expanded="${state.node === attTarget ? 'true' : 'false'}"><div class="tri-r-top"><span class="tri-rank">01</span><span class="tri-name">${__AG_TR__(null,"会话附件核验","会话附件核验","Info")}</span><span class="tri-num">${badCnt ? `${badCnt}${__AG_TR__(null," 异常"," 异常","Anomalies")}` : D.attachments.length ? __AG_TR__(null,"全部可读","全部可读","Info") : __AG_TR__(null,"暂无附件","暂无附件","Info")}</span></div><div class="mbar"><i style="width:40%;background:var(--${badCnt ? 'red' : 'ok'})"></i></div></button></div></div></div></div>`;
     }
 
     function render() {
@@ -32342,7 +32741,8 @@
       const t = options.tier || tierOf(w, h);
       const D = state.D;
       const badAtt = D.attachments.filter(a => a.unreadable).length;
-      const overLat = D.latency > 16.7 || D.frameMs > 16.7;
+      const overLat =
+        (D.latency != null && D.latency > 16.7) || (D.frameMs != null && D.frameMs > 16.7);
       applyTierAndThemeC(el, t, state.theme);
       el.dataset.tier = t; el.dataset.viz = state.viz;
       if (options.hostManaged) {
@@ -32362,8 +32762,8 @@
         from: hostDg.t1 ?? -60,
         to: hostDg.t2 ?? 0,
         items: { length: hostDg.sampleCount || 0 },
-        ipcAvg: hostDg.ipcStat ? hostDg.ipcStat.avg : 0,
-        renPeak: hostDg.renStat ? hostDg.renStat.max : 0,
+              ipcAvg: hostDg.ipcStat ? hostDg.ipcStat.avg : null,
+              renPeak: hostDg.renStat ? hostDg.renStat.max : null,
         spikes: hostDg.spikes || []
       } : null);
       const rangeOpen = state.node === 'trange:selection' || Boolean(options.hostRangeDrawerOpen);
@@ -32389,29 +32789,60 @@
         </tbody></table>
         <div class="note"><span class="dot"></span>${__AG_TR__(null,"宿主 DB · ","宿主 DB · ","Main DB ·")}${D.requests.length} R / ${D.stepsCount} S · 60 fps</div>`;
 
+      const fieldsRowsHtml = D.fieldCoverage.length
+        ? D.fieldCoverage
+            .map((fc) => {
+              const pCls =
+                fc.precision === 'exact'
+                  ? 'fsp-ok'
+                  : fc.precision === 'estimated'
+                    ? 'fsp-wa'
+                    : 'muted';
+              const pLbl = tx(`c12.prec.${fc.precision}`, fc.precision);
+              const barCol = fc.precision === 'estimated' ? 'amber' : 'sea';
+              return `<tr><td>${esc(fc.fieldName)}</td><td>${fc.coveredCount}/${fc.totalCount}</td><td><span class="track"><i style="width:${clamp(fc.coveragePct, 0, 100).toFixed(1)}%;background:var(--${barCol})"></i></span>${pctStr(fc.coveragePct)}</td><td><span class="tag ${pCls}">${esc(pLbl)}</span></td></tr>`;
+            })
+            .join('')
+        : `<tr><td colspan="4" class="muted">${esc(tx('c12.emptyFields', "No API field coverage data"))}</td></tr>`;
       const fieldsPaneHtml = `<div class="fsp-pane">
         <div class="item">${c12Svg('field')}${esc(tx('c12.pane.fields', "API Field Coverage"))}<small>${D.fieldCoverage.length}${__AG_TR__(null," 项"," 项"," items")}</small></div>
-        <table class="fsp-tbl" data-fsp-table="tech_fld"><thead><tr><th>${__AG_TR__(null,"字段","字段","segs")}</th><th>${__AG_TR__(null,"笔数","笔数","Info")}</th><th>${__AG_TR__(null,"覆盖率","覆盖率","Info")}</th><th>${__AG_TR__(null,"精度","精度","Info")}</th></tr></thead><tbody>${D.fieldCoverage.map(fc => {
-          const pCls = fc.precision === 'exact' ? 'fsp-ok' : (fc.precision === 'estimated' ? 'fsp-wa' : 'muted');
-          const pLbl = tx(`c12.prec.${fc.precision}`, fc.precision);
-          const barCol = fc.precision === 'estimated' ? 'amber' : 'sea';
-          return `<tr><td>${esc(fc.fieldName)}</td><td>${fc.coveredCount}/${fc.totalCount}</td><td><span class="track"><i style="width:${clamp(fc.coveragePct, 0, 100).toFixed(1)}%;background:var(--${barCol})"></i></span>${pctStr(fc.coveragePct)}</td><td><span class="tag ${pCls}">${esc(pLbl)}</span></td></tr>`;
-        }).join('')}</tbody></table>
+        <table class="fsp-tbl" data-fsp-table="tech_fld"><thead><tr><th>${__AG_TR__(null,"字段","字段","segs")}</th><th>${__AG_TR__(null,"笔数","笔数","Info")}</th><th>${__AG_TR__(null,"覆盖率","覆盖率","Info")}</th><th>${__AG_TR__(null,"精度","精度","Info")}</th></tr></thead><tbody>${fieldsRowsHtml}</tbody></table>
       </div>`;
 
+      const attRowsHtml = D.attachments.length
+        ? D.attachments
+            .slice(0, 20)
+            .map(
+              (a) =>
+                `<tr class="${a.unreadable ? 'fsp-warnrow' : ''}${a.reqNum && state.node === `req:${a.reqNum}` ? ' sel' : ''}"${a.reqNum ? ` data-fsp-f="req:${a.reqNum}" tabindex="0" aria-selected="${state.node === `req:${a.reqNum}` ? 'true' : 'false'}"` : ''}><td><span class="bar">${c12Svg(a.icon)}${esc(a.name)}</span></td><td><span class="${a.unreadable ? 'fsp-bad' : 'fsp-ok'}">${esc(a.unreadable ? tx('c12.unreadable', "Unreadable") : tx('c12.readable', "Readable"))}</span></td><td>${a.unreadable ? '—' : fmtInt(a.tokens)}</td><td>${a.reqNum ? `R${a.reqNum}` : '—'}</td></tr>`
+            )
+            .join('')
+        : `<tr><td colspan="4" class="muted">${esc(tx('c12.emptyAtt', "No session attachments"))}</td></tr>`;
+      const attNoteStatus = badAtt
+        ? `<span class="fsp-bad">${badAtt}${__AG_TR__(null," 项附件读取异常"," 项附件读取异常","items")}</span>`
+        : D.attachments.length
+          ? `<span class="ok">${__AG_TR__(null,"附件均可读取","附件均可读取","Info")}</span>`
+          : `<span class="muted">${esc(tx('c12.emptyAtt', "No session attachments"))}</span>`;
       const attPaneHtml = `<div class="fsp-pane">
         <div class="item">${c12Svg('att')}${esc(tx('c12.pane.att', "Attachments"))}<small>${readableCnt} / ${D.attachments.length} ${esc(tx('c12.readable', "Readable"))}</small></div>
-        <table class="fsp-tbl" data-fsp-table="tech_att"><thead><tr><th>${__AG_TR__(null,"附件","附件","Info")}</th><th>${__AG_TR__(null,"状态","状态","Info")}</th><th>Token</th><th>${__AG_TR__(null,"请求","请求","Req")}</th></tr></thead><tbody>${D.attachments.slice(0, 20).map(a => `<tr class="${a.unreadable ? 'fsp-warnrow' : ''}${a.reqNum && state.node === `req:${a.reqNum}` ? ' sel' : ''}"${a.reqNum ? ` data-fsp-f="req:${a.reqNum}" tabindex="0" aria-selected="${state.node === `req:${a.reqNum}` ? 'true' : 'false'}"` : ''}><td><span class="bar">${c12Svg(a.icon)}${esc(a.name)}</span></td><td><span class="${a.unreadable ? 'fsp-bad' : 'fsp-ok'}">${esc(a.unreadable ? tx('c12.unreadable', "Unreadable") : tx('c12.readable', "Readable"))}</span></td><td>${a.unreadable ? '—' : fmtInt(a.tokens)}</td><td>${a.reqNum ? `R${a.reqNum}` : '—'}</td></tr>`).join('')}</tbody></table>
-        <div class="note">${badAtt ? `<span class="fsp-bad">${badAtt}${__AG_TR__(null," 项附件读取异常"," 项附件读取异常","items")}</span>` : `<span class="ok">${__AG_TR__(null,"附件均可读取","附件均可读取","Info")}</span>`}<span class="sp">${fmtInt(attTotTok)} Token</span></div>
+        <table class="fsp-tbl" data-fsp-table="tech_att"><thead><tr><th>${__AG_TR__(null,"附件","附件","Info")}</th><th>${__AG_TR__(null,"状态","状态","Info")}</th><th>Token</th><th>${__AG_TR__(null,"请求","请求","Req")}</th></tr></thead><tbody>${attRowsHtml}</tbody></table>
+        <div class="note">${attNoteStatus}<span class="sp">${fmtInt(attTotTok)} Token</span></div>
       </div>`;
 
       const ledgersInner = cols === 2
         ? `<div class="fsp-pane">${pipePaneInner}${fieldsPaneHtml}</div>${attPaneHtml}`
         : `<div class="fsp-pane">${pipePaneInner}</div>${fieldsPaneHtml}${attPaneHtml}`;
 
-      const lastReq = D.requests[D.requests.length - 1];
-      const lastReqKey = `req:${lastReq ? lastReq.n : 38}`;
-      const footHtml = `<div class="foot flex"><span class="muted">${__AG_TR__(null,"90s 采集窗口 · ","90s 采集窗口 · ","90s window · ")}${overBudgetTotal ? `${overBudgetTotal}${__AG_TR__(null," 次超预算"," 次超预算"," over budget")}` : __AG_TR__(null,"全部达标","全部达标","All within budget")}</span><span class="sp"></span><button type="button" data-fsp-f="flag:cache_break" aria-expanded="${state.node === 'flag:cache_break' ? 'true' : 'false'}${__AG_TR__(null,"\">断缓归因 ›","\">断缓归因 ›","\">Cache breaks ›")}</button><button type="button" data-fsp-f="${lastReqKey}" aria-expanded="${state.node === lastReqKey ? 'true' : 'false'}${__AG_TR__(null,"\">请求 R","\">请求 R","\"> R")}${lastReq ? lastReq.n : 38} ›</button></div>`;
+      const lastReq = D.requests.length ? D.requests[D.requests.length - 1] : null;
+      const lastReqBtn = lastReq
+        ? `<button type="button" data-fsp-f="req:${lastReq.n}" aria-expanded="${state.node === `req:${lastReq.n}` ? 'true' : 'false'}${__AG_TR__(null,"\">请求 R","\">请求 R","\"> R")}${lastReq.n} ›</button>`
+        : `<button type="button" disabled>${esc(tx('c12.emptyReq', "No requests"))}</button>`;
+      const windowStatusTxt = !D.samples.length
+        ? tx('c12.emptySamples', "No latency samples yet")
+        : overBudgetTotal
+          ? `${overBudgetTotal}${__AG_TR__(null," 次超预算"," 次超预算"," over budget")}`
+          : __AG_TR__(null,"全部达标","全部达标","All within budget");
+      const footHtml = `<div class="foot flex"><span class="muted">${__AG_TR__(null,"90s 采集窗口 · ","90s 采集窗口 · ","90s window · ")}${esc(windowStatusTxt)}</span><span class="sp"></span><button type="button" data-fsp-f="flag:cache_break" aria-expanded="${state.node === 'flag:cache_break' ? 'true' : 'false'}${__AG_TR__(null,"\">断缓归因 ›","\">断缓归因 ›","\">Cache breaks ›")}</button>${lastReqBtn}</div>`;
 
       const classicBody = `<div class="chart">
           <div class="metrics"><b>${__AG_TR__(null,"采集延迟","采集延迟","IPC Latency")}</b><span class="legend flex"><i class="sea"></i>IPC <strong>${msStr(D.latency)}</strong></span><span class="legend flex"><i class="wa"></i>${__AG_TR__(null,"渲染 ","渲染 ","Render")}<strong>${msStr(D.frameMs)}</strong></span>${overBudgetTotal ? `<span class="fsp-bad">${overBudgetTotal}${__AG_TR__(null," 次超预算"," 次超预算"," over budget")}</span>` : ''}<span class="muted sp">${__AG_TR__(null,"90s · 预算 16.7ms","90s · 预算 16.7ms","90s · Budget 16.7ms")}</span></div>

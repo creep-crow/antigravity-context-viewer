@@ -695,3 +695,1320 @@ test('renderer refreshAllAccounts serializes no-IPC onAccountsPageAction fallbac
   assert.equal(ipcRes.okCount, 6);
   assert.equal(ipcRes.failCount, 0);
 });
+
+function createAutoSwitchPoolFixture({
+  candidateCount = 8,
+  freshCandidates = false,
+  fetchImpl = null,
+  nowMs = Date.now()
+} = {}) {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-autoswitch-pool-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const activeEmail = 'active@example.com';
+  const candidateEmails = [];
+  const accountsObj = {
+    [activeEmail]: {
+      email: activeEmail,
+      accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+      name: 'Active User',
+      projectId: 'proj-active',
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${activeEmail}`,
+        refreshToken: `refresh-token-${activeEmail}`,
+        expiresAt: futureExpIso
+      },
+      quotaSnapshot: {
+        fetchedAtMs: nowMs,
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            buckets: [
+              {
+                windowKey: '5h',
+                remainingFraction: 0.02,
+                resetTime: new Date(nowMs + 3600 * 1000).toISOString()
+              }
+            ]
+          }
+        ]
+      },
+      lastQuotaUpdatedAtMs: nowMs
+    }
+  };
+
+  for (let i = 0; i < candidateCount; i++) {
+    const email = `cand${String(i).padStart(2, '0')}@example.com`;
+    candidateEmails.push(email);
+    const snapTs = freshCandidates ? nowMs - 10 * 1000 : nowMs - 10 * 60 * 1000;
+    const remFrac = Math.min(0.95, 0.5 + i * 0.05);
+    accountsObj[email] = {
+      email,
+      accountScopeKey: accountsMod.buildAccountScopeKey(email),
+      name: `Candidate ${i}`,
+      projectId: `proj-${i}`,
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${email}`,
+        refreshToken: `refresh-token-${email}`,
+        expiresAt: futureExpIso
+      },
+      quotaSnapshot: freshCandidates
+        ? {
+            fetchedAtMs: snapTs,
+            pools: [
+              {
+                poolKey: 'shared_gemini_main',
+                buckets: [
+                  {
+                    windowKey: '5h',
+                    remainingFraction: remFrac,
+                    resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+                  }
+                ]
+              }
+            ]
+          }
+        : null,
+      lastQuotaUpdatedAtMs: freshCandidates ? snapTs : null
+    };
+  }
+
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: accountsObj,
+        autoSwitch: {
+          enabled: true,
+          poolKey: 'shared_gemini_main',
+          windowKey: '5h',
+          targets: ['shared_gemini_main:5h'],
+          metricMode: 'remaining_pct',
+          thresholdPct: 10,
+          debounceSec: 0,
+          cooldownSec: 0,
+          waitUntilIdle: false,
+          candidates: candidateEmails
+        },
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(stateDir, 'plugin_settings.json'),
+    JSON.stringify({ directBackupAccountQuotaQueryEnabled: true }, null, 2),
+    'utf8'
+  );
+
+  let credState = {
+    email: activeEmail,
+    accessToken: `access-token-${activeEmail}`,
+    refreshToken: `refresh-token-${activeEmail}`,
+    expiresAt: futureExpIso
+  };
+  const credentialStore = {
+    getPaths: () => ({}),
+    captureSnapshot: () => ({ ...credState }),
+    applyCredential: (next) => {
+      credState = { ...next };
+      return { ok: true, stage: 'done' };
+    },
+    restoreSnapshot: (snap) => {
+      if (snap) credState = { ...snap };
+      return { ok: true };
+    },
+    readActiveCredential: () => ({ ...credState })
+  };
+
+  const mgr = accountsMod.createAccountsManager({
+    agDir,
+    stateDir,
+    credentialStore,
+    directBackupAccountQuotaQueryEnabled: true,
+    oauthClientId: 'test-client-id',
+    oauthClientSecret: 'test-client-secret',
+    getHostUserStatus: async () => ({ email: credState.email }),
+    restartLanguageServers: async () => ({ ok: true }),
+    fetch: fetchImpl
+  });
+
+  return {
+    tmpRoot,
+    storePath,
+    activeEmail,
+    candidateEmails,
+    mgr,
+    cleanup: () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+  };
+}
+
+function makeQuotaSummaryResponse(nowMs, remainingFraction = 0.85) {
+  return {
+    ok: true,
+    status: 200,
+    text: async () =>
+      JSON.stringify({
+        groups: [
+          {
+            groupId: 'gemini-main',
+            displayName: 'Gemini Models',
+            buckets: [
+              {
+                bucketId: '5h',
+                window: '5h',
+                remainingFraction,
+                resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+              }
+            ]
+          }
+        ]
+      })
+  };
+}
+
+test('evaluateAutoSwitch dispatches stale candidate refreshes in parallel capped at 4 in-flight requests', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      inFlight += 1;
+      if (inFlight > maxInFlight) maxInFlight = inFlight;
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      inFlight -= 1;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      const rem = email === 'cand06@example.com' ? 0.96 : 0.7;
+      return makeQuotaSummaryResponse(nowMs, rem);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(
+      () => startedEmails.length === 4,
+      'first 4 stale candidates dispatched concurrently'
+    );
+    assert.equal(inFlight, 4, 'must dispatch 4 candidate refreshes concurrently');
+    assert.equal(maxInFlight, 4, 'must cap concurrency at DEFAULT_ACCOUNT_REFRESH_CONCURRENCY (4)');
+
+    gatesByEmail.get(startedEmails[0]).resolve();
+    gatesByEmail.get(startedEmails[1]).resolve();
+    await waitForCondition(
+      () => startedEmails.length === 6,
+      'next 2 stale candidates dispatched after 2 finish'
+    );
+    assert.equal(maxInFlight, 4, 'in-flight candidate refreshes must never exceed 4');
+
+    for (const email of fixture.candidateEmails) {
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      gatesByEmail.get(email).resolve();
+    }
+
+    const res = await evalPromise;
+    assert.equal(res.ok, true);
+    assert.equal(res.action, 'switched');
+    assert.equal(res.toEmail, 'cand06@example.com');
+    assert.equal(startedEmails.length, 8, 'all 8 stale candidates must be refreshed');
+    assert.equal(maxInFlight, 4, 'candidate refresh concurrency must remain capped at 4');
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('evaluateAutoSwitch pre-filters fresh candidates with a single loadStore() read and zero quota RPCs', async () => {
+  const nowMs = Date.now();
+  const runFreshEval = async (candidateCount) => {
+    let fetchCalls = 0;
+    const fixture = createAutoSwitchPoolFixture({
+      candidateCount,
+      freshCandidates: true,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return { ok: false, status: 500, text: async () => 'unexpected rpc' };
+      },
+      nowMs
+    });
+
+    let storeReadCount = 0;
+    const origReadFileSync = fs.readFileSync;
+    fs.readFileSync = function patchedReadFileSync(filePath, ...rest) {
+      if (String(filePath) === fixture.storePath) {
+        storeReadCount += 1;
+      }
+      return origReadFileSync.call(this, filePath, ...rest);
+    };
+
+    try {
+      const res = await fixture.mgr.evaluateAutoSwitch({
+        activeEmail: fixture.activeEmail,
+        syncState: 'fresh',
+        allowLiveCandidateRefresh: true,
+        directBackupAccountQuotaQueryEnabled: true,
+        autoQuotaGate: () => ({ allowed: true }),
+        switchFn: async (target) => ({ ok: true, email: target }),
+        nowMs
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.action, 'switched');
+      assert.equal(fetchCalls, 0, 'fresh candidates must trigger zero quota RPCs');
+      return storeReadCount;
+    } finally {
+      fs.readFileSync = origReadFileSync;
+      fixture.cleanup();
+    }
+  };
+
+  const readsFor2 = await runFreshEval(2);
+  const readsFor12 = await runFreshEval(12);
+  assert.equal(
+    readsFor12,
+    readsFor2,
+    `fresh candidate pre-filtering must perform O(1) hoisted loadStore() reads regardless of candidate count (2 candidates: ${readsFor2}, 12 candidates: ${readsFor12})`
+  );
+});
+
+test('evaluateAutoSwitch cancels queued candidate refreshes immediately when switchCommitEpoch changes', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return makeQuotaSummaryResponse(nowMs, 0.85);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(() => startedEmails.length === 4, 'initial 4 candidates in flight');
+    const epochBefore = fixture.mgr.getSwitchCommitEpoch();
+
+    const manualSwitchRes = await fixture.mgr.switchActiveAccount('cand07@example.com', {
+      skipTokenRefresh: true,
+      nowMs
+    });
+    assert.equal(manualSwitchRes.ok, true);
+    assert.ok(
+      fixture.mgr.getSwitchCommitEpoch() > epochBefore,
+      'manual switch must advance switchCommitEpoch'
+    );
+
+    for (const email of [...startedEmails]) {
+      gatesByEmail.get(email).resolve();
+    }
+
+    const evalRes = await evalPromise;
+    assert.equal(evalRes.ok, true);
+    assert.equal(evalRes.action, 'aborted_active_changed');
+    assert.equal(
+      startedEmails.length,
+      4,
+      'queued candidate refreshes must be cancelled immediately once switchCommitEpoch changes'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('evaluateAutoSwitch stops dispatching queued candidate refreshes when autoSwitch is disabled via loadStore/saveStore while first batch is pending', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return makeQuotaSummaryResponse(nowMs, 0.85);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(() => startedEmails.length === 4, 'initial 4 candidates in flight');
+
+    const persisted = fixture.mgr.loadStore();
+    persisted.autoSwitch.enabled = false;
+    fixture.mgr.saveStore(persisted);
+
+    for (const email of [...startedEmails]) {
+      gatesByEmail.get(email).resolve();
+    }
+
+    const evalRes = await evalPromise;
+    assert.equal(evalRes.ok, true);
+    assert.equal(evalRes.action, 'noop');
+    assert.equal(evalRes.state, 'disabled');
+    assert.equal(evalRes.reason, 'auto_switch_disabled');
+    assert.equal(
+      startedEmails.length,
+      4,
+      'remaining 4 queued candidate refreshes must not start after autoSwitch.enabled is disabled'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('evaluateAutoSwitch stops dispatching queued candidate refreshes on external persisted activeAccountEmail change while first batch is pending', async () => {
+  const nowMs = Date.now();
+  const gatesByEmail = new Map();
+  const startedEmails = [];
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      startedEmails.push(email);
+      if (!gatesByEmail.has(email)) gatesByEmail.set(email, createDeferred());
+      await gatesByEmail.get(email).promise;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return makeQuotaSummaryResponse(nowMs, 0.85);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 8,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const evalPromise = fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    await waitForCondition(() => startedEmails.length === 4, 'initial 4 candidates in flight');
+    const epochBefore = fixture.mgr.getSwitchCommitEpoch();
+
+    const persisted = fixture.mgr.loadStore();
+    persisted.activeAccountEmail = 'cand07@example.com';
+    fixture.mgr.saveStore(persisted);
+    assert.equal(
+      fixture.mgr.getSwitchCommitEpoch(),
+      epochBefore,
+      'external persisted account change must not advance switchCommitEpoch'
+    );
+
+    for (const email of [...startedEmails]) {
+      gatesByEmail.get(email).resolve();
+    }
+
+    const evalRes = await evalPromise;
+    assert.equal(evalRes.ok, true);
+    assert.equal(evalRes.action, 'aborted_active_changed');
+    assert.equal(evalRes.reason, 'active_account_changed_during_eval');
+    assert.equal(evalRes.activeAccountEmail, 'cand07@example.com');
+    assert.equal(
+      startedEmails.length,
+      4,
+      'remaining 4 queued candidate refreshes must not start after an external activeAccountEmail change'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('evaluateAutoSwitch isolates single-candidate refresh errors without aborting failover', async () => {
+  const nowMs = Date.now();
+  const attemptedEmails = new Set();
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      attemptedEmails.add(email);
+      if (email === 'cand00@example.com') {
+        throw new Error('ECONNRESET simulated candidate failure');
+      }
+      if (email === 'cand02@example.com') {
+        return { ok: false, status: 503, text: async () => 'service unavailable' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ models: {} }) };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      const rem = email === 'cand04@example.com' ? 0.92 : 0.6;
+      return makeQuotaSummaryResponse(nowMs, rem);
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  const fixture = createAutoSwitchPoolFixture({
+    candidateCount: 6,
+    freshCandidates: false,
+    fetchImpl: mockFetch,
+    nowMs
+  });
+
+  try {
+    const res = await fixture.mgr.evaluateAutoSwitch({
+      activeEmail: fixture.activeEmail,
+      syncState: 'fresh',
+      allowLiveCandidateRefresh: true,
+      directBackupAccountQuotaQueryEnabled: true,
+      autoQuotaGate: () => ({ allowed: true }),
+      nowMs
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.action, 'switched');
+    assert.equal(res.toEmail, 'cand04@example.com');
+    assert.equal(
+      attemptedEmails.size,
+      6,
+      'all 6 candidates must be attempted despite single-candidate errors'
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('single-account refresh_quota catches fetchActiveHostSnapshot rejections, sets error status, and clears inFlightAccountRefresh for retry', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-single-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const activeEmail = 'alice@example.com';
+  const activeScopeKey = accountsMod.buildAccountScopeKey(activeEmail);
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: {
+          [activeEmail]: {
+            email: activeEmail,
+            accountScopeKey: activeScopeKey,
+            name: 'Alice',
+            projectId: 'proj-alice',
+            tierId: 'g1-pro-tier',
+            tierName: 'Google AI Pro',
+            lastQuotaUpdatedAtMs: nowMs - 60000,
+            quotaSnapshot: makeMockQuotaSnapshot(60, 70, 80, 90),
+            credential: {
+              accessToken: 'access-token-alice',
+              refreshToken: 'refresh-token-alice',
+              expiresAt: futureExpIso
+            }
+          }
+        },
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  let hostCalls = 0;
+  const fetchActiveHostSnapshot = async () => {
+    hostCalls += 1;
+    if (hostCalls === 1) {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:4242');
+    }
+    return {
+      ok: true,
+      email: activeEmail,
+      accountScopeKey: activeScopeKey,
+      fetchedAtMs: nowMs + 1000,
+      snapshot: makeMockQuotaSnapshot(95, 95, 95, 95)
+    };
+  };
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore(),
+      oauthClientId: 'test-client-id',
+      oauthClientSecret: 'test-client-secret'
+    });
+
+    const firstRes = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        email: activeEmail,
+        force: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(hostCalls, 1);
+    assert.equal(firstRes.ok, false);
+    assert.equal(firstRes.status, 'error');
+    assert.equal(firstRes.reason, 'host_snapshot_failed');
+    assert.match(firstRes.error, /ECONNREFUSED/);
+    assert.equal(firstRes.lastSuccessAtMs, nowMs - 60000);
+    assert.ok(firstRes.account && firstRes.account.email === activeEmail);
+
+    const statusAfterReject = mgr.getAccountRefreshStatus(activeEmail);
+    assert.equal(
+      statusAfterReject.state,
+      'error',
+      'active account must transition from refreshing to error on hostFetcher rejection'
+    );
+    assert.equal(statusAfterReject.reason, 'host_snapshot_failed');
+    assert.match(statusAfterReject.error, /ECONNREFUSED/);
+
+    const retryRes = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        email: activeEmail,
+        force: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(
+      hostCalls,
+      2,
+      'inFlightAccountRefresh must be cleared so subsequent retry invokes hostFetcher again'
+    );
+    assert.equal(retryRes.ok, true);
+    assert.equal(retryRes.status, 'updated');
+    assert.equal(mgr.getAccountRefreshStatus(activeEmail).state, 'updated');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('multi-account batch refresh_quota preserves backup results and returns partialOk when fetchActiveHostSnapshot rejects', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-batch-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const activeEmail = 'alice@example.com';
+  const backupCount = 5;
+  const accountsObj = {
+    [activeEmail]: {
+      email: activeEmail,
+      accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+      name: 'Alice Active',
+      projectId: 'proj-alice',
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${activeEmail}`,
+        refreshToken: `refresh-token-${activeEmail}`,
+        expiresAt: futureExpIso
+      }
+    }
+  };
+  for (let i = 0; i < backupCount; i++) {
+    const email = `backup${i}@example.com`;
+    accountsObj[email] = {
+      email,
+      accountScopeKey: accountsMod.buildAccountScopeKey(email),
+      name: `Backup ${i}`,
+      projectId: `proj-backup-${i}`,
+      tierId: 'g1-pro-tier',
+      tierName: 'Google AI Pro',
+      credential: {
+        accessToken: `access-token-${email}`,
+        refreshToken: `refresh-token-${email}`,
+        expiresAt: futureExpIso
+      }
+    };
+  }
+
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: activeEmail,
+        accounts: accountsObj,
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(stateDir, 'plugin_settings.json'),
+    JSON.stringify({ directBackupAccountQuotaQueryEnabled: true }, null, 2),
+    'utf8'
+  );
+
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+    const email = auth.replace(/^Bearer access-token-/, '');
+    if (u.includes(':loadCodeAssist')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            cloudaicompanionProject: `proj-${email}`,
+            paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+          })
+      };
+    }
+    if (u.includes(':fetchAvailableModels')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ models: {} })
+      };
+    }
+    if (u.includes(':retrieveUserQuotaSummary')) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            groups: [
+              {
+                groupId: 'gemini-main',
+                displayName: 'Gemini',
+                buckets: [
+                  {
+                    bucketId: '5h',
+                    window: '5h',
+                    remainingFraction: 0.88,
+                    resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+                  }
+                ]
+              }
+            ]
+          })
+      };
+    }
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  let hostCalls = 0;
+  const fetchActiveHostSnapshot = async () => {
+    hostCalls += 1;
+    throw new Error('connect ECONNREFUSED 127.0.0.1:4242');
+  };
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore(),
+      oauthClientId: 'test-client-id',
+      oauthClientSecret: 'test-client-secret',
+      fetch: mockFetch
+    });
+
+    const res = await accountsMod.dispatchAccountsAction(
+      mgr,
+      {
+        action: 'refresh_quota',
+        force: true,
+        directBackupAccountQuotaQueryEnabled: true
+      },
+      { fetchActiveHostSnapshot }
+    );
+
+    assert.equal(hostCalls, 1);
+    assert.equal(res.ok, false);
+    assert.equal(res.partialOk, true, 'backup account successes must yield partialOk: true');
+    assert.equal(res.successCount, backupCount);
+    assert.equal(res.failCount, 1);
+    assert.equal(res.results.length, backupCount + 1);
+
+    const activeResult = res.results.find((r) => r.email === activeEmail);
+    assert.ok(activeResult);
+    assert.equal(activeResult.ok, false);
+    assert.equal(activeResult.status, 'error');
+    assert.equal(activeResult.reason, 'host_snapshot_failed');
+    assert.match(activeResult.error, /ECONNREFUSED/);
+
+    const activeStatus = mgr.getAccountRefreshStatus(activeEmail);
+    assert.equal(activeStatus.state, 'error');
+    assert.equal(activeStatus.reason, 'host_snapshot_failed');
+
+    const persisted = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+    for (let i = 0; i < backupCount; i++) {
+      const email = `backup${i}@example.com`;
+      const backupRes = res.results.find((r) => r.email === email);
+      assert.equal(backupRes?.ok, true, `backup ${email} result must be preserved`);
+      const rec = persisted.accounts[email];
+      assert.ok(
+        rec && rec.quotaSnapshot && rec.lastQuotaUpdatedAtMs >= nowMs,
+        `backup ${email} quota snapshot must be persisted`
+      );
+    }
+
+    const retryRes = await mgr.refreshAccountQuota(activeEmail, {
+      force: true,
+      fetchActiveHostSnapshot: async () => ({
+        ok: true,
+        email: activeEmail,
+        accountScopeKey: accountsMod.buildAccountScopeKey(activeEmail),
+        fetchedAtMs: nowMs + 2000,
+        snapshot: makeMockQuotaSnapshot(90, 90, 90, 90)
+      })
+    });
+    assert.equal(retryRes.ok, true);
+    assert.equal(mgr.getAccountRefreshStatus(activeEmail).state, 'updated');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('refreshAccountQuota handles active account switch or deletion before fetchActiveHostSnapshot rejects', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-host-reject-edge-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const nowMs = Date.now();
+  const futureExpIso = new Date(nowMs + 3600 * 1000).toISOString();
+  const alice = 'alice@example.com';
+  const bob = 'bob@example.com';
+  const storePath = path.join(stateDir, 'accounts_v1.json');
+
+  fs.writeFileSync(
+    storePath,
+    JSON.stringify(
+      {
+        version: 1,
+        activeAccountEmail: alice,
+        accounts: {
+          [alice]: {
+            email: alice,
+            accountScopeKey: accountsMod.buildAccountScopeKey(alice),
+            name: 'Alice',
+            credential: {
+              accessToken: 'at-alice',
+              refreshToken: 'rt-alice',
+              expiresAt: futureExpIso
+            }
+          },
+          [bob]: {
+            email: bob,
+            accountScopeKey: accountsMod.buildAccountScopeKey(bob),
+            name: 'Bob',
+            credential: {
+              accessToken: 'at-bob',
+              refreshToken: 'rt-bob',
+              expiresAt: futureExpIso
+            }
+          }
+        },
+        autoSwitch: {},
+        keepalive: {}
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore()
+    });
+
+    const switchGate = createDeferred();
+    const switchPromise = mgr.refreshAccountQuota(alice, {
+      force: true,
+      fetchActiveHostSnapshot: () => switchGate.promise
+    });
+
+    const storeForSwitch = mgr.loadStore();
+    storeForSwitch.activeAccountEmail = bob;
+    mgr.saveStore(storeForSwitch);
+
+    switchGate.reject(new Error('ECONNREFUSED after switch'));
+    const switchRes = await switchPromise;
+    assert.equal(switchRes.ok, false);
+    assert.equal(switchRes.status, 'stale_discarded');
+    assert.equal(switchRes.reason, 'active_account_switched_during_refresh');
+    assert.equal(switchRes.currentActiveEmail, bob);
+
+    const deleteGate = createDeferred();
+    const deletePromise = mgr.refreshAccountQuota(bob, {
+      force: true,
+      fetchActiveHostSnapshot: () => deleteGate.promise
+    });
+
+    const storeForDelete = mgr.loadStore();
+    delete storeForDelete.accounts[bob];
+    mgr.saveStore(storeForDelete);
+
+    deleteGate.reject(new Error('ECONNREFUSED after delete'));
+    const deleteRes = await deletePromise;
+    assert.equal(deleteRes.ok, false);
+    assert.equal(deleteRes.status, 'error');
+    assert.equal(deleteRes.error, '账号已被移除');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('dispatchAccountsAction batch refresh_quota isolates unexpected worker rejections without aborting sibling accounts', async () => {
+  const accounts = [
+    { email: 'active@example.com', isActive: true, hasRefreshToken: true, suspended: false },
+    { email: 'backup1@example.com', isActive: false, hasRefreshToken: true, suspended: false },
+    { email: 'backup2@example.com', isActive: false, hasRefreshToken: true, suspended: false }
+  ];
+
+  const mockMgr = {
+    getOverviewState: () => ({ accounts }),
+    refreshAccountQuota: async (email) => {
+      if (email === 'active@example.com') {
+        throw new Error('UNEXPECTED_WORKER_BOOM');
+      }
+      return { ok: true, status: 'updated' };
+    }
+  };
+
+  const res = await accountsMod.dispatchAccountsAction(mockMgr, {
+    action: 'refresh_quota',
+    force: true
+  });
+
+  assert.equal(res.ok, false);
+  assert.equal(res.partialOk, true);
+  assert.equal(res.successCount, 2);
+  assert.equal(res.failCount, 1);
+  assert.equal(res.results.length, 3);
+  assert.equal(res.results[0].email, 'active@example.com');
+  assert.equal(res.results[0].ok, false);
+  assert.equal(res.results[0].status, 'error');
+  assert.equal(res.results[0].error, 'UNEXPECTED_WORKER_BOOM');
+  assert.equal(res.results[1].ok, true);
+  assert.equal(res.results[2].ok, true);
+});
+
+function makeLoadCodeAssistResponse(email) {
+  return {
+    ok: true,
+    status: 200,
+    text: async () =>
+      JSON.stringify({
+        cloudaicompanionProject: `proj-${email}`,
+        paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' }
+      })
+  };
+}
+
+function makeFetchAvailableModelsResponse(nowMs, remainingFraction = 0.85) {
+  return {
+    ok: true,
+    status: 200,
+    text: async () =>
+      JSON.stringify({
+        models: {
+          'gemini-3-pro-high': {
+            displayName: 'Gemini 3 Pro (High)',
+            quotaInfo: {
+              remainingFraction,
+              resetTime: new Date(nowMs + 4 * 3600 * 1000).toISOString()
+            }
+          }
+        }
+      })
+  };
+}
+
+test('P1-1 candidate refresh revalidates authInvalid, candidate removal, and disabled flags after queueing and async gate', async () => {
+  const scenarios = [
+    {
+      name: 'authInvalid toggled during first gate',
+      mutate: (mgr, targetEmail) => {
+        const st = mgr.loadStore();
+        st.accounts[targetEmail].authInvalid = true;
+        st.accounts[targetEmail].authError = 'revoked_while_queued';
+        mgr.saveStore(st);
+      },
+      verifyAfter: (mgr, targetEmail) => {
+        assert.equal(mgr.loadStore().accounts[targetEmail].authInvalid, true);
+      }
+    },
+    {
+      name: 'candidate removed from autoSwitch.candidates during first gate',
+      mutate: (mgr, targetEmail) => {
+        const st = mgr.loadStore();
+        st.autoSwitch.candidates = st.autoSwitch.candidates.filter((e) => e !== targetEmail);
+        mgr.saveStore(st);
+      },
+      verifyAfter: () => {}
+    },
+    {
+      name: 'disabled flag persisted during first gate',
+      mutate: (mgr, targetEmail) => {
+        const st = mgr.loadStore();
+        st.accounts[targetEmail].disabled = true;
+        mgr.saveStore(st);
+      },
+      verifyAfter: () => {}
+    },
+    {
+      name: 'proxy_disabled flag persisted during first gate',
+      mutate: (mgr, targetEmail) => {
+        const st = mgr.loadStore();
+        st.accounts[targetEmail].proxy_disabled = true;
+        mgr.saveStore(st);
+      },
+      verifyAfter: () => {}
+    },
+    {
+      name: 'proxyDisabled flag persisted during first gate',
+      mutate: (mgr, targetEmail) => {
+        const st = mgr.loadStore();
+        st.accounts[targetEmail].proxyDisabled = true;
+        mgr.saveStore(st);
+      },
+      verifyAfter: () => {}
+    }
+  ];
+
+  for (const sc of scenarios) {
+    const nowMs = Date.now();
+    const targetEmail = 'cand04@example.com';
+    const queriedEmails = new Set();
+    let mutated = false;
+
+    const mockFetch = async (url, init = {}) => {
+      const u = String(url);
+      const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+      const email = auth.replace(/^Bearer access-token-/, '');
+      queriedEmails.add(email);
+      if (u.includes(':loadCodeAssist')) return makeLoadCodeAssistResponse(email);
+      if (u.includes(':fetchAvailableModels')) return makeFetchAvailableModelsResponse(nowMs, 0.72);
+      if (u.includes(':retrieveUserQuotaSummary')) return makeQuotaSummaryResponse(nowMs, 0.72);
+      return { ok: false, status: 404, text: async () => 'not found' };
+    };
+
+    const fixture = createAutoSwitchPoolFixture({
+      candidateCount: 8,
+      freshCandidates: false,
+      fetchImpl: mockFetch,
+      nowMs
+    });
+
+    try {
+      await fixture.mgr.evaluateAutoSwitch({
+        activeEmail: fixture.activeEmail,
+        syncState: 'fresh',
+        allowLiveCandidateRefresh: true,
+        directBackupAccountQuotaQueryEnabled: true,
+        candidateRefreshConcurrency: 2,
+        autoQuotaGate: async () => {
+          if (!mutated) {
+            mutated = true;
+            sc.mutate(fixture.mgr, targetEmail);
+          }
+          await new Promise((r) => setTimeout(r, 8));
+          return { allowed: true };
+        },
+        nowMs
+      });
+
+      assert.equal(
+        queriedEmails.has(targetEmail),
+        false,
+        `${sc.name}: target candidate must receive 0 network requests`
+      );
+      assert.equal(queriedEmails.size, 7, `${sc.name}: remaining 7 candidates should still refresh`);
+      sc.verifyAfter(fixture.mgr, targetEmail);
+    } finally {
+      fixture.cleanup();
+    }
+  }
+});
+
+test('P2-2 direct CloudCode quota refresh rejects out-of-order older timestamps without rolling back snapshot or comparison intervals', async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-direct-monotonic-'));
+  const stateDir = path.join(tmpRoot, 'state');
+  const agDir = path.join(tmpRoot, 'ag');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.mkdirSync(agDir, { recursive: true });
+
+  const tNew = 1798321718559;
+  const tOld = 1798321658559;
+  const targetEmail = 'direct-mono@example.com';
+  const futureExpIso = new Date(Date.now() + 3600 * 1000).toISOString();
+
+  let currentRem = 0.85;
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.includes(':loadCodeAssist')) return makeLoadCodeAssistResponse(targetEmail);
+    if (u.includes(':fetchAvailableModels')) return makeFetchAvailableModelsResponse(tNew, currentRem);
+    if (u.includes(':retrieveUserQuotaSummary')) return makeQuotaSummaryResponse(tNew, currentRem);
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+
+  try {
+    const mgr = accountsMod.createAccountsManager({
+      agDir,
+      stateDir,
+      credentialStore: makeMockCredStore(),
+      fetch: mockFetch,
+      directBackupAccountQuotaQueryEnabled: true
+    });
+    mgr.addAccountWithCredential({
+      email: targetEmail,
+      accessToken: 'at-mono',
+      refreshToken: 'rt-mono',
+      expiresAt: futureExpIso
+    });
+
+    const firstRes = await mgr.refreshAccountQuota(targetEmail, {
+      nowMs: tNew,
+      directBackupAccountQuotaQueryEnabled: true
+    });
+    assert.equal(firstRes.ok, true);
+    assert.equal(mgr.loadStore().accounts[targetEmail].lastQuotaUpdatedAtMs, tNew);
+    const intervalsAfterFirst = (mgr.loadStore().quotaIntervals || []).length;
+
+    currentRem = 0.25;
+    const olderRes = await mgr.refreshAccountQuota(targetEmail, {
+      nowMs: tOld,
+      directBackupAccountQuotaQueryEnabled: true
+    });
+    assert.equal(olderRes.ok, false);
+    assert.equal(olderRes.status, 'stale_discarded');
+    assert.equal(olderRes.reason, 'older_quota_snapshot');
+    assert.equal(olderRes.lastSuccessAtMs, tNew);
+
+    const storeAfterOlder = mgr.loadStore();
+    assert.equal(storeAfterOlder.accounts[targetEmail].lastQuotaUpdatedAtMs, tNew);
+    const mainPool = storeAfterOlder.accounts[targetEmail].quotaSnapshot.pools.find(
+      (p) => p.poolKey === 'shared_gemini_main'
+    );
+    assert.ok(mainPool && Math.abs(mainPool.remainingFraction - 0.85) < 1e-6);
+    assert.equal((storeAfterOlder.quotaIntervals || []).length, intervalsAfterFirst);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('P2-3 candidate refresh concurrency is hard-clamped to [1, 4] for 1, 4, 99, and NaN', async () => {
+  const cases = [
+    { input: 1, expectedMax: 1 },
+    { input: 4, expectedMax: 4 },
+    { input: 99, expectedMax: 4 },
+    { input: Number.NaN, expectedMax: 4 }
+  ];
+
+  for (const tc of cases) {
+    const nowMs = Date.now();
+    let inFlight = 0;
+    let peak = 0;
+
+    const mockFetch = async (url, init = {}) => {
+      const u = String(url);
+      const auth = String(init.headers?.Authorization || init.headers?.authorization || '');
+      const email = auth.replace(/^Bearer access-token-/, '');
+      if (u.includes(':loadCodeAssist')) {
+        inFlight += 1;
+        if (inFlight > peak) peak = inFlight;
+        await new Promise((r) => setTimeout(r, 25));
+        inFlight -= 1;
+        return makeLoadCodeAssistResponse(email);
+      }
+      if (u.includes(':fetchAvailableModels')) return makeFetchAvailableModelsResponse(nowMs, 0.7);
+      if (u.includes(':retrieveUserQuotaSummary')) return makeQuotaSummaryResponse(nowMs, 0.7);
+      return { ok: false, status: 404, text: async () => 'not found' };
+    };
+
+    const fixture = createAutoSwitchPoolFixture({
+      candidateCount: 8,
+      freshCandidates: false,
+      fetchImpl: mockFetch,
+      nowMs
+    });
+
+    try {
+      await fixture.mgr.evaluateAutoSwitch({
+        activeEmail: fixture.activeEmail,
+        syncState: 'fresh',
+        allowLiveCandidateRefresh: true,
+        directBackupAccountQuotaQueryEnabled: true,
+        candidateRefreshConcurrency: tc.input,
+        autoQuotaGate: () => ({ allowed: true }),
+        nowMs
+      });
+
+      assert.equal(
+        peak,
+        tc.expectedMax,
+        `candidateRefreshConcurrency=${String(tc.input)} must produce peak=${tc.expectedMax}`
+      );
+    } finally {
+      fixture.cleanup();
+    }
+  }
+});

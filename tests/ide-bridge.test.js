@@ -18,6 +18,7 @@ const {
   parseHubCommandLine,
   discoverIdeHubs,
   listIdeSessions,
+  isCacheableIdeStatusSummary,
   buildIdeStatusSummary,
   createIdeBridge,
   startIdeBridgeServer,
@@ -1208,6 +1209,45 @@ test('buildIdeStatusSummary: 透传配额新鲜度与账号不匹配标记，降
   });
   assert.equal(errorSummary.syncState, 'error');
 
+  const rejectedSummary = await buildIdeStatusSummary({
+    ...baseOpts,
+    fetchQuotaSnapshotFromHost: async () => {
+      throw new Error('ECONNREFUSED');
+    }
+  });
+  assert.equal(rejectedSummary.ok, true);
+  assert.equal(rejectedSummary.syncState, 'error');
+  assert.equal(rejectedSummary.quotaSummary, '未知');
+  assert.deepEqual(rejectedSummary.pools, []);
+  assert.equal(rejectedSummary.usedTokens, 80000);
+  assert.equal(rejectedSummary.limitTokens, 200000);
+  assert.equal(rejectedSummary.usagePct, 40);
+
+  const syncThrowSummary = await buildIdeStatusSummary({
+    ...baseOpts,
+    fetchQuotaSnapshotFromHost: () => {
+      throw new Error('sync_quota_failure');
+    }
+  });
+  assert.equal(syncThrowSummary.ok, true);
+  assert.equal(syncThrowSummary.syncState, 'error');
+  assert.equal(syncThrowSummary.quotaSummary, '未知');
+  assert.deepEqual(syncThrowSummary.pools, []);
+  assert.equal(syncThrowSummary.usedTokens, 80000);
+  assert.equal(syncThrowSummary.limitTokens, 200000);
+  assert.equal(syncThrowSummary.usagePct, 40);
+
+  for (const nonErrorReason of [null, undefined, 'network_down']) {
+    const nonErrorSummary = await buildIdeStatusSummary({
+      ...baseOpts,
+      fetchQuotaSnapshotFromHost: () => Promise.reject(nonErrorReason)
+    });
+    assert.equal(nonErrorSummary.ok, true);
+    assert.equal(nonErrorSummary.syncState, 'error');
+    assert.deepEqual(nonErrorSummary.pools, []);
+    assert.equal(nonErrorSummary.usedTokens, 80000);
+  }
+
   const freshSummary = await buildIdeStatusSummary({
     ...baseOpts,
     fetchQuotaSnapshotFromHost: async () => ({
@@ -1224,4 +1264,325 @@ test('buildIdeStatusSummary: 透传配额新鲜度与账号不匹配标记，降
   assert.equal(freshSummary.syncState, 'fresh');
   assert.equal(freshSummary.dataFreshness, null);
   assert.equal(freshSummary.quotaSummary, '64%');
+});
+
+test('isCacheableIdeStatusSummary rejects transient error, stale, mismatch, and disconnected summaries', () => {
+  assert.equal(isCacheableIdeStatusSummary(null), false);
+  assert.equal(isCacheableIdeStatusSummary(undefined), false);
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: false, connected: true, syncState: 'fresh' }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: false, syncState: 'fresh' }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'error' }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'stale' }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'mismatch' }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({
+      ok: true,
+      connected: true,
+      syncState: 'unknown',
+      dataFreshness: 'error_fallback'
+    }),
+    false
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({
+      ok: true,
+      connected: true,
+      syncState: 'unknown',
+      dataFreshness: 'stale_discarded'
+    }),
+    false
+  );
+
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'fresh' }),
+    true
+  );
+  assert.equal(isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'live' }), true);
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'unknown' }),
+    true
+  );
+  assert.equal(
+    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'cached' }),
+    true
+  );
+});
+
+test('/ide-status-summary skips caching transient quota errors and recovers on next force:false poll', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-ide-bridge-cache-recovery-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const stateFile = path.join(tmpDir, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ rev: 1 }), 'utf8');
+
+  const sessId = 'sess-transient-recovery';
+  let quotaCalls = 0;
+  let collectCalls = 0;
+
+  const bridge = createIdeBridge({
+    workspacePath: tmpDir,
+    snapshotFiles: [stateFile],
+    discoverLiveDaemonHubs: () => [{ origin: 'http://127.0.0.1:41901', hostKind: 'vscode' }],
+    connect: async () => ({
+      call: async () => ({
+        trajectorySummaries: {
+          [sessId]: {
+            summary: 'Transient Recovery Session',
+            workspacePath: tmpDir,
+            lastModifiedTime: Date.now()
+          }
+        }
+      })
+    }),
+    collect: async () => {
+      collectCalls += 1;
+      return {
+        workspacePath: tmpDir,
+        latest: { actual: 42000, budget: 200000, model: 'gemini-3-pro' }
+      };
+    },
+    fetchQuotaSnapshotFromHost: async () => {
+      quotaCalls += 1;
+      if (quotaCalls === 1) {
+        throw new Error('ECONNREFUSED');
+      }
+      return {
+        ok: true,
+        snapshot: {
+          activeStatus: 'available',
+          badgeText: '88%',
+          syncState: 'live',
+          activePool: { remainingFraction: 0.88 },
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.88,
+              percentText: '88%',
+              status: 'available'
+            }
+          ]
+        }
+      };
+    },
+    getPluginSettings: () => ({})
+  });
+  t.after(() => bridge.dispose());
+
+  const poll1 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll1.ok, true);
+  assert.equal(poll1.connected, true);
+  assert.equal(poll1.syncState, 'error');
+  assert.equal(poll1.quotaSummary, '未知');
+  assert.equal(quotaCalls, 1);
+  assert.equal(collectCalls, 1);
+
+  const poll2 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll2.ok, true);
+  assert.equal(poll2.connected, true);
+  assert.equal(poll2.syncState, 'live');
+  assert.equal(poll2.quotaSummary, '88%');
+  assert.equal(quotaCalls, 2, 'poll 2 should retry quota fetch instead of returning cached error');
+  assert.equal(collectCalls, 2);
+
+  const poll3 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll3.ok, true);
+  assert.equal(poll3.syncState, 'live');
+  assert.equal(poll3.quotaSummary, '88%');
+  assert.equal(
+    quotaCalls,
+    2,
+    'healthy live summary should be cached for subsequent force:false polls'
+  );
+  assert.equal(collectCalls, 2);
+  assert.equal(bridge.getSnapshotCacheStats().hits, 1);
+});
+
+test('/ide-status-summary skips caching disconnected and error_fallback summaries and evicts stale cache on failed refresh', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-ide-bridge-cache-gate-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const stateFile = path.join(tmpDir, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ rev: 1 }), 'utf8');
+
+  const sessId = 'sess-cache-gate';
+  let hubs = [];
+  let quotaMode = 'error_fallback';
+  let quotaCalls = 0;
+
+  const bridge = createIdeBridge({
+    workspacePath: tmpDir,
+    snapshotFiles: [stateFile],
+    discoverLiveDaemonHubs: () => hubs,
+    connect: async () => ({
+      call: async () => ({
+        trajectorySummaries: {
+          [sessId]: {
+            summary: 'Cache Gate Session',
+            workspacePath: tmpDir,
+            lastModifiedTime: Date.now()
+          }
+        }
+      })
+    }),
+    collect: async () => ({
+      workspacePath: tmpDir,
+      latest: { actual: 25000, budget: 200000, model: 'gemini-3-pro' }
+    }),
+    fetchQuotaSnapshotFromHost: async () => {
+      quotaCalls += 1;
+      if (quotaMode === 'error_fallback') {
+        return {
+          ok: true,
+          dataFreshness: 'error_fallback',
+          snapshot: {
+            badgeText: '50%',
+            syncState: 'fresh',
+            pools: []
+          }
+        };
+      }
+      if (quotaMode === 'mismatch') {
+        return {
+          ok: true,
+          accountIdentityMismatch: true,
+          snapshot: { badgeText: '50%', pools: [] }
+        };
+      }
+      if (quotaMode === 'error') {
+        throw new Error('ECONNRESET');
+      }
+      return {
+        ok: true,
+        snapshot: {
+          activeStatus: 'available',
+          badgeText: '77%',
+          syncState: 'fresh',
+          activePool: { remainingFraction: 0.77 },
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.77,
+              percentText: '77%',
+              status: 'available'
+            }
+          ]
+        }
+      };
+    },
+    getPluginSettings: () => ({})
+  });
+  t.after(() => bridge.dispose());
+
+  const disconnected1 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(disconnected1.ok, true);
+  assert.equal(disconnected1.connected, false);
+  assert.equal(quotaCalls, 0);
+
+  hubs = [{ origin: 'http://127.0.0.1:41902', hostKind: 'vscode' }];
+  const fallbackPoll = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(fallbackPoll.connected, true);
+  assert.equal(fallbackPoll.dataFreshness, 'error_fallback');
+  assert.equal(fallbackPoll.syncState, 'stale');
+  assert.equal(quotaCalls, 1);
+
+  quotaMode = 'mismatch';
+  const mismatchPoll = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(mismatchPoll.syncState, 'mismatch');
+  assert.equal(quotaCalls, 2);
+
+  quotaMode = 'fresh';
+  const freshPoll1 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(freshPoll1.syncState, 'fresh');
+  assert.equal(freshPoll1.quotaSummary, '77%');
+  assert.equal(quotaCalls, 3);
+
+  const freshPoll2 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(freshPoll2.syncState, 'fresh');
+  assert.equal(freshPoll2.quotaSummary, '77%');
+  assert.equal(quotaCalls, 3, 'healthy fresh summary should hit cache');
+
+  quotaMode = 'error';
+  const failedForcePoll = await bridge.dispatch('/ide-status-summary', { force: true });
+  assert.equal(failedForcePoll.syncState, 'error');
+  assert.equal(quotaCalls, 4);
+
+  quotaMode = 'fresh';
+  const recoveredPoll = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(recoveredPoll.syncState, 'fresh');
+  assert.equal(recoveredPoll.quotaSummary, '77%');
+  assert.equal(quotaCalls, 5, 'evicted cache entry should require fresh fetch');
+});
+
+test('/ide-status-summary keeps caching healthy summaries with fresh, live, and unknown syncState', async (t) => {
+  for (const syncState of ['fresh', 'live', undefined]) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-ide-bridge-cache-healthy-'));
+    t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+    const stateFile = path.join(tmpDir, 'state.json');
+    fs.writeFileSync(stateFile, JSON.stringify({ rev: 1 }), 'utf8');
+
+    const sessId = `sess-healthy-${syncState || 'unknown'}`;
+    let quotaCalls = 0;
+
+    const bridge = createIdeBridge({
+      workspacePath: tmpDir,
+      snapshotFiles: [stateFile],
+      discoverLiveDaemonHubs: () => [{ origin: 'http://127.0.0.1:41903', hostKind: 'vscode' }],
+      connect: async () => ({
+        call: async () => ({
+          trajectorySummaries: {
+            [sessId]: {
+              summary: 'Healthy Cache Session',
+              workspacePath: tmpDir,
+              lastModifiedTime: Date.now()
+            }
+          }
+        })
+      }),
+      collect: async () => ({
+        workspacePath: tmpDir,
+        latest: { actual: 18000, budget: 200000, model: 'gemini-3-pro' }
+      }),
+      fetchQuotaSnapshotFromHost: async () => {
+        quotaCalls += 1;
+        return {
+          ok: true,
+          snapshot: {
+            badgeText: '91%',
+            ...(syncState ? { syncState } : {}),
+            pools: []
+          }
+        };
+      },
+      getPluginSettings: () => ({})
+    });
+    t.after(() => bridge.dispose());
+
+    const first = await bridge.dispatch('/ide-status-summary', { force: false });
+    const second = await bridge.dispatch('/ide-status-summary', { force: false });
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+    assert.equal(first.syncState, syncState || 'unknown');
+    assert.equal(second.syncState, syncState || 'unknown');
+    assert.equal(
+      quotaCalls,
+      1,
+      `syncState=${syncState || 'unknown'} should hit cache on second poll`
+    );
+    assert.equal(bridge.getSnapshotCacheStats().hits, 1);
+  }
 });
