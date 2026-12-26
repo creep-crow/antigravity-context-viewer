@@ -91,3 +91,62 @@ test('allows VM-sandbox *ForTest helpers referenced from tests/', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('does not flag exported functions, $-prefixed live functions, or named function expressions', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/foo.mjs': [
+      'export function libraryApi() {}',
+      'export async function asyncLibraryApi() {}',
+      'export default function defaultLibraryApi() {}',
+      'export function* generatorLibraryApi() {}',
+      'function $active() {}',
+      '$active();',
+      'function active$() {}',
+      'active$();',
+      'const fn = function helperName() {};',
+      'fn();',
+      'const asyncFn = async function asyncHelperName() {};',
+      'void asyncFn;',
+      'const list = [function arrayHelperName() {}];',
+      'void list;',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadPrivateFunctions(tmpDir);
+    assert.deepEqual(result.dead, []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('catches unused functions referenced only in comments and unused $-prefixed functions', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/foo.mjs': [
+      '// TODO: remove oldThing soon',
+      '/* oldThing is deprecated */',
+      'function oldThing() {',
+      '  // oldThing',
+      '  return 1;',
+      '}',
+      'function $unusedDollarFn() {',
+      '  return 2;',
+      '}',
+      'function usedInTemplateString() {',
+      '  return 3;',
+      '}',
+      'const html = `<button onclick="usedInTemplateString()">// not a comment</button>`;',
+      'void html;',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadPrivateFunctions(tmpDir);
+    const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
+    assert.deepEqual(deadNames, ['lib/foo.mjs:oldThing', 'lib/foo.mjs:$unusedDollarFn']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
