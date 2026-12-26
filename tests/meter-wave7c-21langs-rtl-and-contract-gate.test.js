@@ -880,8 +880,8 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      61,
-      '上游 59 个依赖及下游 runtime-manifest.js、meter-redaction.js 应全部纳入安装清单'
+      62,
+      '上游 59 个依赖及下游 runtime-manifest.js、meter-redaction.js、meter-otlp-exporter.js 应全部纳入安装清单'
     );
     assert.equal(
       new Set(installAdditions).size,
@@ -927,6 +927,15 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       'meter-star-badge.js': ['getStarBadgeStatusAsync', 'verifyStarBadgeAsync'],
       'meter-community-submit.js': ['encodeGithubBranchPath', 'uploadCommunityImage'],
       'meter-ledger-export.js': ['exportLedgerContentAsync', 'exportLedgerToDiskAsync'],
+      'meter-otlp-exporter.js': [
+        'resolveEffectiveOtlpConfig',
+        'buildOtlpTracesPayload',
+        'buildOtlpMetricsPayload',
+        'validateOtlpEndpointUrl',
+        'postOtlpJsonWithRetry',
+        'OtlpBatchExporter',
+        'testOtlpConnection'
+      ],
       'meter-config-sync.js': ['saveSyncSettings', 'runConfigSync'],
       'meter-metrics-spec.js': ['computeGenerationSpeed', 'computeEstimatedCostUsd'],
       'meter-session-batch.js': ['resolveBatchStateDir', 'dispatchSessionBatchAction'],
