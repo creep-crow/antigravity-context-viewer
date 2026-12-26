@@ -58,6 +58,7 @@ const {
   inspectLauncherStatus
 } = require(resolvePluginModule('launcher-config.js'));
 const { DEFAULT_CONTEXT_OVERRIDE_SPEC, getSharedCloudCodeProxy } = require(resolvePluginModule('cloudcode-proxy.js'));
+const { connect: connectLocalApi, discoverLiveDaemonHubs } = require(resolvePluginModule('local-api.js'));
 const { cleanupStaleAccountTempFiles } = require(resolvePluginModule('meter-accounts.js'));
 const { requestWithProxyTunnel } = require(resolvePluginModule('meter-proxy.js'));
 
@@ -74,6 +75,8 @@ const IDLE_CLIENT_QUIET_MS = 15000;
 const HOST_LIVENESS_INTERVAL_MS = 4000;
 const HOST_LIVENESS_MAX_MISSES = 4;
 const HOST_LIVENESS_PROBE_TIMEOUT_MS = 1500;
+const DYNAMIC_LIVENESS_NO_HUB_TIMEOUT_MS = 30000;
+const MANAGED_LEASE_TAKEOVER_TTL_MS = 30000;
 const STANDALONE_MAX_BODY_BYTES = 1024 * 1024;
 const STANDALONE_IMAGE_UPLOAD_MAX_BODY_BYTES = 14 * 1024 * 1024;
 export const SIDECAR_READ_ONLY_INVOKE_ROUTES = new Set([
@@ -615,12 +618,276 @@ export function resolveSidecarLanguageBundle(settingsObj) {
   };
 }
 
-function getCliFlagValue(flag) {
-  const idx = process.argv.indexOf(flag);
-  if (idx >= 0 && idx + 1 < process.argv.length) return String(process.argv[idx + 1] || '').trim();
+function getCliFlagValue(flag, argv = process.argv) {
+  const list = Array.isArray(argv) ? argv : process.argv;
+  const idx = list.indexOf(flag);
+  if (idx >= 0 && idx + 1 < list.length) return String(list[idx + 1] || '').trim();
   const eqPrefix = `${flag}=`;
-  const hit = process.argv.find(a => typeof a === 'string' && a.startsWith(eqPrefix));
+  const hit = list.find(a => typeof a === 'string' && a.startsWith(eqPrefix));
   return hit ? hit.slice(eqPrefix.length).trim() : '';
+}
+
+function hasCliFlag(flag, argv = process.argv) {
+  const list = Array.isArray(argv) ? argv : process.argv;
+  return list.includes(flag);
+}
+
+function isPidAliveDefault(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+export function resolveDynamicStandaloneLsConnection(options = {}) {
+  const discoverFn = typeof options.discoverLiveDaemonHubsFn === 'function'
+    ? options.discoverLiveDaemonHubsFn
+    : discoverLiveDaemonHubs;
+  try {
+    const hubs = discoverFn({
+      ...(options.daemonDir ? { daemonDir: options.daemonDir } : {}),
+      ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+      ...(typeof options.isPidAlive === 'function' ? { isPidAlive: options.isPidAlive } : {})
+    });
+    if (!Array.isArray(hubs) || hubs.length === 0) return null;
+    for (const h of hubs) {
+      if (!h || typeof h !== 'object') continue;
+      const origin = String(h.httpsOrigin || h.httpOrigin || h.origin || '').trim();
+      const csrfToken = String(h.csrfToken || '').trim();
+      const port = Number(h.httpsPort || h.httpPort || 0);
+      if (!origin || !csrfToken || !Number.isInteger(port) || port <= 0 || port > 65535) continue;
+      let host = '127.0.0.1';
+      try {
+        const u = new URL(origin);
+        host = u.hostname.replace(/^\[|\]$/g, '') || '127.0.0.1';
+      } catch { }
+      return {
+        origin,
+        origins: Array.isArray(h.origins) && h.origins.length > 0
+          ? h.origins.filter(Boolean)
+          : [h.httpsOrigin, h.httpOrigin, h.origin].filter(Boolean),
+        csrfToken,
+        pid: Number(h.pid || 0) || null,
+        port,
+        host,
+        lsAddress: `${host === '::1' ? '[::1]' : host}:${port}`,
+        endpoint: { host, port }
+      };
+    }
+  } catch { }
+  return null;
+}
+
+export function detectManagedHostLeaseTakeover(leasePath, {
+  selfPid = process.pid,
+  selfInstanceId = '',
+  nowMs = Date.now(),
+  leaseTtlMs = MANAGED_LEASE_TAKEOVER_TTL_MS,
+  isAliveFn = isPidAliveDefault
+} = {}) {
+  const targetPath = leasePath || resolveSidecarLeasePath();
+  const safeTtlMs = Number.isFinite(Number(leaseTtlMs)) && Number(leaseTtlMs) > 0
+    ? Number(leaseTtlMs)
+    : MANAGED_LEASE_TAKEOVER_TTL_MS;
+  const checkAlive = typeof isAliveFn === 'function' ? isAliveFn : isPidAliveDefault;
+  try {
+    if (!existsSync(targetPath)) return { takenOver: false, lease: null };
+    const data = JSON.parse(readFileSync(targetPath, 'utf8'));
+    if (!data || data.role !== 'sidecar') return { takenOver: false, lease: null };
+    if (data.managedByHost !== true) return { takenOver: false, lease: null };
+    const otherPid = Number(data.pid || 0);
+    const otherInstanceId = String(data.instanceId || '');
+    const isDifferentOwner = (
+      (Number.isInteger(otherPid) && otherPid > 0 && otherPid !== Number(selfPid))
+      || (Boolean(selfInstanceId) && Boolean(otherInstanceId) && otherInstanceId !== String(selfInstanceId))
+    );
+    if (!isDifferentOwner) return { takenOver: false, lease: null };
+    const age = nowMs - Number(data.updatedAtMs || 0);
+    if (!(age >= 0 && age < safeTtlMs)) return { takenOver: false, lease: null };
+    if (!Number.isInteger(otherPid) || otherPid <= 0 || !checkAlive(otherPid)) {
+      return { takenOver: false, lease: null };
+    }
+    return { takenOver: true, lease: data };
+  } catch {
+    return { takenOver: false, lease: null };
+  }
+}
+
+export function createDynamicHostLivenessWatcher({
+  intervalMs = HOST_LIVENESS_INTERVAL_MS,
+  maxMisses = HOST_LIVENESS_MAX_MISSES,
+  probeTimeoutMs = HOST_LIVENESS_PROBE_TIMEOUT_MS,
+  initialNoHubTimeoutMs = DYNAMIC_LIVENESS_NO_HUB_TIMEOUT_MS,
+  sleepJumpFactor = 3,
+  parentMcpPid = null,
+  daemonDir = null,
+  homeDir = null,
+  discoverLiveDaemonHubsFn = null,
+  isPidAlive = null,
+  hasActiveCdpWorkbench = null,
+  now = () => Date.now(),
+  probe = null,
+  onEndpointSwitch = null,
+  onHostGone = null,
+  autoStart = false
+} = {}) {
+  const safeIntervalMs = Math.max(20, Number(intervalMs) || HOST_LIVENESS_INTERVAL_MS);
+  const safeMaxMisses = Math.max(2, Number(maxMisses) || HOST_LIVENESS_MAX_MISSES);
+  const safeNoHubTimeoutMs = Math.max(50, Number(initialNoHubTimeoutMs) || DYNAMIC_LIVENESS_NO_HUB_TIMEOUT_MS);
+  const probeFn = typeof probe === 'function' ? probe : (ep) => probeTcpEndpointAlive(ep, probeTimeoutMs);
+  const checkPidAlive = typeof isPidAlive === 'function' ? isPidAlive : isPidAliveDefault;
+  const parsedParentPid = Number(parentMcpPid);
+  const effectiveParentPid = Number.isInteger(parsedParentPid) && parsedParentPid > 0 ? parsedParentPid : null;
+
+  const discoverEndpoint = () => {
+    const conn = resolveDynamicStandaloneLsConnection({
+      ...(daemonDir ? { daemonDir } : {}),
+      ...(homeDir ? { homeDir } : {}),
+      ...(typeof discoverLiveDaemonHubsFn === 'function' ? { discoverLiveDaemonHubsFn } : {}),
+      isPidAlive: checkPidAlive
+    });
+    return conn && conn.endpoint ? conn.endpoint : null;
+  };
+  const isParentAlive = () => Boolean(effectiveParentPid && checkPidAlive(effectiveParentPid));
+  const isCdpActive = () => {
+    try {
+      return typeof hasActiveCdpWorkbench === 'function' ? Boolean(hasActiveCdpWorkbench()) : false;
+    } catch {
+      return false;
+    }
+  };
+
+  let timer = null;
+  let busy = false;
+  let stopped = false;
+  let triggered = false;
+  let misses = 0;
+  let currentEndpoint = discoverEndpoint();
+  let lastCheckAt = Number(now());
+  let noHubSince = currentEndpoint ? null : lastCheckAt;
+
+  const stop = () => {
+    stopped = true;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  const triggerGone = async (reason) => {
+    triggered = true;
+    stop();
+    try {
+      if (typeof onHostGone === 'function') {
+        await onHostGone({ endpoint: currentEndpoint, misses, reason, parentMcpPid: effectiveParentPid });
+      }
+    } catch { }
+    return false;
+  };
+
+  const checkOnce = async () => {
+    if (stopped || triggered || busy) return !triggered;
+    busy = true;
+    try {
+      const currentNow = Number(now());
+      if (lastCheckAt > 0 && currentNow - lastCheckAt > safeIntervalMs * sleepJumpFactor) {
+        misses = 0;
+      }
+      lastCheckAt = currentNow;
+
+      if (!currentEndpoint) {
+        const found = discoverEndpoint();
+        if (found) {
+          currentEndpoint = found;
+          misses = 0;
+          noHubSince = null;
+          return true;
+        }
+        if (noHubSince === null) noHubSince = currentNow;
+        if ((currentNow - noHubSince) >= safeNoHubTimeoutMs && !isParentAlive() && !isCdpActive()) {
+          return await triggerGone('no_hub_timeout');
+        }
+        return true;
+      }
+
+      let alive = false;
+      try {
+        alive = Boolean(await probeFn(currentEndpoint));
+      } catch {
+        alive = false;
+      }
+      if (stopped || triggered) return false;
+      if (alive) {
+        misses = 0;
+        noHubSince = null;
+        return true;
+      }
+
+      misses += 1;
+      if (misses >= safeMaxMisses) {
+        const rediscovered = discoverEndpoint();
+        if (rediscovered) {
+          const samePort = rediscovered.host === currentEndpoint.host && rediscovered.port === currentEndpoint.port;
+          let rediscoveredAlive = false;
+          try {
+            rediscoveredAlive = Boolean(await probeFn(rediscovered));
+          } catch {
+            rediscoveredAlive = false;
+          }
+          if (stopped || triggered) return false;
+          if (rediscoveredAlive) {
+            const prevEndpoint = currentEndpoint;
+            currentEndpoint = rediscovered;
+            misses = 0;
+            noHubSince = null;
+            if (!samePort && typeof onEndpointSwitch === 'function') {
+              try { onEndpointSwitch({ from: prevEndpoint, to: rediscovered }); } catch { }
+            }
+            return true;
+          }
+        }
+        if (!isParentAlive() && !isCdpActive()) {
+          return await triggerGone('dynamic_host_gone');
+        }
+      }
+      return true;
+    } finally {
+      busy = false;
+    }
+  };
+
+  const start = () => {
+    if (stopped || triggered || timer) return;
+    lastCheckAt = Number(now());
+    if (!currentEndpoint && noHubSince === null) noHubSince = lastCheckAt;
+    timer = setInterval(() => {
+      void checkOnce();
+    }, safeIntervalMs);
+    timer.unref?.();
+  };
+
+  if (autoStart) start();
+
+  return {
+    active: true,
+    get endpoint() {
+      return currentEndpoint;
+    },
+    checkOnce,
+    start,
+    stop,
+    getState: () => ({
+      active: !stopped && !triggered,
+      misses,
+      triggered,
+      endpoint: currentEndpoint,
+      parentMcpPid: effectiveParentPid
+    })
+  };
 }
 
 function resolveSidecarLeasePath(stateDirOverride = null) {
@@ -1000,9 +1267,11 @@ export function createGracefulExitController({
   let exitPromise = null;
   let shutdownStarted = false;
   let lastDisposeWindows = null;
-  const triggerExit = (disposeWindows = true) => {
+  let lastRestoreCloudCodeUpstream = null;
+  const triggerExit = (disposeWindows = true, extraOpts = {}) => {
     if (exitPromise) return exitPromise;
     lastDisposeWindows = Boolean(disposeWindows);
+    lastRestoreCloudCodeUpstream = extraOpts?.restoreCloudCodeUpstream !== false;
     exitPromise = (async () => {
       const timeoutMs = Math.max(20, Number(forceExitMs) || 2500);
       let exited = false;
@@ -1017,7 +1286,10 @@ export function createGracefulExitController({
         if (!shutdownStarted) {
           shutdownStarted = true;
           if (typeof onShutdown === 'function') {
-            await onShutdown({ disposeWindows: lastDisposeWindows });
+            await onShutdown({
+              disposeWindows: lastDisposeWindows,
+              restoreCloudCodeUpstream: lastRestoreCloudCodeUpstream
+            });
           }
         }
       } catch {
@@ -1031,7 +1303,12 @@ export function createGracefulExitController({
   return {
     triggerExit,
     isExiting: () => Boolean(exitPromise),
-    getState: () => ({ exiting: Boolean(exitPromise), shutdownStarted, lastDisposeWindows })
+    getState: () => ({
+      exiting: Boolean(exitPromise),
+      shutdownStarted,
+      lastDisposeWindows,
+      lastRestoreCloudCodeUpstream
+    })
   };
 }
 
@@ -1380,7 +1657,89 @@ export async function bootNativeSidecarRuntime(options = {}) {
     ? Math.max(0, Number(options.i18nRetryBaseMs))
     : 2000;
   const instanceId = crypto.randomBytes(8).toString('hex');
+  const runtimeArgv = Array.isArray(options.argv) ? options.argv : process.argv;
+  const isSpawnedByMcp = options.spawnedByMcp === true || hasCliFlag('--spawned-by-mcp', runtimeArgv);
+  const rawParentMcpPid = options.parentMcpPid !== undefined
+    ? options.parentMcpPid
+    : getCliFlagValue('--parent-mcp-pid', runtimeArgv);
+  const parsedParentMcpPid = Number(rawParentMcpPid);
+  const parentMcpPid = Number.isInteger(parsedParentMcpPid) && parsedParentMcpPid > 0 ? parsedParentMcpPid : null;
   const ownedLsAddress = options.lsAddress !== undefined ? options.lsAddress : process.env.ANTIGRAVITY_LS_ADDRESS;
+  const hasSidecarHostEnv = Boolean(
+    process.env.ANTIGRAVITY_SIDECAR_WEB_PORT &&
+    process.env.ANTIGRAVITY_LS_ADDRESS &&
+    process.env.ANTIGRAVITY_CSRF_TOKEN
+  );
+  const isManagedByHost = Boolean(
+    options.managedByHost !== undefined
+      ? options.managedByHost
+      : (hasSidecarHostEnv && options.forceStandalone !== true && !isSpawnedByMcp)
+  );
+  const connectStandaloneLsViaDaemonFallback = async (connectOpts = {}) => {
+    const mergedOpts = {
+      ...(options.localApiConnectOptions && typeof options.localApiConnectOptions === 'object'
+        ? options.localApiConnectOptions
+        : {}),
+      ...(connectOpts && typeof connectOpts === 'object' ? connectOpts : {})
+    };
+    const connectImpl = typeof options._connectLocalApi === 'function' ? options._connectLocalApi : connectLocalApi;
+    const discoverFn = typeof options.discoverLiveDaemonHubsFn === 'function'
+      ? options.discoverLiveDaemonHubsFn
+      : discoverLiveDaemonHubs;
+    let hubs = [];
+    try {
+      hubs = discoverFn({
+        ...(options.daemonDir ? { daemonDir: options.daemonDir } : {}),
+        ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+        ...(typeof options.isPidAlive === 'function' ? { isPidAlive: options.isPidAlive } : {})
+      });
+    } catch {
+      hubs = [];
+    }
+    if (Array.isArray(hubs) && hubs.length > 0) {
+      let lastHubErr = null;
+      for (const hub of hubs) {
+        if (!hub || typeof hub !== 'object') continue;
+        const csrfToken = String(hub.csrfToken || '').trim();
+        const candOrigins = Array.isArray(hub.origins) && hub.origins.length > 0
+          ? hub.origins
+          : [hub.httpsOrigin, hub.httpOrigin, hub.origin].filter(Boolean);
+        for (const candOrigin of candOrigins) {
+          if (!candOrigin) continue;
+          try {
+            return await connectImpl({
+              ...mergedOpts,
+              ...(options.daemonDir ? { daemonDir: options.daemonDir } : {}),
+              ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+              origin: candOrigin,
+              ...(csrfToken ? { csrfToken } : {})
+            });
+          } catch (err) {
+            lastHubErr = err;
+          }
+        }
+      }
+      try {
+        return await connectImpl(mergedOpts);
+      } catch (fallbackErr) {
+        throw lastHubErr || fallbackErr;
+      }
+    }
+    return await connectImpl(mergedOpts);
+  };
+  const buildCloudCodeRpcOptions = (extra = {}) => {
+    const connectOptions = {
+      useSidecarEnv: true,
+      ...(options.localApiConnectOptions && typeof options.localApiConnectOptions === 'object'
+        ? options.localApiConnectOptions
+        : {})
+    };
+    return {
+      connectOptions,
+      ...(!parseHostLsEndpoint(ownedLsAddress) ? { connectFn: connectStandaloneLsViaDaemonFallback } : {}),
+      ...extra
+    };
+  };
   const models = require(resolvePluginModule('custom-models.js'));
   let customModels = {};
   let modelsEnabled = false;
@@ -1702,7 +2061,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
     });
   };
 
-  async function shutdown({ disposeWindows = true } = {}) {
+  async function shutdown({ disposeWindows = true, restoreCloudCodeUpstream = true } = {}) {
     if (shutdownPromise) return shutdownPromise;
     shuttingDown = true;
     mountModeEpoch += 1;
@@ -1724,7 +2083,12 @@ export async function bootNativeSidecarRuntime(options = {}) {
       resetChineseSyncState();
       try { embeddedHost?.cdpBridgeMgr?.closeAll?.(); } catch { }
       removeOwnSidecarLease(resolveSidecarLeasePath(effectiveStateDir), { pid: process.pid, instanceId });
-      try { await cloudCodeProxy.stop({ restoreUpstream: true, rpcOptions: { connectOptions: { useSidecarEnv: true } } }); } catch { }
+      try {
+        await cloudCodeProxy.stop({
+          restoreUpstream: Boolean(restoreCloudCodeUpstream),
+          rpcOptions: buildCloudCodeRpcOptions()
+        });
+      } catch { }
       if (disposeWindows && (!isTestMode || typeof options._tryHotDispose === 'function')) {
         await disposeInjectedMainWindows();
       }
@@ -1839,7 +2203,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
           overrides: !savedSettings?.cloudCodeContextProxyEnabled ? {} : hasSavedOverrides ? savedOverrides : { '*': DEFAULT_CONTEXT_OVERRIDE_SPEC },
           autoRebind: savedSettings?.cloudCodeContextAutoRebind === true,
           syncLs: true,
-          rpcOptions: { connectOptions: { useSidecarEnv: true }, yieldToHostFixedProxy: true },
+          rpcOptions: buildCloudCodeRpcOptions({ yieldToHostFixedProxy: true }),
           ...(Array.isArray(options.cloudCodeBootRetryDelaysMs) ? { retryDelaysMs: options.cloudCodeBootRetryDelaysMs } : {}),
           isCancelled: () => {
             if (isBootCancelled()) return true;
@@ -1879,7 +2243,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
     if ((isTestMode && options.enableCloudCodeEnsureForTest !== true) || shuttingDown) return;
     if (!shouldKeepCloudCodeProxyBound()) return;
     if (typeof cloudCodeProxy.ensureLanguageServerBound === 'function') {
-      void cloudCodeProxy.ensureLanguageServerBound({ connectOptions: { useSidecarEnv: true }, yieldToHostFixedProxy: true }).catch(() => {});
+      void cloudCodeProxy.ensureLanguageServerBound(buildCloudCodeRpcOptions({ yieldToHostFixedProxy: true })).catch(() => {});
     }
   };
 
@@ -2458,13 +2822,13 @@ export async function bootNativeSidecarRuntime(options = {}) {
               autoRebind: Boolean(getPluginSettings({ stateDir: effectiveStateDir })?.cloudCodeContextAutoRebind),
               syncLs: true,
               skipProbe: true,
-              rpcOptions: { connectOptions: { useSidecarEnv: true } }
+              rpcOptions: buildCloudCodeRpcOptions()
             });
           } else if (!modelsEnabled && current.running && !getPluginSettings({ stateDir: effectiveStateDir })?.cloudCodeContextProxyEnabled) {
             await cloudCodeProxy.applyConfig?.({
               enabled: false,
               syncLs: true,
-              rpcOptions: { connectOptions: { useSidecarEnv: true } }
+              rpcOptions: buildCloudCodeRpcOptions()
             });
           }
           clearSnapshotSubCache();
@@ -2748,12 +3112,6 @@ export async function bootNativeSidecarRuntime(options = {}) {
     return html.replace('__AG_SIDECAR_VIEW_MODE__', viewMode === 'full' ? 'full' : 'aux');
   }
 
-  const hasSidecarHostEnv = Boolean(
-    process.env.ANTIGRAVITY_SIDECAR_WEB_PORT &&
-    process.env.ANTIGRAVITY_LS_ADDRESS &&
-    process.env.ANTIGRAVITY_CSRF_TOKEN
-  );
-
   try {
     if (isBootCancelled()) return await abortBootAndCleanup();
 
@@ -3033,27 +3391,93 @@ export async function bootNativeSidecarRuntime(options = {}) {
       } catch { }
     }
 
+    const buildLeasePayload = () => ({
+      instanceId,
+      webPort: boundWebPort,
+      embeddedPort: embeddedHost.port,
+      managedByHost: isManagedByHost,
+      spawnedByMcp: isSpawnedByMcp
+    });
+    const checkAndYieldIfManagedHostTookOver = async () => {
+      if (!isSpawnedByMcp || shuttingDown) return false;
+      const takeover = detectManagedHostLeaseTakeover(resolveSidecarLeasePath(effectiveStateDir), {
+        selfPid: process.pid,
+        selfInstanceId: instanceId,
+        ...(typeof options.isPidAlive === 'function' ? { isAliveFn: options.isPidAlive } : {})
+      });
+      if (!takeover.takenOver) return false;
+      if (options.delegateShutdownToOnManagedHostTakeover === true && typeof options.onManagedHostTakeover === 'function') {
+        try {
+          await options.onManagedHostTakeover({
+            lease: takeover.lease,
+            shutdown: () => shutdown({ disposeWindows: false, restoreCloudCodeUpstream: false })
+          });
+        } catch { }
+        return true;
+      }
+      await shutdown({ disposeWindows: false, restoreCloudCodeUpstream: false });
+      if (typeof options.onManagedHostTakeover === 'function') {
+        try { await options.onManagedHostTakeover({ lease: takeover.lease }); } catch { }
+      }
+      return true;
+    };
+    const writeLeaseHeartbeatOnce = async () => {
+      if (shuttingDown || isBootCancelled()) return false;
+      if (await checkAndYieldIfManagedHostTookOver()) return false;
+      writeSidecarLease(buildLeasePayload(), effectiveStateDir);
+      return true;
+    };
+
     if (shouldWriteLease) {
       if (isBootCancelled()) return await abortBootAndCleanup();
-      writeSidecarLease({ instanceId, webPort: boundWebPort, embeddedPort: embeddedHost.port }, effectiveStateDir);
+      if (await checkAndYieldIfManagedHostTookOver()) {
+        return {
+          aborted: true,
+          handedOver: true,
+          webPort: boundWebPort,
+          embeddedPort: embeddedHost?.port || null,
+          standaloneToken,
+          bootRestorePromise: Promise.resolve(null),
+          getNativeBridgeState,
+          getReadCacheStats: () => readCache.getStats(),
+          invalidateReadCache: clearSnapshotSubCache,
+          pruneExpiredReadCache: (nowMs) => readCache.pruneExpired(nowMs),
+          runIdleMemoryMaintenance,
+          setNativeMountMode,
+          dispatchPanelApi,
+          runDualModePollCycle,
+          writeLeaseHeartbeatOnce,
+          shutdown
+        };
+      }
+      writeSidecarLease(buildLeasePayload(), effectiveStateDir);
       if (typeof options._afterLeaseWritten === 'function') {
         await options._afterLeaseWritten({
           leasePath: resolveSidecarLeasePath(effectiveStateDir),
           instanceId,
           webPort: boundWebPort,
-          embeddedPort: embeddedHost.port
+          embeddedPort: embeddedHost.port,
+          managedByHost: isManagedByHost,
+          spawnedByMcp: isSpawnedByMcp
         });
       }
       if (isBootCancelled()) return await abortBootAndCleanup();
     }
 
+    const leaseHeartbeatIntervalMs = Number.isFinite(Number(options.leaseHeartbeatMs)) && Number(options.leaseHeartbeatMs) >= 20
+      ? Number(options.leaseHeartbeatMs)
+      : LEASE_HEARTBEAT_MS;
+
     if (!isTestMode) {
       leaseTimer = setInterval(() => {
         if (!shuttingDown && !isBootCancelled()) {
-          writeSidecarLease({ instanceId, webPort: boundWebPort, embeddedPort: embeddedHost.port }, effectiveStateDir);
-          try { runIdleMemoryMaintenance(); } catch { }
+          void writeLeaseHeartbeatOnce().then((wrote) => {
+            if (wrote) {
+              try { runIdleMemoryMaintenance(); } catch { }
+            }
+          }).catch(() => {});
         }
-      }, LEASE_HEARTBEAT_MS);
+      }, leaseHeartbeatIntervalMs);
       leaseTimer.unref?.();
 
       const scheduleNextDualPoll = () => {
@@ -3081,16 +3505,42 @@ export async function bootNativeSidecarRuntime(options = {}) {
         pollTimer.unref?.();
       };
       void runDualModePollCycle().finally(scheduleNextDualPoll);
-    } else if (options.enableIdleMaintenanceTimerForTest === true) {
-      idleMaintenanceTimer = setInterval(() => {
-        if (!shuttingDown && !isBootCancelled()) {
-          try { runIdleMemoryMaintenance(); } catch { }
-        }
-      }, idleMaintenanceIntervalMs);
-      idleMaintenanceTimer.unref?.();
+    } else {
+      if (options.enableLeaseHeartbeatForTest === true && shouldWriteLease) {
+        leaseTimer = setInterval(() => {
+          if (!shuttingDown && !isBootCancelled()) {
+            void writeLeaseHeartbeatOnce().catch(() => {});
+          }
+        }, leaseHeartbeatIntervalMs);
+        leaseTimer.unref?.();
+      }
+      if (options.enableIdleMaintenanceTimerForTest === true) {
+        idleMaintenanceTimer = setInterval(() => {
+          if (!shuttingDown && !isBootCancelled()) {
+            try { runIdleMemoryMaintenance(); } catch { }
+          }
+        }, idleMaintenanceIntervalMs);
+        idleMaintenanceTimer.unref?.();
+      }
     }
 
     if (isBootCancelled()) return await abortBootAndCleanup();
+
+    const handleHostGone = async (info) => {
+      if (options.delegateShutdownToOnHostGone === true && typeof options.onHostGone === 'function') {
+        try {
+          await options.onHostGone({
+            ...info,
+            shutdown: () => shutdown({ disposeWindows: false })
+          });
+        } catch { }
+        return;
+      }
+      await shutdown({ disposeWindows: false });
+      if (typeof options.onHostGone === 'function') {
+        try { await options.onHostGone(info); } catch { }
+      }
+    };
 
     if ((!isTestMode || options.enableHostLivenessForTest === true) && parseHostLsEndpoint(ownedLsAddress)) {
       hostLivenessWatcher = createHostLivenessWatcher({
@@ -3100,21 +3550,28 @@ export async function bootNativeSidecarRuntime(options = {}) {
         ...(options.hostLivenessProbeTimeoutMs ? { probeTimeoutMs: options.hostLivenessProbeTimeoutMs } : {}),
         ...(typeof options.hostLivenessProbe === 'function' ? { probe: options.hostLivenessProbe } : {}),
         autoStart: true,
-        onHostGone: async (info) => {
-          if (options.delegateShutdownToOnHostGone === true && typeof options.onHostGone === 'function') {
-            try {
-              await options.onHostGone({
-                ...info,
-                shutdown: () => shutdown({ disposeWindows: false })
-              });
-            } catch { }
-            return;
-          }
-          await shutdown({ disposeWindows: false });
-          if (typeof options.onHostGone === 'function') {
-            try { await options.onHostGone(info); } catch { }
-          }
-        }
+        onHostGone: handleHostGone
+      });
+    } else if (
+      (!isTestMode || options.enableHostLivenessForTest === true || options.enableDynamicHostLivenessForTest === true)
+      && !parseHostLsEndpoint(ownedLsAddress)
+      && (isSpawnedByMcp || options.enableDynamicHostLivenessForTest === true || !hasSidecarHostEnv)
+    ) {
+      hostLivenessWatcher = createDynamicHostLivenessWatcher({
+        ...(options.hostLivenessIntervalMs ? { intervalMs: options.hostLivenessIntervalMs } : {}),
+        ...(options.hostLivenessMaxMisses ? { maxMisses: options.hostLivenessMaxMisses } : {}),
+        ...(options.hostLivenessProbeTimeoutMs ? { probeTimeoutMs: options.hostLivenessProbeTimeoutMs } : {}),
+        ...(options.dynamicNoHubTimeoutMs ? { initialNoHubTimeoutMs: options.dynamicNoHubTimeoutMs } : {}),
+        parentMcpPid,
+        ...(options.daemonDir ? { daemonDir: options.daemonDir } : {}),
+        ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+        ...(typeof options.discoverLiveDaemonHubsFn === 'function' ? { discoverLiveDaemonHubsFn: options.discoverLiveDaemonHubsFn } : {}),
+        ...(typeof options.isPidAlive === 'function' ? { isPidAlive: options.isPidAlive } : {}),
+        ...(typeof options.hostLivenessProbe === 'function' ? { probe: options.hostLivenessProbe } : {}),
+        ...(typeof options.onDynamicLsEndpointSwitch === 'function' ? { onEndpointSwitch: options.onDynamicLsEndpointSwitch } : {}),
+        hasActiveCdpWorkbench: () => Boolean(runtimeState.cdpConnected && runtimeState.totalWindowCount > 0),
+        autoStart: true,
+        onHostGone: handleHostGone
       });
     }
 
@@ -3124,8 +3581,12 @@ export async function bootNativeSidecarRuntime(options = {}) {
       webPort: boundWebPort,
       embeddedPort: embeddedHost.port,
       standaloneToken,
+      instanceId,
+      managedByHost: isManagedByHost,
+      spawnedByMcp: isSpawnedByMcp,
       bootRestorePromise: bootRestoreTask ? bootRestoreTask.promise : Promise.resolve(null),
       getNativeBridgeState,
+      getHostLivenessState: () => (hostLivenessWatcher ? hostLivenessWatcher.getState() : null),
       getReadCacheStats: () => readCache.getStats(),
       invalidateReadCache: clearSnapshotSubCache,
       pruneExpiredReadCache: (nowMs) => readCache.pruneExpired(nowMs),
@@ -3133,6 +3594,7 @@ export async function bootNativeSidecarRuntime(options = {}) {
       setNativeMountMode,
       dispatchPanelApi,
       runDualModePollCycle,
+      writeLeaseHeartbeatOnce,
       shutdown
     };
   } catch (bootErr) {
@@ -3166,7 +3628,7 @@ export function startDirectSidecarProcess({
   const exitCtrl = createGracefulExitController({
     forceExitMs: safeForceExitMs,
     exit,
-    onShutdown: async ({ disposeWindows }) => {
+    onShutdown: async ({ disposeWindows, restoreCloudCodeUpstream = true }) => {
       bootCancelled = true;
       pendingDisposeWindows = Boolean(disposeWindows);
       try { lifecycleBinding?.dispose?.(); } catch { }
@@ -3189,7 +3651,10 @@ export function startDirectSidecarProcess({
       }
       const fn = runtime?.shutdown || fallbackShutdown;
       if (typeof fn === 'function') {
-        await fn({ disposeWindows: Boolean(disposeWindows) });
+        await fn({
+          disposeWindows: Boolean(disposeWindows),
+          restoreCloudCodeUpstream: Boolean(restoreCloudCodeUpstream)
+        });
       }
     }
   });
@@ -3226,6 +3691,14 @@ export function startDirectSidecarProcess({
         bootCancelled = true;
         pendingDisposeWindows = false;
         void exitCtrl.triggerExit(false);
+      },
+      delegateShutdownToOnManagedHostTakeover: true,
+      onManagedHostTakeover: (info) => {
+        if (typeof info?.shutdown === 'function') fallbackShutdown = info.shutdown;
+        if (typeof bootOptions?.onManagedHostTakeover === 'function') bootOptions.onManagedHostTakeover(info);
+        bootCancelled = true;
+        pendingDisposeWindows = false;
+        void exitCtrl.triggerExit(false, { restoreCloudCodeUpstream: false });
       }
     }))
     .then((rt) => {
