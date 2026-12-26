@@ -611,3 +611,225 @@ test('requests-table UI: 200ms debounce, stale-request cancellation, chips, Clea
 
   tbl.destroy();
 });
+
+test('regression: SQLite model prefilter aligns with modelKey dropdown candidates across list and export', () => {
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 4, 15, 12, 0, 0);
+    const ledger = {
+      version: 1,
+      updatedAt: baseTs,
+      calls: {
+        'call-gpt4o': {
+          callId: 'call-gpt4o',
+          cascadeId: 'cas-m1',
+          sessionTitle: 'GPT-4o dated snapshot',
+          modelKey: 'gpt-4o',
+          modelExactId: 'gpt-4o-2024-11-20',
+          timestamp: baseTs,
+          inputTokens: 1000,
+          cacheReadTokens: 200,
+          outputTokens: 300,
+          isPriced: true,
+          costUSD: 0.015,
+          durationSec: 1.5,
+          status: 'success',
+          source: 'desktop'
+        },
+        'call-claude-alias': {
+          callId: 'call-claude-alias',
+          cascadeId: 'cas-m2',
+          sessionTitle: 'Claude aliased exact id',
+          modelKey: 'claude-sonnet-4',
+          modelExactId: 'MODEL_CLAUDE_4_SONNET',
+          timestamp: baseTs + 1000,
+          inputTokens: 1200,
+          cacheReadTokens: 300,
+          outputTokens: 400,
+          isPriced: true,
+          costUSD: 0.02,
+          durationSec: 2.0,
+          status: 'success',
+          source: 'desktop'
+        },
+        'call-gemini': {
+          callId: 'call-gemini',
+          cascadeId: 'cas-m3',
+          sessionTitle: 'Gemini preview',
+          modelKey: 'gemini-2.5-pro',
+          modelExactId: 'gemini-2.5-pro-preview-05-06',
+          timestamp: baseTs + 2000,
+          inputTokens: 900,
+          cacheReadTokens: 100,
+          outputTokens: 250,
+          isPriced: true,
+          costUSD: 0.01,
+          durationSec: 1.1,
+          status: 'success',
+          source: 'desktop'
+        }
+      }
+    };
+    const writeRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(baseTs).toISOString(),
+      upserts: Object.entries(ledger.calls).map(([key, value]) => ({ key, value }))
+    });
+    assert.equal(writeRes.ok, true);
+
+    const unfiltered = storage.querySqliteLedgerPageSync(ledgerPath, { limit: 50 });
+    assert.equal(unfiltered.ok, true);
+    assert.equal(unfiltered.totalCount, 3);
+    assert.deepEqual(unfiltered.availableModels, ['claude-sonnet-4', 'gemini-2.5-pro', 'gpt-4o']);
+
+    // Selecting displayed modelKey 'gpt-4o' must match row with modelExactId 'gpt-4o-2024-11-20'
+    const gptList = storage.querySqliteLedgerPageSync(ledgerPath, {
+      models: ['gpt-4o'],
+      limit: 50
+    });
+    const gptExport = ledgerExport.queryFilteredLedgerRecords(
+      { models: ['gpt-4o'] },
+      { ledgerJsonPath: ledgerPath }
+    );
+    assert.equal(gptList.totalCount, 1);
+    assert.equal(gptList.records[0].callId, 'call-gpt4o');
+    assert.equal(gptExport.records.length, 1);
+    assert.equal(gptExport.records[0].callId, 'call-gpt4o');
+
+    // Selecting displayed modelKey 'claude-sonnet-4' must match even when modelExactId does not contain modelKey
+    const claudeList = storage.querySqliteLedgerPageSync(ledgerPath, {
+      models: ['claude-sonnet-4'],
+      limit: 50
+    });
+    const claudeExport = ledgerExport.queryFilteredLedgerRecords(
+      { models: ['claude-sonnet-4'] },
+      { ledgerJsonPath: ledgerPath }
+    );
+    assert.equal(claudeList.totalCount, 1);
+    assert.equal(claudeList.records[0].callId, 'call-claude-alias');
+    assert.equal(claudeExport.records.length, 1);
+    assert.equal(claudeExport.records[0].callId, 'call-claude-alias');
+
+    // Exact modelExactId still matches both list and export
+    const exactList = storage.querySqliteLedgerPageSync(ledgerPath, {
+      models: ['gpt-4o-2024-11-20'],
+      limit: 50
+    });
+    const exactExport = ledgerExport.queryFilteredLedgerRecords(
+      { models: ['gpt-4o-2024-11-20'] },
+      { ledgerJsonPath: ledgerPath }
+    );
+    assert.equal(exactList.totalCount, 1);
+    assert.equal(exactExport.records.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('regression: ledger export filters cost at full precision before formatting to 6 decimals', () => {
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 4, 15, 13, 0, 0);
+    const ledger = {
+      version: 1,
+      updatedAt: baseTs,
+      calls: {
+        'call-below-threshold': {
+          callId: 'call-below-threshold',
+          cascadeId: 'cas-c1',
+          sessionTitle: 'Just below minCostUsd',
+          modelKey: 'custom-unpriced-model',
+          modelExactId: 'custom-unpriced-model',
+          timestamp: baseTs,
+          inputTokens: 100,
+          cacheReadTokens: 0,
+          outputTokens: 50,
+          isPriced: true,
+          costUSD: 0.0000998,
+          durationSec: 0.5,
+          status: 'success',
+          source: 'desktop'
+        },
+        'call-above-threshold': {
+          callId: 'call-above-threshold',
+          cascadeId: 'cas-c2',
+          sessionTitle: 'Just above minCostUsd',
+          modelKey: 'custom-unpriced-model',
+          modelExactId: 'custom-unpriced-model',
+          timestamp: baseTs + 1000,
+          inputTokens: 100,
+          cacheReadTokens: 0,
+          outputTokens: 50,
+          isPriced: true,
+          costUSD: 0.0001004,
+          durationSec: 0.5,
+          status: 'success',
+          source: 'desktop'
+        }
+      }
+    };
+    const writeRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(baseTs).toISOString(),
+      upserts: Object.entries(ledger.calls).map(([key, value]) => ({ key, value }))
+    });
+    assert.equal(writeRes.ok, true);
+
+    const noAutoCalc = () => ({ isPriced: false });
+
+    // minCostUsd=0.0001 must exclude 0.0000998 and include 0.0001004 in BOTH list and export
+    const minList = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { minCostUsd: 0.0001, limit: 50 },
+      { calculateCost: noAutoCalc }
+    );
+    const minExport = ledgerExport.queryFilteredLedgerRecords(
+      { minCostUsd: 0.0001 },
+      { ledgerJsonPath: ledgerPath, calculateCost: noAutoCalc }
+    );
+    assert.equal(minList.totalCount, 1);
+    assert.equal(minList.records[0].callId, 'call-above-threshold');
+    assert.equal(minExport.records.length, 1);
+    assert.equal(minExport.records[0].callId, 'call-above-threshold');
+    // Presentation formatting rounds to 6 decimals after filtering
+    assert.equal(minExport.records[0].costUsd, 0.0001);
+
+    // maxCostUsd=0.0001 must include 0.0000998 and exclude 0.0001004 in BOTH list and export
+    const maxList = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { maxCostUsd: 0.0001, limit: 50 },
+      { calculateCost: noAutoCalc }
+    );
+    const maxExport = ledgerExport.queryFilteredLedgerRecords(
+      { maxCostUsd: 0.0001 },
+      { ledgerJsonPath: ledgerPath, calculateCost: noAutoCalc }
+    );
+    assert.equal(maxList.totalCount, 1);
+    assert.equal(maxList.records[0].callId, 'call-below-threshold');
+    assert.equal(maxExport.records.length, 1);
+    assert.equal(maxExport.records[0].callId, 'call-below-threshold');
+    assert.equal(maxExport.records[0].costUsd, 0.0001);
+
+    // Also verify when calculateCost itself returns high-precision costUSD=0.0000998
+    const calcPrecise = (rec) => ({
+      isPriced: true,
+      costUSD: rec.callId === 'call-below-threshold' ? 0.0000998 : 0.0001004,
+      cacheSavingsUSD: 0
+    });
+    const calcList = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { minCostUsd: 0.0001, limit: 50 },
+      { calculateCost: calcPrecise }
+    );
+    const calcExport = ledgerExport.queryFilteredLedgerRecords(
+      { minCostUsd: 0.0001 },
+      { ledgerJsonPath: ledgerPath, calculateCost: calcPrecise }
+    );
+    assert.equal(calcList.totalCount, 1);
+    assert.equal(calcList.records[0].callId, 'call-above-threshold');
+    assert.equal(calcExport.records.length, 1);
+    assert.equal(calcExport.records[0].callId, 'call-above-threshold');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
