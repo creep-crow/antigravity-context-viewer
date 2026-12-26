@@ -2060,6 +2060,7 @@
   "autoguard.picker.desc.smart": "Aprobă automat acțiunile sigure; cere confirmare pentru operațiuni riscante sau în afara spațiului de lucru",
   "autoguard.picker.desc.strict_auto": "Aprobă automat doar acțiunile permise și editările din spațiul de lucru; cere confirmare pentru restul",
   "autoguard.picker.desc.guard_only": "Interceptează doar operațiunile riscante și cele din afara spațiului de lucru",
+  "autoguard.picker.desc.disable": "Pune în pauză Protecția inteligentă automată și revino la presetările de permisiuni ale gazdei",
   "autoguard.card.title": "Protecție inteligentă de aprobare automată",
   "ns.autoguard.desc": "Adaugă o opțiune Auto în meniul Turbo al casetei de mesaje prin hook-ul PreToolUse",
   "autoguard.mode.smart": "Inteligent",

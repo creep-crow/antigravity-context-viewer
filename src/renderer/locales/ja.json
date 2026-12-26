@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "安全な操作を自動承認し、危険またはワークスペース外の操作のみ確認",
   "autoguard.picker.desc.strict_auto": "許可リストとワークスペース内編集のみ自動承認し、その他は確認",
   "autoguard.picker.desc.guard_only": "危険およびワークスペース外の操作のみインターセプト",
+  "autoguard.picker.desc.disable": "自動スマートガードを一時停止し、ホストの権限プリセットに戻す",
   "autoguard.card.title": "自動スマート承認ガード",
   "ns.autoguard.desc": "PreToolUse フック経由で入力欄の Turbo メニューに Auto オプションを追加します",
   "autoguard.mode.smart": "スマート",

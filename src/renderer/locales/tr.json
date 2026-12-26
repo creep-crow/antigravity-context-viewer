@@ -2056,6 +2056,7 @@
   "autoguard.picker.desc.smart": "Güvenli eylemleri otomatik olarak onaylayın; riskli veya çalışma alanı dışı operasyonlar hakkında soru sorun",
   "autoguard.picker.desc.strict_auto": "Yalnızca izin verilenler listesine eklenen ve çalışma alanı düzenlemelerini otomatik olarak onayla; başkalarına sor",
   "autoguard.picker.desc.guard_only": "Yalnızca riskli ve çalışma alanı dışındaki operasyonları engelleyin",
+  "autoguard.picker.desc.disable": "Auto Smart Guard’ı duraklat ve ana bilgisayar izin ön ayarlarına dön",
   "autoguard.card.title": "Otomatik Akıllı Onay Koruması",
   "ns.autoguard.desc": "PreToolUse kancası aracılığıyla bestecinin Turbo menüsüne Otomatik seçeneği ekler",
   "autoguard.mode.smart": "Akıllı",
