@@ -1826,7 +1826,12 @@ function createFspCard12PipelineEnv() {
     };
   };
 
-  return { ctrl, makePayload, syncCard12 };
+  const getDrawerHtml = () => {
+    const db = panelEl.querySelector('#fsp-drawer .fsp-db');
+    return db ? db.innerHTML : '';
+  };
+
+  return { ctrl, makePayload, syncCard12, getDrawerHtml };
 }
 
 test('FSP updateData -> buildProtoLiveData -> Card 12: omits missing IPC samples without inventing fallbacks', () => {
@@ -1911,6 +1916,87 @@ test('FSP updateData -> buildProtoLiveData -> Card 12: preserves exact nonzero I
       [2.4, 5.7]
     );
     assert.ok(html.includes('5.7ms'), 'Card 12 should render latest nonzero IPC latency 5.7ms');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats IPC-only spike with missing render channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ latencyMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for IPC-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'IPC-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing render channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing render channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>—<\/td>/,
+      'spike row should show 21.0ms in IPC column and — in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: formats render-only spike with missing IPC channel as dash', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(makePayload({ ipcLatencySamples: [{ renderMs: 21 }] }));
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer for render-only spike must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.ok(
+      drawerHtml.includes('<span class="fsp-bad">21.0ms</span>'),
+      'render-only spike should highlight 21.0ms in spikes table'
+    );
+    assert.ok(drawerHtml.includes('—'), 'missing IPC channel should display as a dash');
+    assert.ok(!drawerHtml.includes('0.0ms'), 'missing IPC channel must not display as 0.0ms');
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>—<\/td><td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td>/,
+      'spike row should show — in IPC column and 21.0ms in render column'
+    );
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('FSP trange details drawer: preserves real 0.0ms when one channel spikes and the other is 0', () => {
+  const { ctrl, makePayload, syncCard12, getDrawerHtml } = createFspCard12PipelineEnv();
+  try {
+    ctrl.updateData(
+      makePayload({
+        ipcLatencySamples: [
+          { tsMs: Date.now() - 2000, latencyMs: 21, renderMs: 0, seq: 1 },
+          { tsMs: Date.now() - 1000, latencyMs: 0, renderMs: 22.5, seq: 2 }
+        ]
+      })
+    );
+    syncCard12();
+    assert.doesNotThrow(() => {
+      ctrl.applyAction('trange:-90,0', { openDrawer: true });
+    }, 'opening trange drawer with spike + real 0 channel must not throw');
+    const drawerHtml = getDrawerHtml();
+    assert.match(
+      drawerHtml,
+      /<td[^>]*><span class="fsp-bad">21\.0ms<\/span><\/td><td[^>]*>0\.0ms<\/td>/,
+      'IPC spike with real 0 renderMs should show 21.0ms and 0.0ms'
+    );
+    assert.match(
+      drawerHtml,
+      /<td[^>]*>0\.0ms<\/td><td[^>]*><span class="fsp-bad">22\.5ms<\/span><\/td>/,
+      'render spike with real 0 latencyMs should show 0.0ms and 22.5ms'
+    );
   } finally {
     ctrl.dispose();
   }
