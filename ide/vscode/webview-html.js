@@ -24,33 +24,64 @@ const JSON_SCRIPT_ESCAPE_MAP = Object.freeze({
 });
 
 function escapeHtmlAttr(raw) {
-  return String(raw || '').replace(/[&"<>]/g, ch => HTML_ATTR_ESCAPE_MAP[ch]);
+  return String(raw || '').replace(/[&"<>]/g, (ch) => HTML_ATTR_ESCAPE_MAP[ch]);
 }
 
 function escapeHtmlText(raw) {
-  return String(raw || '').replace(/[&<>]/g, ch => HTML_TEXT_ESCAPE_MAP[ch]);
+  return String(raw || '').replace(/[&<>]/g, (ch) => HTML_TEXT_ESCAPE_MAP[ch]);
 }
 
 function serializeBootConfigJson(bootConfig) {
-  return JSON.stringify(bootConfig || {}).replace(/[<>&\u2028\u2029]/g, ch => JSON_SCRIPT_ESCAPE_MAP[ch]);
+  return JSON.stringify(bootConfig || {}).replace(
+    /[<>&\u2028\u2029]/g,
+    (ch) => JSON_SCRIPT_ESCAPE_MAP[ch]
+  );
 }
 
 const WEBVIEW_STATIC_STYLE = `  <style>
     :root {
       --background: var(--vscode-sideBar-background, var(--vscode-editor-background, #141416));
-      --ag-host-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #141416));
-      --foreground: var(--vscode-foreground, #eceef2);
-      --secondary-foreground: var(--vscode-descriptionForeground, #9aa0ad);
+      --ag-host-bg: var(--background);
+      --foreground: var(--ag-host-fg, var(--vscode-foreground, #eceef2));
+      --secondary-foreground: var(--ag-host-muted, var(--vscode-descriptionForeground, #b4bac6));
       --secondary: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.06));
-      --border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 134, 148, 0.22)));
-      --primary: var(--vscode-focusBorder, #3b82f6);
+      --border: var(--ag-host-border, var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 134, 148, 0.28))));
+      --primary: var(--ag-host-accent, var(--vscode-focusBorder, #3b82f6));
       --ag-sc-card: rgba(255, 255, 255, 0.04);
       --ag-sc-ok: #10b981;
       --ag-sc-warn: #f59e0b;
+      --ag-ide-warn-bg: var(--vscode-inputValidation-warningBackground, rgba(245, 158, 11, 0.16));
+      --ag-ide-warn-border: var(--vscode-inputValidation-warningBorder, rgba(245, 158, 11, 0.48));
+      --ag-ide-warn-fg: var(--ag-ide-banner-fg, var(--foreground));
+      --ag-ide-warn-desc-fg: var(--ag-ide-banner-desc-fg, var(--foreground));
+      --ag-ide-warn-icon: var(--vscode-editorWarning-foreground, var(--ag-sc-warn));
+      --ag-ide-err-bg: var(--vscode-inputValidation-errorBackground, rgba(239, 68, 68, 0.16));
+      --ag-ide-err-border: var(--vscode-inputValidation-errorBorder, rgba(239, 68, 68, 0.52));
+      --ag-ide-err-fg: var(--ag-ide-error-fg, var(--vscode-errorForeground, #fca5a5));
+      --ag-ide-drawer-err-fg: var(--ag-ide-drawer-error-fg, var(--foreground));
     }
     body.vscode-light,
-    body.vscode-high-contrast-light {
+    body.vscode-high-contrast-light,
+    :root[data-theme="light"] {
+      --background: var(--vscode-sideBar-background, var(--vscode-editor-background, #ffffff));
+      --ag-host-bg: var(--background);
+      --foreground: var(--ag-host-fg, var(--vscode-foreground, #1f2328));
+      --secondary-foreground: var(--ag-host-muted, var(--vscode-descriptionForeground, #525965));
+      --secondary: var(--vscode-list-hoverBackground, rgba(0, 0, 0, 0.06));
+      --border: var(--ag-host-border, var(--vscode-panel-border, var(--vscode-widget-border, rgba(31, 35, 40, 0.18))));
+      --primary: var(--ag-host-accent, var(--vscode-focusBorder, #2563eb));
       --ag-sc-card: rgba(0, 0, 0, 0.035);
+      --ag-sc-ok: #047857;
+      --ag-sc-warn: #b45309;
+      --ag-ide-warn-bg: var(--vscode-inputValidation-warningBackground, #fef3e2);
+      --ag-ide-warn-border: var(--vscode-inputValidation-warningBorder, rgba(180, 83, 9, 0.42));
+      --ag-ide-warn-fg: var(--ag-ide-banner-fg, var(--vscode-foreground, #1f2328));
+      --ag-ide-warn-desc-fg: var(--ag-ide-banner-desc-fg, var(--vscode-foreground, #3b3f46));
+      --ag-ide-warn-icon: var(--vscode-editorWarning-foreground, #b45309);
+      --ag-ide-err-bg: var(--vscode-inputValidation-errorBackground, #fdecec);
+      --ag-ide-err-border: var(--vscode-inputValidation-errorBorder, rgba(185, 28, 28, 0.42));
+      --ag-ide-err-fg: var(--ag-ide-error-fg, var(--vscode-errorForeground, #991b1b));
+      --ag-ide-drawer-err-fg: var(--ag-ide-drawer-error-fg, var(--vscode-foreground, #1f2328));
     }
     * { box-sizing: border-box; }
     html, body {
@@ -205,6 +236,87 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       color: var(--vscode-button-foreground, #ffffff);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
     }
+    #ag-ide-conn-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      flex-shrink: 0;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--ag-ide-warn-border);
+      background: var(--ag-ide-warn-bg);
+      color: var(--ag-ide-warn-fg);
+    }
+    #ag-ide-conn-banner[hidden] {
+      display: none !important;
+    }
+    .ag-ide-conn-banner-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+    .ag-ide-conn-banner-icon {
+      width: 15px;
+      height: 15px;
+      margin-top: 1px;
+      flex-shrink: 0;
+      color: var(--ag-ide-warn-icon);
+    }
+    .ag-ide-conn-banner-copy {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 6px;
+      min-width: 0;
+      line-height: 1.38;
+    }
+    #ag-ide-conn-banner-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ag-ide-warn-fg);
+    }
+    #ag-ide-conn-banner-desc {
+      font-size: 11.5px;
+      color: var(--ag-ide-warn-desc-fg);
+    }
+    .ag-ide-conn-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ag-ide-banner-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--vscode-button-secondaryBackground, var(--ag-sc-card));
+      color: var(--vscode-button-secondaryForeground, var(--foreground));
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .ag-ide-banner-btn:hover,
+    .ag-ide-banner-btn:focus-visible {
+      background: var(--vscode-button-secondaryHoverBackground, var(--secondary));
+      border-color: var(--primary);
+      outline: none;
+    }
+    .ag-ide-banner-btn-primary {
+      border-color: transparent;
+      background: var(--vscode-button-background, var(--primary));
+      color: var(--vscode-button-foreground, #ffffff);
+    }
+    .ag-ide-banner-btn-primary:hover,
+    .ag-ide-banner-btn-primary:focus-visible {
+      background: var(--vscode-button-hoverBackground, var(--primary));
+      border-color: var(--primary);
+    }
     #ag-ide-files-drawer {
       flex-shrink: 0;
       max-height: 220px;
@@ -266,6 +378,88 @@ const WEBVIEW_STATIC_STYLE = `  <style>
       color: var(--secondary-foreground);
       padding: 4px 2px;
     }
+    .ag-ide-files-loading {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--secondary-foreground);
+      padding: 5px 2px;
+    }
+    .ag-ide-files-spinner {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      border-top-color: var(--primary);
+      flex-shrink: 0;
+      animation: ag-ide-spin 780ms linear infinite;
+    }
+    .ag-ide-files-error {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 2px;
+    }
+    .ag-ide-files-error-msg {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-size: 11.5px;
+      color: var(--ag-ide-drawer-err-fg);
+      line-height: 1.38;
+    }
+    .ag-ide-files-error-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: var(--ag-ide-err-fg);
+    }
+    #ag-ide-files-open-error {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--ag-ide-err-border);
+      background: var(--ag-ide-err-bg);
+      color: var(--ag-ide-err-fg);
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    #ag-ide-files-open-error[hidden] {
+      display: none !important;
+    }
+    #ag-ide-files-open-error-text {
+      min-width: 0;
+      flex: 1;
+    }
+    #ag-ide-files-open-error-dismiss {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #ag-ide-files-open-error-dismiss:hover,
+    #ag-ide-files-open-error-dismiss:focus-visible {
+      border-color: var(--primary);
+      background: var(--secondary);
+      outline: none;
+    }
     #ag-ide-mount {
       position: relative;
       flex: 1;
@@ -318,6 +512,50 @@ const WEBVIEW_STATIC_STYLE = `  <style>
     #ag-ide-boot-retry[hidden] {
       display: none !important;
     }
+    @media (prefers-reduced-motion: reduce) {
+      #ag-ide-status-dot,
+      #ag-ide-session-select,
+      .ag-ide-icon-btn,
+      .ag-ide-seg-btn,
+      .ag-ide-banner-btn {
+        transition: none !important;
+      }
+      .ag-ide-icon-btn.is-spinning svg,
+      .ag-ide-files-spinner,
+      #ag-ide-boot-spinner {
+        animation: none !important;
+      }
+    }
+    :root[data-ag-lite-mode="1"] #ag-ide-status-dot,
+    :root[data-ag-lite-mode="1"] #ag-ide-session-select,
+    :root[data-ag-lite-mode="1"] .ag-ide-icon-btn,
+    :root[data-ag-lite-mode="1"] .ag-ide-seg-btn,
+    :root[data-ag-lite-mode="1"] .ag-ide-banner-btn,
+    :root[data-ag-reduced-motion="1"] #ag-ide-status-dot,
+    :root[data-ag-reduced-motion="1"] #ag-ide-session-select,
+    :root[data-ag-reduced-motion="1"] .ag-ide-icon-btn,
+    :root[data-ag-reduced-motion="1"] .ag-ide-seg-btn,
+    :root[data-ag-reduced-motion="1"] .ag-ide-banner-btn,
+    :root[data-ag-hidden="1"] #ag-ide-status-dot,
+    :root[data-ag-hidden="1"] #ag-ide-session-select,
+    :root[data-ag-hidden="1"] .ag-ide-icon-btn,
+    :root[data-ag-hidden="1"] .ag-ide-seg-btn,
+    :root[data-ag-hidden="1"] .ag-ide-banner-btn {
+      transition: none !important;
+    }
+    :root[data-ag-lite-mode="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-lite-mode="1"] .ag-ide-files-spinner,
+    :root[data-ag-lite-mode="1"] #ag-ide-boot-spinner,
+    :root[data-ag-reduced-motion="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-reduced-motion="1"] .ag-ide-files-spinner,
+    :root[data-ag-reduced-motion="1"] #ag-ide-boot-spinner,
+    :root[data-ag-hidden="1"] .ag-ide-icon-btn.is-spinning svg,
+    :root[data-ag-hidden="1"] .ag-ide-files-spinner,
+    :root[data-ag-hidden="1"] #ag-ide-boot-spinner,
+    #ag-ide-files-drawer[hidden] .ag-ide-files-spinner,
+    #ag-ide-boot-overlay[hidden] #ag-ide-boot-spinner {
+      animation: none !important;
+    }
   </style>`;
 
 const localizedShellCache = new Map();
@@ -341,6 +579,8 @@ function getLocalizedShellParts(resolvedLang) {
   const loadingText = escapeHtmlText(t(resolvedLang, 'webview.loading'));
   const bootErrorText = escapeHtmlAttr(t(resolvedLang, 'webview.bootError'));
   const retryText = escapeHtmlText(t(resolvedLang, 'webview.retryBtn'));
+  const openLogsText = escapeHtmlText(t(resolvedLang, 'webview.openLogsBtn'));
+  const dismissLabelAttr = escapeHtmlAttr(t(resolvedLang, 'webview.dismissBtn'));
 
   const parts = Object.freeze({
     dir,
@@ -351,6 +591,22 @@ function getLocalizedShellParts(resolvedLang) {
       unmatched: escapeHtmlAttr(t(resolvedLang, 'webview.statusUnmatched')),
       waiting: escapeHtmlAttr(t(resolvedLang, 'webview.statusWaiting'))
     }),
+    connBannerCopy: Object.freeze({
+      waiting: Object.freeze({
+        title: escapeHtmlText(t(resolvedLang, 'webview.connBannerWaitingTitle')),
+        desc: escapeHtmlText(t(resolvedLang, 'webview.connBannerWaitingDesc'))
+      }),
+      unmatched: Object.freeze({
+        title: escapeHtmlText(t(resolvedLang, 'webview.connBannerUnmatchedTitle')),
+        desc: escapeHtmlText(t(resolvedLang, 'webview.connBannerUnmatchedDesc'))
+      }),
+      noFolder: Object.freeze({
+        title: escapeHtmlText(t(resolvedLang, 'webview.connBannerNoFolderTitle')),
+        desc: escapeHtmlText(t(resolvedLang, 'webview.connBannerNoFolderDesc'))
+      })
+    }),
+    retryText,
+    openLogsText,
     sessionBarTail: `      <select id="ag-ide-session-select" aria-label="${selectAria}"></select>
       <button id="ag-ide-btn-files" class="ag-ide-icon-btn" type="button" aria-pressed="false" title="${filesTitleAttr}" aria-label="${filesTitleAttr}">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 5v7.5A1.5 1.5 0 0 1 12.5 14h-9A1.5 1.5 0 0 1 2 12.5v-9Z"/></svg>
@@ -372,6 +628,10 @@ function getLocalizedShellParts(resolvedLang) {
       <div class="ag-ide-files-hdr">
         <span>${filesTitle}</span>
         <span id="ag-ide-files-count"></span>
+      </div>
+      <div id="ag-ide-files-open-error" role="alert" hidden>
+        <span id="ag-ide-files-open-error-text"></span>
+        <button id="ag-ide-files-open-error-dismiss" type="button" title="${dismissLabelAttr}" aria-label="${dismissLabelAttr}">&times;</button>
       </div>
       <div id="ag-ide-files-list" class="ag-ide-files-list"></div>
     </div>
@@ -419,8 +679,10 @@ function clearWebviewHtmlCaches() {
 
 function resolveInitialConnectionState(bootConfig) {
   if (!bootConfig?.connected) return 'waiting';
-  const hasPinned = typeof bootConfig.pinnedSessionId === 'string' && bootConfig.pinnedSessionId.trim().length > 0;
-  const hasActive = typeof bootConfig.activeSessionId === 'string' && bootConfig.activeSessionId.trim().length > 0;
+  const hasPinned =
+    typeof bootConfig.pinnedSessionId === 'string' && bootConfig.pinnedSessionId.trim().length > 0;
+  const hasActive =
+    typeof bootConfig.activeSessionId === 'string' && bootConfig.activeSessionId.trim().length > 0;
   if ((bootConfig.workspaceUnmatched || bootConfig.noWorkspaceFolder) && !hasPinned && !hasActive) {
     return 'unmatched';
   }
@@ -463,6 +725,14 @@ function buildWebviewHtml({
     : 'context';
   const initialConnState = resolveInitialConnectionState(bootConfig);
   const initialConnTitleAttr = shell.connTitles[initialConnState];
+  const initialBannerHiddenAttr = initialConnState === 'connected' ? ' hidden' : '';
+  const initialBannerKey =
+    initialConnState === 'unmatched'
+      ? bootConfig?.noWorkspaceFolder
+        ? 'noFolder'
+        : 'unmatched'
+      : 'waiting';
+  const initialBannerCopy = shell.connBannerCopy[initialBannerKey];
 
   return `${shell.htmlOpenTag}
 <head>
@@ -481,6 +751,19 @@ ${shell.sessionBarTail}
         <button class="ag-ide-seg-btn${initialPanel === 'context' ? ' active' : ''}" type="button" role="tab" data-ide-panel="context" tabindex="${initialPanel === 'context' ? '0' : '-1'}" aria-selected="${initialPanel === 'context' ? 'true' : 'false'}">${shell.tabContextText}</button>
         <button class="ag-ide-seg-btn${initialPanel === 'quota' ? ' active' : ''}" type="button" role="tab" data-ide-panel="quota" tabindex="${initialPanel === 'quota' ? '0' : '-1'}" aria-selected="${initialPanel === 'quota' ? 'true' : 'false'}">${shell.tabQuotaText}</button>
         <button class="ag-ide-seg-btn${initialPanel === 'tokens' ? ' active' : ''}" type="button" role="tab" data-ide-panel="tokens" tabindex="${initialPanel === 'tokens' ? '0' : '-1'}" aria-selected="${initialPanel === 'tokens' ? 'true' : 'false'}">${shell.tabTokensText}</button>
+      </div>
+    </div>
+    <div id="ag-ide-conn-banner" role="status" aria-live="polite" data-state="${initialConnState}"${initialBannerHiddenAttr}>
+      <div class="ag-ide-conn-banner-main">
+        <svg class="ag-ide-conn-banner-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2Z"/><path d="M8 6.2v3.2"/><circle cx="8" cy="11.3" r="0.55" fill="currentColor" stroke="none"/></svg>
+        <div class="ag-ide-conn-banner-copy">
+          <span id="ag-ide-conn-banner-title">${initialBannerCopy.title}</span>
+          <span id="ag-ide-conn-banner-desc">${initialBannerCopy.desc}</span>
+        </div>
+      </div>
+      <div class="ag-ide-conn-banner-actions">
+        <button id="ag-ide-conn-retry" class="ag-ide-banner-btn ag-ide-banner-btn-primary" type="button">${shell.retryText}</button>
+        <button id="ag-ide-conn-logs" class="ag-ide-banner-btn" type="button">${shell.openLogsText}</button>
       </div>
     </div>
 ${shell.drawerAndMount}

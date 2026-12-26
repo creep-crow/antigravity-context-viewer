@@ -196,6 +196,33 @@
     return Number.isFinite(n) && n > 0 ? n : 0;
   }
 
+  function toPosOrNull(v) {
+    if (v === null || v === undefined || typeof v === 'boolean') return null;
+    if (typeof v === 'string' && !v.trim()) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  function toNonNegOrNull(v) {
+    if (v === null || v === undefined || typeof v === 'boolean') return null;
+    if (typeof v === 'string' && !v.trim()) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function secToPosMsOrNull(v) {
+    const sec = toPosOrNull(v);
+    return sec !== null ? sec * 1000 : null;
+  }
+
+  function formatTemplateWithOptionalPct(lang, key, vars, pctField, pctValue) {
+    if (pctValue !== null && pctValue !== undefined) {
+      return kxT(lang, key, { ...vars, [pctField]: pctValue });
+    }
+    const sentinel = '__AG_KX_NO_PCT__';
+    return kxT(lang, key, { ...vars, [pctField]: sentinel }).replace(/__AG_KX_NO_PCT__\s*%/g, '—');
+  }
+
   function formatTokCompact(n) {
     const v = Number(n);
     if (!Number.isFinite(v) || v <= 0) return '0';
@@ -731,18 +758,24 @@
     } else if (packedTokens > 0 && cacheReadTokens > 0) {
       cacheHitPct = Math.min(100, Math.round((cacheReadTokens / packedTokens) * 100));
     } else if (src.cacheSummary?.hitRatePct != null && Number.isFinite(Number(src.cacheSummary.hitRatePct))) {
-      cacheHitPct = Math.round(Number(src.cacheSummary.hitRatePct));
-    } else {
-      cacheHitPct = 0;
+      cacheHitPct = Math.max(0, Math.min(100, Math.round(Number(src.cacheSummary.hitRatePct))));
     }
 
     const cacheRebuildTokens = cacheWriteTokens > 0
       ? cacheWriteTokens
-      : (packedTokens > 0 && cacheHitPct < 50 ? Math.max(0, packedTokens - cacheReadTokens) : 0);
+        : cacheHitPct !== null && packedTokens > 0 && cacheHitPct < 50
+          ? Math.max(0, packedTokens - cacheReadTokens)
+          : 0;
 
     const cacheStatus = compactionTriggered
       ? 'compacted_rebuild'
-      : (cacheHitPct >= 70 ? 'cache_hit' : (cacheRebuildTokens > 0 ? 'cache_miss_rebuild' : 'partial_rebuild'));
+      : cacheHitPct === null
+        ? 'unknown'
+        : cacheHitPct >= 70
+          ? 'cache_hit'
+          : cacheRebuildTokens > 0 || cacheHitPct === 0
+            ? 'cache_miss_rebuild'
+            : 'partial_rebuild';
 
     const contextCache = {
       packedTokens,
@@ -758,22 +791,31 @@
     };
 
     const injections = extractHiddenInjections(src, packedTokens);
-    const l1DurationMs = Math.round(
-      toPos(sig.hookDurationMs ?? src.hookDurationMs)
-      || (injections.totalTokens > 0 ? Math.min(95, Math.max(14, Math.round(12 + injections.items.length * 4))) : (packedTokens > 0 ? 15 : 0))
+    const l1MeasuredMs = Math.round(
+      toPos(toPosOrNull(sig.hookDurationMs) ?? toPosOrNull(src.hookDurationMs))
     );
-    const l2DurationMs = Math.round(
-      toPos(sig.contextAssembleMs ?? src.contextAssembleMs)
-      || (compactionTriggered ? 420 : (packedTokens > 0 ? Math.min(260, Math.max(24, Math.round(packedTokens / 4000))) : 0))
+    const l1EstimatedMs = 0;
+    const l2MeasuredMs = Math.round(
+      toPos(toPosOrNull(sig.contextAssembleMs) ?? toPosOrNull(src.contextAssembleMs))
     );
+    const l2EstimatedMs = 0;
 
     const statusCode = Number(sig.httpStatus ?? activeCall?.httpStatus ?? activeCall?.statusCode ?? 0) || null;
-    const rateLimitBackoffMs = Math.round(toPos(
-      sig.rateLimitBackoffMs
-      ?? activeCall?.rateLimitBackoffMs
-      ?? activeCall?.backoffMs
-      ?? (statusCode === 429 ? (sig.ttftElapsedMs || 2400) : 0)
-    ));
+    const explicitRateLimitBackoffMs =
+      toNonNegOrNull(sig.rateLimitBackoffMs) ??
+      toNonNegOrNull(sig.backoffMs) ??
+      toNonNegOrNull(activeCall?.rateLimitBackoffMs) ??
+      toNonNegOrNull(activeCall?.backoffMs);
+    const hasExplicitBackoff = explicitRateLimitBackoffMs !== null;
+    const measuredRateLimitBackoffMs = Math.round(explicitRateLimitBackoffMs || 0);
+    const estimatedRateLimitBackoffMs = !hasExplicitBackoff && statusCode === 429 ? 2400 : 0;
+    const rateLimitBackoffMs = measuredRateLimitBackoffMs + estimatedRateLimitBackoffMs;
+    const rateLimitBackoffSource =
+      measuredRateLimitBackoffMs > 0
+        ? 'measured'
+        : estimatedRateLimitBackoffMs > 0
+          ? 'attributed'
+          : 'none';
     const retryCount = Math.round(toPos(
       sig.rateLimitRetryCount
       ?? sig.retryCount
@@ -788,18 +830,23 @@
       || retryCount > 0
     );
     const ttftMs = Math.round(toPos(
-      sig.ttftMs
-      ?? sig.ttftElapsedMs
-      ?? activeCall?.ttftMs
-      ?? (toPos(activeCall?.ttftSec) * 1000)
-      ?? (toPos(src.timingSummary?.avgTtftSec) * 1000)
-      ?? (toPos(turns[turns.length - 1]?.ttftSec) * 1000)
-    ));
+        toPosOrNull(sig.ttftMs) ??
+          toPosOrNull(sig.ttftElapsedMs) ??
+          toPosOrNull(activeCall?.ttftMs) ??
+          secToPosMsOrNull(activeCall?.ttftSec) ??
+          secToPosMsOrNull(src.timingSummary?.avgTtftSec) ??
+          secToPosMsOrNull(turns[turns.length - 1]?.ttftSec)
+      )
+    );
     const waitKind = rateLimitActive ? 'rate_limit' : (ttftMs > 0 ? 'ttft' : 'idle');
-    const l3DurationMs = ttftMs + rateLimitBackoffMs;
+    const l3MeasuredMs = ttftMs + measuredRateLimitBackoffMs;
+    const l3EstimatedMs = estimatedRateLimitBackoffMs;
     const waitRateLimit = {
       ttftMs,
       rateLimitBackoffMs,
+      measuredRateLimitBackoffMs,
+      estimatedRateLimitBackoffMs,
+      rateLimitBackoffSource,
       retryCount,
       rateLimitActive,
       waitKind,
@@ -820,23 +867,29 @@
       ?? traceNodes.filter((n) => n?.category === 'assistant').reduce((s, n) => s + toPos(n.outputTokens ?? n.tokens), 0)
     ));
     const callTotalMs = Math.round(toPos(
-      activeCall?.durationMs
-      ?? (toPos(activeCall?.durationSec) * 1000)
-      ?? (toPos(turns[turns.length - 1]?.durationSec) * 1000)
-    ));
+        toPosOrNull(activeCall?.durationMs) ??
+          secToPosMsOrNull(activeCall?.durationSec) ??
+          secToPosMsOrNull(turns[turns.length - 1]?.durationSec)
+      )
+    );
     const rawStreamBudgetMs = Math.max(0, callTotalMs - ttftMs);
+    const thinkingTraceMs = traceNodes
+      .filter((n) => n?.category === 'thinking')
+      .reduce((s, n) => s + Math.round(toPos(n.durationSec) * 1000), 0);
     let thinkingMs = Math.round(toPos(
-      sig.thinkingMs
-      ?? activeCall?.thinkingMs
-      ?? (toPos(activeCall?.thinkingSec) * 1000)
-      ?? traceNodes.filter((n) => n?.category === 'thinking').reduce((s, n) => s + Math.round(toPos(n.durationSec) * 1000), 0)
-    ));
+        toPosOrNull(sig.thinkingMs) ??
+          toPosOrNull(activeCall?.thinkingMs) ??
+          secToPosMsOrNull(activeCall?.thinkingSec) ??
+          toPosOrNull(thinkingTraceMs)
+      )
+    );
     let outputMs = Math.round(toPos(
-      sig.outputMs
-      ?? activeCall?.outputMs
-      ?? (toPos(activeCall?.outputSec) * 1000)
-      ?? (toPos(activeCall?.streamingSec) * 1000)
-    ));
+        toPosOrNull(sig.outputMs) ??
+          toPosOrNull(activeCall?.outputMs) ??
+          secToPosMsOrNull(activeCall?.outputSec) ??
+          secToPosMsOrNull(activeCall?.streamingSec)
+      )
+    );
     if (thinkingMs === 0 && outputMs === 0 && rawStreamBudgetMs > 0) {
       const tokTot = thinkingTokens + outputTokens;
       if (tokTot > 0 && thinkingTokens > 0) {
@@ -862,7 +915,8 @@
     const thinkingSharePct = streamSumMs > 0 ? Math.round((thinkingMs / streamSumMs) * 100) : (thinkingTokens > 0 ? 100 : 0);
     const outputSharePct = streamSumMs > 0 ? Math.max(0, 100 - thinkingSharePct) : (outputTokens > 0 ? 100 : 0);
     const thinkingEffort = detectThinkingEffort(modelLabel, activeCall, sig);
-    const l4DurationMs = streamSumMs;
+    const l4MeasuredMs = streamSumMs;
+    const l4EstimatedMs = 0;
     const streamSplit = {
       thinkingTokens,
       outputTokens,
@@ -880,6 +934,8 @@
     let localAllowlistMs = 0;
     let cloudReviewCount = 0;
     let cloudReviewMs = 0;
+    let measuredSafetyMs = 0;
+    let estimatedSafetyMs = 0;
     const safetyItems = [];
     for (const st of atomicSteps) {
       if (st.safetyGate === 'local_allowlist') {
@@ -888,6 +944,11 @@
       } else {
         cloudReviewCount += 1;
         cloudReviewMs += st.safetyMs;
+      }
+      if (st.safetySource === 'measured') {
+        measuredSafetyMs += st.safetyMs;
+      } else if (st.safetySource === 'attributed') {
+        estimatedSafetyMs += st.safetyMs;
       }
       safetyItems.push({
         id: st.id,
@@ -898,8 +959,10 @@
       });
     }
     const totalSafetyMs = localAllowlistMs + cloudReviewMs;
-    const l5DurationMs = totalSafetyMs;
-    const l6DurationMs = atomicSteps.reduce((acc, st) => acc + Math.max(0, st.durationMs || 0), 0);
+    const l5MeasuredMs = measuredSafetyMs;
+    const l5EstimatedMs = estimatedSafetyMs;
+    const l6MeasuredMs = atomicSteps.reduce((acc, st) => acc + Math.max(0, st.durationMs || 0), 0);
+    const l6EstimatedMs = 0;
 
     const subagents = extractSubagents(src, traceNodes, sig);
     const subagentRunning = subagents.filter((a) => a.status === 'running').length;
@@ -918,11 +981,10 @@
       || (atomicSteps.length > 0 ? ctxDeltaFromPrev : 0)
     );
     const subagentElapsedMax = subagents.reduce((mx, a) => Math.max(mx, toPos(a.elapsedMs)), 0);
-    const l7DurationMs = Math.round(
-      toPos(sig.loopDurationMs)
-      || subagentElapsedMax
-      || (loopCount > 0 ? Math.min(360, loopCount * 45) : 0)
+    const l7MeasuredMs = Math.round(
+      toPos(toPosOrNull(sig.loopDurationMs) ?? toPosOrNull(subagentElapsedMax))
     );
+    const l7EstimatedMs = 0;
     const loopSummary = {
       toolReturnAddedTokens,
       loopCount,
@@ -932,7 +994,34 @@
       subagents
     };
 
-    const totalLayerMs = Math.max(0, l1DurationMs + l2DurationMs + l3DurationMs + l4DurationMs + l5DurationMs + l6DurationMs + l7DurationMs);
+    const rawMeasuredDurations = [
+      l1MeasuredMs,
+      l2MeasuredMs,
+      l3MeasuredMs,
+      l4MeasuredMs,
+      l5MeasuredMs,
+      l6MeasuredMs,
+      l7MeasuredMs
+    ];
+    const rawEstimatedDurations = [
+      l1EstimatedMs,
+      l2EstimatedMs,
+      l3EstimatedMs,
+      l4EstimatedMs,
+      l5EstimatedMs,
+      l6EstimatedMs,
+      l7EstimatedMs
+    ];
+    const resolveDurationSource = (measuredMs, estimatedMs) => {
+      if (measuredMs > 0 && estimatedMs > 0) return 'mixed';
+      if (measuredMs > 0) return 'measured';
+      if (estimatedMs > 0) return 'attributed';
+      return 'none';
+    };
+    const totalLayerMs = Math.max(
+      0,
+      rawMeasuredDurations.reduce((acc, durMs) => acc + durMs, 0)
+    );
     const startedAtMsSafe = toPos(sig.startedAtMs);
     const elapsedMs = Math.max(0, Math.round(
       toPos(sig.elapsedMs)
@@ -947,7 +1036,12 @@
       cloudReviewMs,
       cloudAvgMs: cloudReviewCount > 0 ? Math.round(cloudReviewMs / cloudReviewCount) : 0,
       totalSafetyMs,
-      ratioPct: totalLayerMs > 0 ? Number(((totalSafetyMs / totalLayerMs) * 100).toFixed(1)) : 0,
+      measuredSafetyMs,
+      estimatedSafetyMs,
+      ratioPct:
+        totalLayerMs > 0 && measuredSafetyMs > 0
+          ? Number(((measuredSafetyMs / totalLayerMs) * 100).toFixed(1))
+          : 0,
       items: safetyItems
     };
 
@@ -958,8 +1052,13 @@
       ? (LAYER_DEFS.find((d) => d.id === activeLayerId)?.index || 2)
       : 0;
 
-    const rawDurations = [l1DurationMs, l2DurationMs, l3DurationMs, l4DurationMs, l5DurationMs, l6DurationMs, l7DurationMs];
-    const hasAnyData = packedTokens > 0 || injections.totalTokens > 0 || atomicSteps.length > 0 || totalLayerMs > 0 || isRunning;
+    const hasAnyData =
+      packedTokens > 0 ||
+      injections.totalTokens > 0 ||
+      atomicSteps.length > 0 ||
+      totalLayerMs > 0 ||
+      rateLimitActive ||
+      isRunning;
 
     const buildLayerStatus = (idx, durMs) => {
       if (isRunning) {
@@ -980,7 +1079,9 @@
         ? kxT(lang, 'kernelXray.injSummary', { tok: formatTokCompact(injections.totalTokens), count: injections.items.length })
         : kxT(lang, 'kernelXray.injEmpty'),
       packedTokens > 0
-        ? `${kxT(lang, 'kernelXray.ctxPacked', { tok: formatTokCompact(packedTokens) })} · ${kxT(lang, 'kernelXray.ctxCacheHit', { pct: cacheHitPct })}`
+        ? cacheHitPct !== null
+          ? `${kxT(lang, 'kernelXray.ctxPacked', { tok: formatTokCompact(packedTokens) })} · ${kxT(lang, 'kernelXray.ctxCacheHit', { pct: cacheHitPct })}`
+          : kxT(lang, 'kernelXray.ctxPacked', { tok: formatTokCompact(packedTokens) })
         : kxT(lang, 'kernelXray.ctxNoCompact'),
       rateLimitActive
         ? kxT(lang, 'kernelXray.waitRateLimit', { dur: formatDurCompact(rateLimitBackoffMs), n: retryCount })
@@ -1020,12 +1121,19 @@
     let maxDur = 0;
 
     const layers = LAYER_DEFS.map((def, i) => {
-      const durMs = rawDurations[i];
-      if (durMs > maxDur) {
-        maxDur = durMs;
+      const measuredDurationMs = rawMeasuredDurations[i];
+      const estimatedDurationMs = rawEstimatedDurations[i];
+      const durMs = measuredDurationMs + estimatedDurationMs;
+      const durationSource = resolveDurationSource(measuredDurationMs, estimatedDurationMs);
+      const estimated = estimatedDurationMs > 0;
+      if (measuredDurationMs > maxDur) {
+        maxDur = measuredDurationMs;
         bottleneckLayerCode = def.code;
       }
-      const sharePct = totalLayerMs > 0 ? Number(((durMs / denomMs) * 100).toFixed(1)) : 0;
+      const sharePct =
+        measuredDurationMs > 0 && totalLayerMs > 0
+          ? Number(((measuredDurationMs / denomMs) * 100).toFixed(1))
+          : 0;
       return {
         id: def.id,
         code: def.code,
@@ -1035,23 +1143,34 @@
         color: def.color,
         status: buildLayerStatus(def.index, durMs),
         durationMs: durMs,
+        measuredDurationMs,
+        estimatedDurationMs,
+        durationSource,
+        estimated,
         sharePct,
         headline: layerHeadlines[i],
         detailLine: layerDetails[i]
       };
     });
 
+    const readySummaryText = formatTemplateWithOptionalPct(
+      lang,
+      'kernelXray.readyLine',
+      {
+        dur: formatDurCompact(elapsedMs),
+        safetyDur: formatDurCompact(totalSafetyMs),
+        tools: atomicSteps.length
+      },
+      'cachePct',
+      cacheHitPct
+    );
+
     const activeLayerObj = layers.find((l) => l.id === activeLayerId) || null;
     const activeLayerCode = activeLayerObj ? activeLayerObj.code : (bottleneckLayerCode || 'L1');
     const activeActionText = activeLayerObj
       ? `${activeLayerObj.shortName} · ${activeLayerObj.headline}`
       : (hasAnyData
-        ? kxT(lang, 'kernelXray.readyLine', {
-          dur: formatDurCompact(elapsedMs),
-          cachePct: cacheHitPct,
-          safetyDur: formatDurCompact(totalSafetyMs),
-          tools: atomicSteps.length
-        })
+        ? readySummaryText
         : kxT(lang, 'kernelXray.emptyTitle'));
 
     let chatMicroBadgeText = '';
@@ -1059,7 +1178,13 @@
       if (activeLayerId === 'l1_hooks') {
         chatMicroBadgeText = kxT(lang, 'kernelXray.chatBadgeHooks', { tok: formatTokCompact(injections.totalTokens) });
       } else if (activeLayerId === 'l2_context' || (activeLayerId === 'l3_wait' && !rateLimitActive)) {
-        chatMicroBadgeText = kxT(lang, 'kernelXray.chatBadgeCtxWait', { tok: formatTokCompact(packedTokens), pct: cacheHitPct });
+        chatMicroBadgeText = formatTemplateWithOptionalPct(
+          lang,
+          'kernelXray.chatBadgeCtxWait',
+          { tok: formatTokCompact(packedTokens) },
+          'pct',
+          cacheHitPct
+        );
       } else if (activeLayerId === 'l3_wait' && rateLimitActive) {
         chatMicroBadgeText = kxT(lang, 'kernelXray.chatBadgeRateLimit', { dur: formatDurCompact(rateLimitBackoffMs || elapsedMs), n: Math.max(1, retryCount) });
       } else if (activeLayerId === 'l4_stream') {
@@ -1077,13 +1202,6 @@
         chatMicroBadgeText = kxT(lang, 'kernelXray.chatBadgeLoop', { n: Math.max(1, loopCount), running: subagentRunning });
       }
     }
-
-    const readySummaryText = kxT(lang, 'kernelXray.readyLine', {
-      dur: formatDurCompact(elapsedMs),
-      cachePct: cacheHitPct,
-      safetyDur: formatDurCompact(totalSafetyMs),
-      tools: atomicSteps.length
-    });
 
     return {
       schemaVersion: 1,
@@ -1115,7 +1233,12 @@
   function computeKernelXraySignature(snap) {
     if (!snap || typeof snap !== 'object') return 'empty';
     const layerSig = Array.isArray(snap.layers)
-      ? snap.layers.map((l) => `${l.code}:${l.status}:${l.durationMs}:${l.sharePct}`).join(',')
+      ? snap.layers
+          .map(
+            (l) =>
+              `${l.code}:${l.status}:${l.durationMs}:${l.measuredDurationMs || 0}:${l.estimatedDurationMs || 0}:${l.sharePct}:${l.durationSource || ''}`
+          )
+          .join(',')
       : '';
     const steps = Array.isArray(snap.atomicSteps) ? snap.atomicSteps : [];
     const stepsSig = steps.length
@@ -1139,7 +1262,8 @@
       snap.elapsedMs || 0,
       snap.totalLayerMs || 0,
       ctx.packedTokens || 0,
-      ctx.cacheHitPct || 0,
+      ctx.cacheHitPct ?? 'null',
+      ctx.status || '',
       ctx.compactionTriggered ? '1' : '0',
       ctx.compactionFreedTokens || 0,
       wait.ttftMs || 0,

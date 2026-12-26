@@ -1,48 +1,62 @@
-# v1.1.94
+# v1.1.95
 
 <details open>
 <summary><b>简体中文</b></summary>
 
 ### 本次提供以下安装包
 
-- **插件版** `antigravity-context-viewer_1.1.94_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
-- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.94_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
-- **标准版** `antigravity-context-viewer_1.1.94_<os>_<arch>.zip`. 保持原有安装与使用方式.
-- **VS Code 扩展包** `antigravity-context-viewer_1.1.94.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
+- **插件版** `antigravity-context-viewer_1.1.95_plugin.zip`. 跨平台通用, 解压后目录名为 `context-viewer`, 放入 `~/.gemini/config/plugins/` 后在 Antigravity 左侧 Customizations / Plugins 中启用即可.
+- **旧版自动更新兼容包** `antigravity-context-viewer_1.1.95_native-plugin.zip`. 供留在 `context-meter` 文件夹的旧版插件应用内自动更新使用. 手动下载插件版请优先选择上方的 `_plugin.zip`.
+- **标准版** `antigravity-context-viewer_1.1.95_<os>_<arch>.zip`. 保持原有安装与使用方式.
+- **VS Code 扩展包** `antigravity-context-viewer_1.1.95.vsix`. 供 Visual Studio Code 通过 `code --install-extension` 或从 VSIX 安装使用, 并写入同一份 `checksums.txt`.
 
 ### 主要更新
 
-- **AutoGuard 真实路径归属、子 Shell 线性分段解析与切换 Turbo 前的 Hook 激活核验 (#592)**. 对既有目标与新建多级文件的最近已存在父目录要求同一安全根内词法路径与物理真实路径同时归属 (覆盖软链接、NTFS Junction、循环链接、Windows `\\?\` 扩展前缀、空目标回退确认以及 `.gemini/config/hooks` 自保护); 采用有界前缀检测按命令段线性解析引号、转义、嵌套替换及子 Shell 启动参数 (`bash -c`、`powershell -Command`/`-EncodedCommand`、`cmd /c`) 并兼容常规 Windows 反斜杠路径; 在确认 Hook 已激活后再切换宿主 Turbo 状态, 防止并发连点与菜单卸载分裂并随宿主底栏亮度与轻量模式渲染可关闭主题提示条.
-- **侧边栏账号/最近会话、宿主设置 6 子页与输入框草稿恢复的跨极性对比度、轻量模式 3D 层卸载及轮询焦点/选区隔离**. 将透明宿主侧栏账号胶囊与双顶层实色浮层极性解耦并校准宿主设置 6 个子页状态胶囊、配额标签、主操作按钮、最近会话计数与草稿恢复弹窗在跨极性主题下的对比度 (`>= 4.5:1`); 为全部 6 个设置子页 ShadowHost 与草稿横幅补齐轻量省内存模式同步, 卸载嵌入式语言滚轮 `perspective` / `matrix3d` 与浮层 3D 合成层; 在后台轮询与语言切换前后保护设置输入框、子菜单条数框及草稿预览的节点焦点、`backward` 反向选区与滚动偏移, 并为隐藏设置页和打开态弹层背景补齐 `inert` 焦点隔离, 并继续优化.
+- **配额快照实时对账、候选账号刷新前状态复核与单调时间戳保护 (#593)**. 统一拦截非实时缓存快照、跨账号切换与有效配额池变更时的误入账结算; 将候选账号并发刷新上限约束在 `[1, 4]`, 在出队与异步门禁返回后实时重读账号记录、候选列表及 `authInvalid` / `suspended` / `disabled` (`proxy_disabled`、`proxyDisabled`) 禁查状态并在取令牌与发请求前短路, 同时在直查写回比较样本、账本与快照前复用同账号时间戳单调校验.
+- **跨端 Token / 缓存命中率口径统一、跨午夜估算合并与全屏卡片 01/12 及内核透视计时对齐 (#593)**. 在核心、CLI 监控与账本导出间统一 `cache` 别名、显式 `totalTokens` 优先级及 `cacheCreationTokensIncluded` / `inputIncludesCache` 归一化, 修复单轮命中率重复计入 `cacheWriteTokens` 的偏差; 保留混合副本合并时的 `midnightEstimated` 跨午夜基准, 按池建立历史配额二分索引, 并将全屏会话面板卡片 01/12 与内核透视的实测/归因时长及原始时间窗口筛选对齐.
+- **VS Code Webview 双极性状态反馈与 POSIX CLI 状态栏脚本归属保护 (#593)**. 为 VS Code 扩展补充连接诊断横幅与文件抽屉状态反馈, 接入明暗双极性 WCAG 对比度令牌 (`>= 4.5:1`) 与轻量省内存模式动效停用; 将 CLI 状态栏受管判定升级为受管路径与脚本专属标记联合核验, 保护同名第三方脚本原值备份与用户后续自定义配置, 并为 `sh -c` 回退分支补齐附加参数透传, 并继续优化.
 
 ### 致谢
 
-- 感谢社区贡献者 @creep-crow (#592) 提交 AutoGuard 工作区路径校验、Shell 命令分段解析与切换 Turbo 前的 Hook 激活保护改进.
+- 感谢社区贡献者 @creep-crow (#593) 提交配额快照对账、跨客户端 Token 与延迟统计口径统一、VS Code 状态反馈与 POSIX 状态栏脚本改进.
 - Antigravity 界面汉化基于 Antigravity-Chinese-Localization. 感谢 aabbWei 与 antigravity-cn-community 贡献者.
 
 </details>
 
-<details id="v1194-en">
+<details id="v1195-en">
 <summary><b>English</b></summary>
 
 ### Included Packages
 
-- **Plugin Edition** `antigravity-context-viewer_1.1.94_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
-- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.94_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
-- **Standard Edition** `antigravity-context-viewer_1.1.94_<os>_<arch>.zip`. Preserves the standard installation flow.
-- **VS Code Extension** `antigravity-context-viewer_1.1.94.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
+- **Plugin Edition** `antigravity-context-viewer_1.1.95_plugin.zip`. Cross-platform bundle extracting to `context-viewer/` inside `~/.gemini/config/plugins/` and activating from Antigravity Customizations / Plugins.
+- **Legacy Auto-Update Compatibility Bundle** `antigravity-context-viewer_1.1.95_native-plugin.zip`. Used for in-app auto-updates from older plugin installs remaining in the `context-meter` folder. For manual downloads, choose `_plugin.zip` above.
+- **Standard Edition** `antigravity-context-viewer_1.1.95_<os>_<arch>.zip`. Preserves the standard installation flow.
+- **VS Code Extension** `antigravity-context-viewer_1.1.95.vsix`. Installable in Visual Studio Code via `code --install-extension` or Install from VSIX, included in `checksums.txt`.
 
 ### Highlights
 
-- **AutoGuard Canonical Workspace Boundaries, Linear Sub-Shell Command Parsing & Pre-Turbo Hook Verification (#592)**. Enforced same-root lexical and canonical `realpath` ownership across existing targets and nearest existing ancestors of new multi-level paths (covering symlinks, NTFS junctions, loops, Windows `\\?\` extended prefixes, fail-closed empty targets, and `.gemini/config/hooks` self-protection); parsed quotes, escapes, nested substitutions, and sub-shell launchers (`bash -c`, `powershell -Command`/`-EncodedCommand`, `cmd /c`) in linear time while preserving ordinary Windows backslash paths; verified active Hook registration before toggling host Turbo with connected-node revalidation, Lite Mode / host-observer isolation, and high-contrast dismissible status toasts.
-- **Cross-Polarity Contrast, Lite Mode 3D Layer Unloading & Poll-Safe Focus/Selection Isolation Across Sidebar, Host Settings & Composer Drafts**. Decoupled transparent sidebar account capsules from solid `--ag-panel-popover-bg` portals and raised cross-polarity contrast (`>= 4.5:1`) across all 6 Host Settings subpages, Sidebar Recent counts, and Composer Draft actions; synchronized `data-ag-lite-mode` across all 6 Settings ShadowHosts and draft banners while flattening embedded language-wheel `perspective`/`matrix3d` and popover 3D layers; preserved active input focus, 3-argument `backward` selection direction, and scroll offsets across background polls alongside `inert` background isolation, with continued optimizations.
+- **Live Quota Snapshot Reconciliation, Pre-Dispatch Candidate Revalidation & Monotonic Timestamps (#593)**. Blocked non-live cached snapshots, account switches, and active-pool transitions from premature ledger settlement; clamped candidate refresh concurrency to `[1, 4]` while re-verifying live candidate membership and `authInvalid` / `suspended` / `disabled` (`proxy_disabled`, `proxyDisabled`) state before token acquisition or network calls, and enforced monotonic same-account timestamp checks across direct queries.
+- **Unified Cross-Client Token & Cache Hit-Rate Specs, Midnight Estimate Merging & Card 01/12 / Kernel X-Ray Timing Alignment (#593)**. Unified `cache` aliases, explicit `totalTokens` precedence, and `cacheCreationTokensIncluded` / `inputIncludesCache` normalization across core, CLI monitor, and ledger exports without double-counting `cacheWriteTokens`; preserved `midnightEstimated` baselines across mixed-replica merges, added pool-indexed binary search in Usage Billing Center, and aligned Full Session Panel Cards 01/12 and Kernel X-Ray measured vs. attributed timings.
+- **Cross-Polarity VS Code Webview Feedback & Ownership-Verified POSIX CLI Statusline Scripts (#593)**. Added VS Code connection banners and file-drawer feedback with dual-polarity WCAG AA contrast calibration (`>= 4.5:1`) and Lite Mode spinner unloading; required both managed path and script marker verification before claiming CLI `statusLine` ownership so third-party scripts and custom user edits stay backed up and intact, alongside positional argument forwarding in `sh -c` fallbacks, with continued optimizations.
 
 ### Credits
 
-- Community contribution by @creep-crow (#592).
+- Community contribution by @creep-crow (#593).
 - Antigravity UI localization is based on Antigravity-Chinese-Localization. Thanks to aabbWei and antigravity-cn-community contributors.
 
 </details>
+
+## v1.1.95 - 2026-12-27
+
+### 简体中文
+- 统一拦截非实时配额快照与跨账号/跨池误结算, 将候选账号刷新并发限制在 `[1, 4]` 并在出队请求前实时复核候选身份与 `authInvalid` / `suspended` / `disabled` 禁查短路, 同时为直查路径补齐同账号单调时间戳校验 (`#593`, 感谢 @creep-crow).
+- 统一核心、CLI 监控与账本导出的 Token 及缓存命中率口径, 修复混合副本合并时跨午夜估算基准丢失并新增历史配额按池二分索引, 同时对齐全屏面板卡片 01/12 与内核透视计时口径 (`#593`).
+- 为 VS Code Webview 连接状态横幅与文件抽屉补齐双极性 WCAG AA 对比度校正 (`>= 4.5:1`) 与轻量模式动效停用, 并将 POSIX CLI 状态栏受管判定升级为受管路径与脚本标记双核验以保护第三方脚本备份与附加参数透传, 并继续优化 (`#593`).
+
+### English
+- Blocked non-live quota snapshots and cross-account/pool transitions from premature settlement, clamped candidate refresh concurrency to `[1, 4]` with pre-dispatch membership and `authInvalid` / `suspended` / `disabled` short-circuiting, and enforced monotonic same-account timestamps on direct queries (`#593`, thanks to @creep-crow).
+- Unified token and cache hit-rate formulas across core, CLI monitor, and ledger exports, preserved `midnightEstimated` baselines across mixed-replica merges with pool-indexed billing history lookup, and aligned Full Session Panel Cards 01/12 and Kernel X-Ray timings (`#593`).
+- Added dual-polarity WCAG AA contrast calibration (`>= 4.5:1`) and Lite Mode animation unloading to VS Code Webview banners and file drawers, and hardened POSIX CLI `statusLine` ownership checks with managed path + marker verification and `sh -c` argument forwarding, with continued optimizations (`#593`).
 
 ## v1.1.94 - 2026-12-27
 
