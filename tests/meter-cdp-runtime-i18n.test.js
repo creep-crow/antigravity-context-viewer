@@ -829,7 +829,10 @@ test('CR-02 回归: live-host 免改盘图形设置面板 /modules-status 与 /t
   });
   assert.equal(disRes.ok, true);
   assert.equal(disRes.mode, 'cdp-runtime');
-  assert.equal(disRes.restartRequired, true);
+  assert.equal(disRes.restartRequired, false);
+  assert.equal(disRes.runtime.chineseActive, false);
+  assert.equal(dom.nodes.uiBtnText.nodeValue, 'Settings');
+  assert.equal(dom.nodes.brandText.nodeValue, 'Antigravity');
   assert.equal(loadModulesConfig({ stateDir }).modules.chinese.enabled, false);
 
   const meterErr = await postJson('/toggle-module', {

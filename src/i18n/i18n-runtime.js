@@ -1,17 +1,3 @@
-/**
- * Antigravity Chinese Localization Engine (Runtime v3.5.0)
- * 整合 Antigravity-Chinese-Localization (MIT, v2.34.0 基线增量合并至 v2.39.0) 词典与动态规则 + ContextMeter 原生安全增强
- * 上游仓库: https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization
- *
- * Copyright (c) 2026 aabbWei
- * Copyright (c) 2026 antigravity-cn-community contributors
- * Licensed under the MIT License (详见项目根目录 THIRD_PARTY_NOTICES.md)。
- *
- * 核心保障:
- * 1. 全祖先链物理隔离: 助手正文、Markdown、代码块、用户输入、思考链正文、终端及工具输出保持原文
- * 2. 支持 Antigravity 2.34.0-2.39.0 设置搜索、权限审批、5 小时滚动限额、分屏、Side Question、Orchestrator 与思考深度规则
- * 3. 兼容 Node.js vm 沙盒测试与 Electron preload 同步/离线配置门禁，保护 fastpick 高亮切片与用户内容不被误译
- */
 (function (root) {
   'use strict';
 
@@ -822,6 +808,65 @@
     }
     return 'english';
   }
+  function shouldObserveDom() {
+    return Boolean(isI18nEnabled() || getBrandTitleMode() !== 'english');
+  }
+
+  function invalidateMergeGroup(node) {
+    if (!node || !node._agyMergeGroup) return;
+    var group = node._agyMergeGroup;
+    var list = group.nodes || [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item) continue;
+      delete item._agyRawOrigText;
+      delete item._agyLastTranslatedText;
+      delete item._agyMergeGroup;
+    }
+  }
+
+  function invalidateStaleTextSnapshot(node) {
+    if (!node || node.nodeType !== 3) return;
+    if (node._agyLastTranslatedText !== undefined && node.nodeValue !== node._agyLastTranslatedText) {
+      if (node._agyMergeGroup) {
+        invalidateMergeGroup(node);
+      } else {
+        delete node._agyRawOrigText;
+        delete node._agyLastTranslatedText;
+      }
+    }
+  }
+
+  function applyTranslatedText(node, nextText, mergeGroup) {
+    var cur = node.nodeValue;
+    if (node._agyRawOrigText === undefined) {
+      node._agyRawOrigText = cur;
+    } else if (node._agyLastTranslatedText !== undefined && cur !== node._agyLastTranslatedText) {
+      if (node._agyMergeGroup && node._agyMergeGroup !== mergeGroup) {
+        invalidateMergeGroup(node);
+      }
+      node._agyRawOrigText = cur;
+    }
+    node.nodeValue = nextText;
+    node._agyLastTranslatedText = nextText;
+    node._agyOriginal = nextText;
+    if (mergeGroup) {
+      node._agyMergeGroup = mergeGroup;
+    } else if (node._agyMergeGroup) {
+      delete node._agyMergeGroup;
+    }
+  }
+
+  function applyTranslatedAttr(el, attr, origVal, transVal) {
+    if (!el._agyRawOrigAttrs) el._agyRawOrigAttrs = {};
+    if (!el._agyLastTranslatedAttrs) el._agyLastTranslatedAttrs = {};
+    if (el._agyRawOrigAttrs[attr] === undefined || el._agyLastTranslatedAttrs[attr] !== origVal) {
+      el._agyRawOrigAttrs[attr] = origVal;
+    }
+    el.setAttribute(attr, transVal);
+    el._agyLastTranslatedAttrs[attr] = transVal;
+    el[MARK_ATTR + '_' + attr] = transVal;
+  }
 
   var defaultEngine = createI18nEngine(I18N_DATA);
   var translateSingleUnit = defaultEngine.translate;
@@ -1160,6 +1205,7 @@
 
   function translateModelSelectorEffortTextNode(node) {
     if (!isI18nEnabled() || !node || node.nodeType !== 3) return;
+    invalidateStaleTextSnapshot(node);
     var original = node.nodeValue;
     if (!original) return;
     if (node._agyOriginal === original) return;
@@ -1172,8 +1218,7 @@
     if (mapped && mapped !== trimmed) {
       var lead = original.match(/^\s*/)[0];
       var trail = original.match(/\s*$/)[0];
-      node.nodeValue = lead + mapped + trail;
-      node._agyOriginal = node.nodeValue;
+      applyTranslatedText(node, lead + mapped + trail);
     } else {
       node._agyOriginal = original;
     }
@@ -1807,13 +1852,15 @@
     }
 
     if (!isI18nEnabled()) {
+      invalidateStaleTextSnapshot(node);
       node._agyOriginal = original;
       return;
     }
 
+    invalidateStaleTextSnapshot(node);
+
     if (trimmed === '.' && node.previousSibling && /[\u4e00-\u9fa5]/.test(node.previousSibling.textContent || '')) {
-      node.nodeValue = original.replace('.', '。');
-      node._agyOriginal = node.nodeValue;
+      applyTranslatedText(node, original.replace('.', '。'));
       return;
     }
 
@@ -1834,8 +1881,7 @@
           leadingSpace = ' ';
         }
       }
-      node.nodeValue = leadingSpace + translated + trailingSpace;
-      node._agyOriginal = node.nodeValue;
+      applyTranslatedText(node, leadingSpace + translated + trailingSpace);
     } else {
       node._agyOriginal = original;
     }
@@ -1894,8 +1940,7 @@
         var alertChild = alertSpan.firstChild;
         while (alertChild) {
           if (alertChild.nodeType === 3 && alertChild.nodeValue && alertChild.nodeValue.trim() === 'Type') {
-            alertChild.nodeValue = alertChild.nodeValue.replace('Type', '输入');
-            alertChild._agyOriginal = alertChild.nodeValue;
+            applyTranslatedText(alertChild, alertChild.nodeValue.replace('Type', '输入'));
           }
           alertChild = alertChild.nextSibling;
         }
@@ -1909,13 +1954,16 @@
         if (el.hasAttribute && el.hasAttribute(attr)) {
           var val = el.getAttribute(attr);
           if (val) {
+            if (el._agyLastTranslatedAttrs && el._agyLastTranslatedAttrs[attr] !== undefined && val !== el._agyLastTranslatedAttrs[attr]) {
+              if (el._agyRawOrigAttrs) delete el._agyRawOrigAttrs[attr];
+              delete el._agyLastTranslatedAttrs[attr];
+            }
             var markKey = MARK_ATTR + '_' + attr;
             if (el[markKey] === val) continue;
 
             var trans = translateSingleUnit(val);
             if (trans !== null && trans !== val) {
-              el.setAttribute(attr, trans);
-              el[markKey] = trans;
+              applyTranslatedAttr(el, attr, val, trans);
             } else {
               el[markKey] = val;
             }
@@ -1954,11 +2002,10 @@
             group: '暂无分组', groups: '暂无分组', '分组': '暂无分组'
           };
           var eTarget = eMap[emptyMatch[1].toLowerCase()] || '暂无自动化';
-          leafTexts[0].nodeValue = eTarget;
-          leafTexts[0]._agyOriginal = eTarget;
+          var emptyGroup = { nodes: leafTexts.slice() };
+          applyTranslatedText(leafTexts[0], eTarget, emptyGroup);
           for (var cClr = 1; cClr < leafTexts.length; cClr++) {
-            leafTexts[cClr].nodeValue = '';
-            leafTexts[cClr]._agyOriginal = '';
+            applyTranslatedText(leafTexts[cClr], '', emptyGroup);
           }
           return;
         }
@@ -1969,11 +2016,13 @@
     if (enabledNow && first && first.nextSibling) {
       var allText = true;
       var cur = first;
+      var textSiblings = [];
       while (cur) {
         if (cur.nodeType !== 3) {
           allText = false;
           break;
         }
+        textSiblings.push(cur);
         cur = cur.nextSibling;
       }
       if (allText) {
@@ -1984,12 +2033,11 @@
             ? '系统'
             : translateSingleUnit(combinedText);
           if (combinedTrans !== null && combinedTrans !== combinedText) {
-            first.nodeValue = combinedTrans;
-            first._agyOriginal = combinedTrans;
+            var textGroup = { nodes: textSiblings.slice() };
+            applyTranslatedText(first, combinedTrans, textGroup);
             var other = first.nextSibling;
             while (other) {
-              other.nodeValue = '';
-              other._agyOriginal = '';
+              applyTranslatedText(other, '', textGroup);
               other = other.nextSibling;
             }
             return;
@@ -2015,23 +2063,23 @@
         if (alsoNode && whenNode) {
           var alsoText = alsoNode.nodeValue.trim();
           var prefix = (alsoText.indexOf('也') !== -1 || alsoText.indexOf('Also') !== -1) ? '在此项目中工作时，也包含' : '在此项目中工作时包含';
-          alsoNode.nodeValue = prefix;
-          alsoNode._agyOriginal = alsoNode.nodeValue;
-
+          var betweenBlankNodes = [];
           var alsoContainer = alsoNode.parentNode === el ? alsoNode : alsoNode.parentNode;
           var whenContainer = whenNode.parentNode === el ? whenNode : whenNode.parentNode;
           var between = alsoContainer.nextSibling;
           while (between && between !== whenContainer) {
             if (between.nodeType === 3 && !between.nodeValue.trim()) {
-              between.nodeValue = '';
-              between._agyOriginal = '';
+              betweenBlankNodes.push(between);
             }
             between = between.nextSibling;
           }
-
+          var includeGroup = { nodes: [alsoNode].concat(betweenBlankNodes, [whenNode]) };
+          applyTranslatedText(alsoNode, prefix, includeGroup);
+          for (var bIdx = 0; bIdx < betweenBlankNodes.length; bIdx++) {
+            applyTranslatedText(betweenBlankNodes[bIdx], '', includeGroup);
+          }
           var cleanedWhen = whenNode.nodeValue.replace(/when\s+working\s+in\s+this\s+project[。.]?/gi, '').replace(/在此项目中工作时[。.]?/g, '').trim();
-          whenNode.nodeValue = cleanedWhen ? ('。 ' + cleanedWhen) : '。';
-          whenNode._agyOriginal = whenNode.nodeValue;
+          applyTranslatedText(whenNode, cleanedWhen ? ('。 ' + cleanedWhen) : '。', includeGroup);
         }
       }
     }
@@ -2076,12 +2124,121 @@
     try {
       translateElement(doc.documentElement, currentScanId);
     } catch (e) { }
-    reconnectObserver();
+    if (shouldObserveDom()) reconnectObserver();
+  }
+
+  function walkDomSubtree(rootEl, visitor) {
+    if (!rootEl) return;
+    if (doc && typeof doc.createTreeWalker === 'function' && typeof NodeFilter !== 'undefined') {
+      var mask = (NodeFilter.SHOW_TEXT || 4) | (NodeFilter.SHOW_ELEMENT || 1);
+      var walker = doc.createTreeWalker(rootEl, mask);
+      var cur;
+      while ((cur = walker.nextNode())) {
+        visitor(cur);
+      }
+      return;
+    }
+    var stack = [rootEl];
+    while (stack.length > 0) {
+      var node = stack.pop();
+      visitor(node);
+      if (node && node.childNodes && node.childNodes.length) {
+        for (var j = node.childNodes.length - 1; j >= 0; j--) {
+          stack.push(node.childNodes[j]);
+        }
+      }
+    }
+  }
+
+  function restoreTranslatedDom(rootEl, opts) {
+    if (!rootEl) return;
+    var restoreBrandToEnglish = Boolean(opts && opts.restoreBrandToEnglish === true);
+    var visitedGroups = typeof Set !== 'undefined' ? new Set() : null;
+    walkDomSubtree(rootEl, function (node) {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        if (restoreBrandToEnglish) {
+          if (node._agyHiddenOrigBrand) {
+            var origBrand = node._agyHiddenOrigBrand;
+            if (origBrand === '反重力') origBrand = 'Antigravity';
+            else if (origBrand === 'Google 反重力') origBrand = 'Google Antigravity';
+            node.nodeValue = (node._agyHiddenLead || '') + origBrand + (node._agyHiddenTrail || '');
+            delete node._agyHiddenOrigBrand;
+            delete node._agyHiddenLead;
+            delete node._agyHiddenTrail;
+            delete node._agyOriginal;
+          } else if (node._agyIsBrandNode && typeof node.nodeValue === 'string') {
+            var bTrim = node.nodeValue.trim();
+            if (bTrim === '反重力' || bTrim === 'Google 反重力') {
+              var bLead = node.nodeValue.match(/^\s*/)[0];
+              var bTrail = node.nodeValue.match(/\s*$/)[0];
+              node.nodeValue = bLead + (bTrim === 'Google 反重力' ? 'Google Antigravity' : 'Antigravity') + bTrail;
+            }
+          }
+        }
+        if (node._agyMergeGroup) {
+          var group = node._agyMergeGroup;
+          if (!visitedGroups || !visitedGroups.has(group)) {
+            if (visitedGroups) visitedGroups.add(group);
+            var groupNodes = group.nodes || [];
+            var allUnmodified = groupNodes.length > 0;
+            for (var gi = 0; gi < groupNodes.length; gi++) {
+              var gn = groupNodes[gi];
+              if (!gn || gn._agyRawOrigText === undefined || gn.nodeValue !== gn._agyLastTranslatedText) {
+                allUnmodified = false;
+                break;
+              }
+            }
+            for (var gj = 0; gj < groupNodes.length; gj++) {
+              var targetNode = groupNodes[gj];
+              if (!targetNode) continue;
+              if (allUnmodified) {
+                targetNode.nodeValue = targetNode._agyRawOrigText;
+              }
+              delete targetNode._agyRawOrigText;
+              delete targetNode._agyLastTranslatedText;
+              delete targetNode._agyMergeGroup;
+              delete targetNode._agyOriginal;
+            }
+          }
+        } else if (node._agyRawOrigText !== undefined) {
+          if (node.nodeValue === node._agyLastTranslatedText) {
+            node.nodeValue = node._agyRawOrigText;
+          }
+          delete node._agyRawOrigText;
+          delete node._agyLastTranslatedText;
+          delete node._agyOriginal;
+        } else {
+          delete node._agyOriginal;
+        }
+      } else if (node.nodeType === 1) {
+        if (node._agyRawOrigAttrs && typeof node._agyRawOrigAttrs === 'object') {
+          var origAttrs = node._agyRawOrigAttrs;
+          var lastAttrs = node._agyLastTranslatedAttrs || {};
+          for (var attrName in origAttrs) {
+            if (Object.prototype.hasOwnProperty.call(origAttrs, attrName)) {
+              var curVal = node.getAttribute ? node.getAttribute(attrName) : null;
+              if (curVal === lastAttrs[attrName] && node.setAttribute) {
+                node.setAttribute(attrName, origAttrs[attrName]);
+              }
+              delete node[MARK_ATTR + '_' + attrName];
+            }
+          }
+          delete node._agyRawOrigAttrs;
+          delete node._agyLastTranslatedAttrs;
+        }
+        for (var i = 0; i < TRANSLATABLE_ATTRS.length; i++) {
+          delete node[MARK_ATTR + '_' + TRANSLATABLE_ATTRS[i]];
+        }
+        if (node._agyAlertDone) delete node._agyAlertDone;
+        if (node._agyScanId) delete node._agyScanId;
+      }
+    });
   }
 
   function clearCachedScanMarks(rootEl) {
     if (!rootEl) return;
-    var clearNode = function (node) {
+    walkDomSubtree(rootEl, function (node) {
       if (!node) return;
       if (node.nodeType === 3) {
         delete node._agyOriginal;
@@ -2089,27 +2246,9 @@
         for (var i = 0; i < TRANSLATABLE_ATTRS.length; i++) {
           delete node[MARK_ATTR + '_' + TRANSLATABLE_ATTRS[i]];
         }
+        if (node._agyScanId) delete node._agyScanId;
       }
-    };
-    if (doc && typeof doc.createTreeWalker === 'function' && typeof NodeFilter !== 'undefined') {
-      var mask = (NodeFilter.SHOW_TEXT || 4) | (NodeFilter.SHOW_ELEMENT || 1);
-      var walker = doc.createTreeWalker(rootEl, mask);
-      var cur;
-      while ((cur = walker.nextNode())) {
-        clearNode(cur);
-      }
-      return;
-    }
-    var stack = [rootEl];
-    while (stack.length > 0) {
-      var node = stack.pop();
-      clearNode(node);
-      if (node && node.childNodes && node.childNodes.length) {
-        for (var j = node.childNodes.length - 1; j >= 0; j--) {
-          stack.push(node.childNodes[j]);
-        }
-      }
-    }
+    });
   }
 
   function reloadRuntimeState(nextData, nextConfig) {
@@ -2131,8 +2270,29 @@
       }
     }
     if (doc && doc.documentElement) {
-      clearCachedScanMarks(doc.documentElement);
-      safeFullScan();
+      if (!isI18nEnabled()) {
+        disconnectObserver();
+        pendingNodes.length = 0;
+        if (pendingNodeSet) pendingNodeSet.clear();
+        rafScheduled = false;
+        restoreTranslatedDom(doc.documentElement, {
+          restoreBrandToEnglish: getBrandTitleMode() === 'english'
+        });
+        if (shouldObserveDom()) {
+          if (!observer) {
+            startObserver();
+          } else {
+            safeFullScan();
+          }
+        }
+      } else {
+        clearCachedScanMarks(doc.documentElement);
+        if (!observer) {
+          startObserver();
+        } else {
+          safeFullScan();
+        }
+      }
     }
   }
 
@@ -2186,6 +2346,11 @@
 
   function flushPendingNodes() {
     rafScheduled = false;
+    if (!shouldObserveDom()) {
+      pendingNodes.length = 0;
+      if (pendingNodeSet) pendingNodeSet.clear();
+      return;
+    }
     if (pendingNodes.length === 0) return;
     var getNow = (typeof performance !== 'undefined' && typeof performance.now === 'function')
       ? function () { return performance.now(); }
@@ -2223,12 +2388,13 @@
       }
     } catch (e) { } finally {
       if (processed > 0) pendingNodes.splice(0, processed);
-      reconnectObserver();
+      if (shouldObserveDom()) reconnectObserver();
     }
-    if (pendingNodes.length > 0) scheduleFlush();
+    if (pendingNodes.length > 0 && shouldObserveDom()) scheduleFlush();
   }
 
   function scheduleFlush() {
+    if (!shouldObserveDom()) return;
     if (!rafScheduled) {
       rafScheduled = true;
       if (root.requestAnimationFrame) {
@@ -2241,11 +2407,14 @@
 
   function startObserver() {
     if (!doc || !doc.documentElement) return;
-    safeFullScan();
+    if (shouldObserveDom()) {
+      safeFullScan();
+    }
 
     var MutationObserverClass = root.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
-    if (MutationObserverClass) {
+    if (MutationObserverClass && !observer) {
       observer = new MutationObserverClass(function (mutations) {
+        if (!shouldObserveDom()) return;
         var activeEl = doc.activeElement;
         var activeEditable = (
           activeEl
@@ -2275,6 +2444,7 @@
             if (mt) {
               var parentEl = mt.parentElement || mt.parentNode;
               if (parentEl && parentEl.isContentEditable === true) continue;
+              invalidateStaleTextSnapshot(mt);
               mt._agyOriginal = undefined;
               enqueueNode(mt);
             }
@@ -2282,9 +2452,10 @@
         }
         if (pendingNodes.length > 0) scheduleFlush();
       });
+    }
+    if (shouldObserveDom()) {
       reconnectObserver();
     }
-
   }
 
   function isFloatingElement(el) {
@@ -2357,6 +2528,7 @@
       }
 
       var onHoverAction = function (e) {
+        if (!shouldObserveDom()) return;
         var target = e && e.target;
         if (!target || target.nodeType !== 1) return;
 
@@ -2389,7 +2561,7 @@
           }
         } catch (e) { } finally {
           lastHoverTime = Date.now ? Date.now() : (+new Date());
-          reconnectObserver();
+          if (shouldObserveDom()) reconnectObserver();
         }
 
       };
@@ -2399,6 +2571,11 @@
       if (root) {
         root.__AGY_I18N_DISPOSE__ = function () {
           try { disconnectObserver(); } catch (e) { }
+          try {
+            if (doc && doc.documentElement) {
+              restoreTranslatedDom(doc.documentElement, { restoreBrandToEnglish: true });
+            }
+          } catch (e) { }
           try { doc.removeEventListener('DOMContentLoaded', startObserver); } catch (e) { }
           try { doc.removeEventListener('pointerenter', onHoverAction, { capture: true }); } catch (e) { }
           try { doc.removeEventListener('contextmenu', onHoverAction, { capture: true }); } catch (e) { }

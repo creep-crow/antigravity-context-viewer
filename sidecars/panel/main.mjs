@@ -1995,34 +1995,90 @@ export async function bootNativeSidecarRuntime(options = {}) {
         if (!reinjectOut?.ownedByAnother) {
           try {
             const chCfg = resolveRuntimeChineseConfig({ stateDir: effectiveStateDir });
+            const ownedWsPorts = new Set(
+              pages.map((p) => {
+                try { return Number(new URL(String(p?.webSocketDebuggerUrl || '')).port) || 0; } catch { return 0; }
+              }).filter(Boolean)
+            );
+            const builtinIframes = (Array.isArray(cdpSnap.allTargets) ? cdpSnap.allTargets : [])
+              .filter((t) => {
+                if (!t || t.type !== 'iframe' || !isAllowedPluginIframeUrl(t.url)) return false;
+                if (ownedWsPorts.size === 0) return true;
+                try {
+                  const wsPort = Number(new URL(String(t.webSocketDebuggerUrl || '')).port) || 0;
+                  return !wsPort || ownedWsPorts.has(wsPort);
+                } catch {
+                  return false;
+                }
+              });
+            const pageTargetsSig = pages
+              .map(p => `${String(p?.id || p?.webSocketDebuggerUrl || '')}@${String(p?.url || '')}`)
+              .sort()
+              .join(',');
+            const iframeTargetsSig = builtinIframes
+              .map(t => `${String(t?.id || t?.webSocketDebuggerUrl || '')}@${String(t?.url || '')}`)
+              .sort()
+              .join(',');
             if (!chCfg.shouldInject) {
-              resetChineseSyncState();
+              const hasActivePageI18n = pages.some((p) => {
+                const pageId = p?.id || p?.webSocketDebuggerUrl;
+                const v = pageId ? verifiedPageMap.get(pageId) : null;
+                return Boolean(v && (v.runtimeI18nActive === true || v.runtimeI18nChineseActive === true));
+              });
+              const hadActiveI18n = Boolean(lastChineseSig || hasActivePageI18n);
+              const disableConfigSig = buildConfigSignature(chCfg);
+              const disableSig = `${disableConfigSig}|p:${pageTargetsSig}|f:${iframeTargetsSig}`;
+              if (hadActiveI18n && reloadRequiredChineseSig !== disableSig) {
+                const nowMs = Date.now();
+                if (disableSig !== lastFailedChineseSig) {
+                  i18nFailureCount = 0;
+                  i18nNextRetryAt = 0;
+                  lastFailedChineseSig = '';
+                }
+                if (nowMs >= i18nNextRetryAt) {
+                  const deactivateRes = await injectRuntimeI18nFn({
+                    rootDir: PLUGIN_ROOT,
+                    stateDir: effectiveStateDir,
+                    chineseConfig: {
+                      enabled: false,
+                      language: 'en',
+                      brandTitle: 'english',
+                      shouldInject: false
+                    },
+                    force: true,
+                    ...(cdpSnap.port ? { port: cdpSnap.port, strictPort: true } : {})
+                  });
+                  if (isDualCycleStale(cycleEpoch)) {
+                    cleanupStaleDualCycle();
+                    return;
+                  }
+                  if (deactivateRes && deactivateRes.reloadRequired) {
+                    reloadRequiredChineseSig = disableSig;
+                    lastChineseSig = '';
+                    i18nFailureCount = 0;
+                    i18nNextRetryAt = 0;
+                  } else if (deactivateRes && deactivateRes.ok) {
+                    resetChineseSyncState();
+                    for (const p of pages) {
+                      const pageId = p?.id || p?.webSocketDebuggerUrl;
+                      const v = pageId ? verifiedPageMap.get(pageId) : null;
+                      if (v) {
+                        v.runtimeI18nActive = false;
+                        v.runtimeI18nChineseActive = false;
+                        v.runtimeI18nConfigSig = disableConfigSig;
+                      }
+                    }
+                  } else {
+                    i18nFailureCount += 1;
+                    lastFailedChineseSig = disableSig;
+                    i18nNextRetryAt = Date.now() + Math.min(POLL_IDLE_INTERVAL_MS, i18nRetryBaseMs * Math.pow(2, Math.min(i18nFailureCount - 1, 4)));
+                  }
+                }
+              } else if (!hadActiveI18n) {
+                resetChineseSyncState();
+              }
             } else {
               const configSig = buildConfigSignature(chCfg);
-              const ownedWsPorts = new Set(
-                pages.map((p) => {
-                  try { return Number(new URL(String(p?.webSocketDebuggerUrl || '')).port) || 0; } catch { return 0; }
-                }).filter(Boolean)
-              );
-              const builtinIframes = (Array.isArray(cdpSnap.allTargets) ? cdpSnap.allTargets : [])
-                .filter((t) => {
-                  if (!t || t.type !== 'iframe' || !isAllowedPluginIframeUrl(t.url)) return false;
-                  if (ownedWsPorts.size === 0) return true;
-                  try {
-                    const wsPort = Number(new URL(String(t.webSocketDebuggerUrl || '')).port) || 0;
-                    return !wsPort || ownedWsPorts.has(wsPort);
-                  } catch {
-                    return false;
-                  }
-                });
-              const pageTargetsSig = pages
-                .map(p => `${String(p?.id || p?.webSocketDebuggerUrl || '')}@${String(p?.url || '')}`)
-                .sort()
-                .join(',');
-              const iframeTargetsSig = builtinIframes
-                .map(t => `${String(t?.id || t?.webSocketDebuggerUrl || '')}@${String(t?.url || '')}`)
-                .sort()
-                .join(',');
               const sig = `${configSig}|p:${pageTargetsSig}|f:${iframeTargetsSig}`;
 
               if (reinjectOut?.reinjected) {
