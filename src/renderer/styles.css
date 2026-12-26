@@ -25326,8 +25326,7 @@
   #fsp-cpop *,
   #fsp-proto-tip {
     animation: none !important;
-    transition-property: opacity, background-color, color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }
 
@@ -26616,8 +26615,7 @@ body.agp-b-dragging * {
   #fsp-card-timing-speed *,
   #fsp-card-context-events * {
     animation: none !important;
-    transition-property: opacity, background-color, color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }
 
@@ -30358,8 +30356,7 @@ body.agp-b-dragging * {
   #fsp-card-agent-collab *::before,
   #fsp-card-agent-collab *::after {
     animation: none !important;
-    transition-property: opacity, background-color, color, border-color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }
 #fsp-drawer:not(.fsp-on) {

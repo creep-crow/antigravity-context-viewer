@@ -600,6 +600,10 @@ ${FSP_SRC}
     getCore: () => window.__AGContextMeterCore
   });
   window.__fspCtrl.mount();
+  // The IPC plot has no synthetic fallback. Supply a measured-series fixture for its live endpoint.
+  PAYLOAD.ipcLatencySamples = [6, 11, 8, 13, 7].map((latencyMs, i) => ({
+    tsMs: Date.now() - (4 - i) * 1000, latencyMs, renderMs: 3 + i, seq: i + 1
+  }));
   window.__fspCtrl.updateData(PAYLOAD);
   window.__fspCtrl.layout(true);
 </script>

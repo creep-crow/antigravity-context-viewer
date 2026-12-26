@@ -17211,7 +17211,6 @@
     }
     return out;
   };
-  // --- Embedded proto-pack-a.js ---
 (function (rootScope) {
   'use strict';
 
@@ -21931,7 +21930,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackA;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
 
-  // --- Embedded proto-pack-b.js ---
 (function (root) {
   'use strict';
   const __AGFspPlaceFixedTip = root.__AGFspPlaceFixedTip;
@@ -27734,7 +27732,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = PACK_B;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
-  // --- Embedded proto-pack-c.js ---
 (function initProtoPackC(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
@@ -35487,7 +35484,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackC;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
 
-  // --- Embedded proto-pack-d.js ---
 (function initProtoPackD(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;

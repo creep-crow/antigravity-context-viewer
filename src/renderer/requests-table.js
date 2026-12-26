@@ -4974,9 +4974,9 @@
         return;
       }
       if (!state.expandedCallId && !state.exportMenuOpen) return;
+      // A focused table owns its keystrokes. At page level, let the host overlay handle Escape.
       const canHandleEscape = isHostActuallyVisible()
-        && !hasOpenOverlayInDocument()
-        && (isFocusInsideComponent() || isNeutralPageFocus(ev));
+        && (isFocusInsideComponent() || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument()));
       if (!canHandleEscape) return;
       ev.preventDefault?.();
       ev.stopPropagation?.();

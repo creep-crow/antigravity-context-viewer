@@ -446,6 +446,11 @@ async function withBrowser(fn, opts = {}) {
     if (!pageTarget) throw new Error('未发现 Headless 页面目标');
     const cdp = new CdpClient(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: opts.reducedMotion ? 'reduce' : 'no-preference' }
+      ]
+    });
     const deadline = Date.now() + 12000;
     while (Date.now() < deadline) {
       const ready = await cdp.evaluate('Boolean(window.__ready)').catch(() => false);

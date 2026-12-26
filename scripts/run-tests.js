@@ -627,6 +627,7 @@ try {
           ['--test', `--test-concurrency=${testConcurrency}`, ...parallelFiles],
           {
             cwd: ROOT_DIR,
+            windowsHide: true,
             stdio: 'inherit',
             env: childEnv
           }
@@ -635,6 +636,7 @@ try {
     const serialRes = serialFiles.length
       ? spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...serialFiles], {
           cwd: ROOT_DIR,
+          windowsHide: true,
           stdio: 'inherit',
           env: childEnv
         })
@@ -651,6 +653,7 @@ try {
       ['--test', `--test-concurrency=${testConcurrency}`, ...selectedFiles, ...extraArgs],
       {
         cwd: ROOT_DIR,
+        windowsHide: true,
         stdio: 'inherit',
         env: childEnv
       }

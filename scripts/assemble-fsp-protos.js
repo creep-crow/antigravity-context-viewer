@@ -604,7 +604,7 @@ function buildEmbeddedPackJs(packName, rawJs) {
     throw new Error(`[总装中止] ${packName}.js 国际化转换后存在语法错误: ${err.message}`);
   }
 
-  return `  // --- Embedded ${packName}.js ---\n${code.trim()}\n`;
+  return `${code.trim()}\n`;
 }
 
 function buildHostBridgeCss() {

@@ -26,7 +26,7 @@ jobs:
         shard: [1, 2, 3]
         os:
           - ubuntu-latest
-          - macos-15
+          - macos-latest
           - windows-latest
 
     steps:
@@ -63,13 +63,22 @@ jobs:
         if: matrix.shard == 1
         run: python -m unittest tests/attachment_scan_test.py
 
-      - name: Prepare verified Chrome Headless Shell and test prerequisites
+      - name: Use the system Chrome with Ubuntu's sandbox profile
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          command -v unzip
+          browser="$(command -v google-chrome)"
+          "$browser" --version
+          echo "AG_TEST_BROWSER_PATH=$browser" >> "$GITHUB_ENV"
+
+      - name: Prepare verified Chrome Headless Shell
+        if: runner.os != 'Linux'
         shell: python {0}
         run: |
           import hashlib, os, pathlib, subprocess
           version = "159.0.8154.112"
           platforms = {
-              ("Linux", "X64"): ("linux64", "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802"),
               ("macOS", "ARM64"): ("mac-arm64", "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54"),
               ("Windows", "X64"): ("win64", "7ad3b156ffc0c19e6cb6ecb2767c00b4d97496425d1792688e1a98bed58e8ccd"),
           }

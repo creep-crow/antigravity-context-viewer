@@ -167,7 +167,7 @@ async function launchHeadlessChrome(
       `--window-size=${viewport.width},${viewport.height}`,
       url
     ],
-    { stdio: 'ignore', env }
+    { stdio: 'ignore', env, windowsHide: true }
   );
 
   const deadline = Date.now() + 15000;
@@ -196,7 +196,19 @@ async function launchHeadlessChrome(
     deviceScaleFactor: viewport.deviceScaleFactor || 2,
     mobile: false
   });
-  await new Promise((r) => setTimeout(r, 200));
+  // The first CDP page may still be the blank document preceding the fixture.
+  while (
+    !(await cdp
+      .evaluate(
+        'location.origin === ' +
+          JSON.stringify(new URL(url).origin) +
+          ' && document.readyState === "complete"'
+      )
+      .catch(() => false))
+  ) {
+    if (Date.now() >= deadline) throw new Error('Timed out loading ' + url);
+    await new Promise((r) => setTimeout(r, 50));
+  }
 
   return {
     cdp,
@@ -1072,7 +1084,12 @@ test('v1.0.34 真实 Chromium 专项验收：项7零闪烁点按 + 项8模式感
       })();
     `);
 
-    await new Promise((r) => setTimeout(r, 180));
+    await require('./host-settings-browser-fixture').waitForPageReady(
+      cdp1,
+      `Boolean(document.querySelector('[data-testid="ag-context-meter-native-popover-entry"]') &&
+        document.querySelector('.ag-cp-pop-scroll .ag-cp-rows .ag-cp-row'))`,
+      8000
+    );
 
     const darkPopoverMetrics = await cdp1.evaluate(`
       (() => {

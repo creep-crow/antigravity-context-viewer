@@ -595,6 +595,10 @@ test(
 
       cdp = new CdpClient(targetPage.webSocketDebuggerUrl);
       await cdp.connect();
+      // These assertions measure the animated lens. The host may default to reduced motion.
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+      });
       await cdp.send('Runtime.enable');
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1440,
