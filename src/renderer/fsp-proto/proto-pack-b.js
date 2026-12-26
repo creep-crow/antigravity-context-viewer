@@ -769,12 +769,30 @@
 
   function detectTheme(el, opts) {
     if (opts && (opts.theme === 'light' || opts.theme === 'dark')) return opts.theme;
-    if (el && typeof el.closest === 'function') {
-      if (el.classList.contains('th-light') || el.closest('.th-light,[data-theme="light"],.fsp-light')) return 'light';
-      if (el.classList.contains('th-dark') || el.closest('.th-dark,[data-theme="dark"],.fsp-dark')) return 'dark';
+    if (el) {
+      const root = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+      const hostPt = root && root.host && typeof root.host.getAttribute === 'function'
+        ? root.host.getAttribute('data-panel-tone')
+        : null;
+      if (hostPt === 'light' || hostPt === 'dark') return hostPt;
+      if (typeof el.closest === 'function') {
+        const ptNode = el.closest('[data-panel-tone="light"],[data-panel-tone="dark"]');
+        if (ptNode) {
+          const pt = ptNode.getAttribute('data-panel-tone');
+          if (pt === 'light' || pt === 'dark') return pt;
+        }
+        if (el.classList.contains('th-light') || el.closest('.th-light,.fsp-light,[data-theme="light"]:not([data-panel-tone="dark"])')) return 'light';
+        if (el.classList.contains('th-dark') || el.closest('.th-dark,.fsp-dark,[data-theme="dark"]:not([data-panel-tone="light"])')) return 'dark';
+      }
+      if (root && root.host && typeof root.host.getAttribute === 'function') {
+        const hostDt = root.host.getAttribute('data-theme');
+        if (hostDt === 'light' || hostDt === 'dark') return hostDt;
+      }
     }
     if (typeof document !== 'undefined') {
       const b = document.body, d = document.documentElement;
+      const popTone = d && typeof d.getAttribute === 'function' ? d.getAttribute('data-ag-popover-tone') : null;
+      if (popTone === 'light' || popTone === 'dark') return popTone;
       if ((b && (b.classList.contains('th-light') || b.classList.contains('light') || b.dataset.theme === 'light'))
         || (d && (d.classList.contains('th-light') || d.dataset.theme === 'light'))) return 'light';
     }
@@ -2041,7 +2059,17 @@
       let fk = null;
       if (a && inst.el.contains(a) && !preserveSearchInput) {
         const at = ['data-a', 'data-vw', 'data-ly', 'data-sid', 'data-tg', 'data-q', 'data-tr'].find((k) => a.hasAttribute(k));
-        if (at) fk = { sel: at === 'data-tr' ? 'canvas[data-fsp-v="trace"]' : at === 'data-q' ? 'input[data-q]' : `${a.tagName.toLowerCase()}[${at}="${a.getAttribute(at)}"]`, caret: at === 'data-q' ? a.selectionStart : null };
+        if (at) {
+          fk = {
+            sel: at === 'data-tr' ? 'canvas[data-fsp-v="trace"]' : at === 'data-q' ? 'input[data-q]' : `${a.tagName.toLowerCase()}[${at}="${a.getAttribute(at)}"]`,
+            caret: at === 'data-q' ? a.selectionStart : null,
+            selStart: at === 'data-q' && typeof a.selectionStart === 'number' ? a.selectionStart : null,
+            selEnd: at === 'data-q' && typeof a.selectionEnd === 'number' ? a.selectionEnd : null,
+            selDir: at === 'data-q' ? (a.selectionDirection || 'none') : 'none',
+            scrollLeft: at === 'data-q' ? (Number(a.scrollLeft) || 0) : 0,
+            value: at === 'data-q' ? a.value : null
+          };
+        }
       }
       inst.tier = t;
       inst.el.classList.remove('t-XS', 't-C', 't-S', 't-L', 't-M', 't-XL', 't-FS', 'swap');
@@ -2113,7 +2141,19 @@
       }
       if (fk) {
         const e = inst.el.querySelector(fk.sel);
-        if (e) { e.focus({ preventScroll: true }); if (fk.caret != null && e.setSelectionRange) e.setSelectionRange(fk.caret, fk.caret); }
+        if (e) {
+          if (fk.value != null && e.tagName === 'INPUT' && e.value !== fk.value) {
+            e.value = fk.value;
+          }
+          e.focus({ preventScroll: true });
+          const startIdx = fk.selStart != null ? fk.selStart : fk.caret;
+          if (startIdx != null && e.setSelectionRange) {
+            try { e.setSelectionRange(startIdx, fk.selEnd ?? startIdx, fk.selDir || 'none'); } catch { }
+          }
+          if (fk.scrollLeft > 0) {
+            try { e.scrollLeft = fk.scrollLeft; } catch { }
+          }
+        }
       }
     }
 

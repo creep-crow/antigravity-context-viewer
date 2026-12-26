@@ -10909,11 +10909,15 @@
       let restoreSel = '';
       let inputSelStart = null;
       let inputSelEnd = null;
+      let inputSelDir = 'none';
+      let inputScrollLeft = 0;
       if (curActive && pop.contains?.(curActive)) {
         if (curActive.id === 'fsp-cpname') {
           restoreSel = '#fsp-cpname';
           if (typeof curActive.selectionStart === 'number') inputSelStart = curActive.selectionStart;
           if (typeof curActive.selectionEnd === 'number') inputSelEnd = curActive.selectionEnd;
+          inputSelDir = curActive.selectionDirection || 'none';
+          inputScrollLeft = Number(curActive.scrollLeft) || 0;
         } else if (curActive.dataset?.fspCtog) {
           restoreSel = `.fsp-ctoggle[data-fsp-ctog="${curActive.dataset.fspCtog}"]`;
         } else if (curActive.dataset?.fspCspan) {
@@ -10928,11 +10932,10 @@
 
       const spOpts = [[6, '1/4'], [8, '1/3'], [12, '1/2'], [14, '7/12'], [16, '2/3'], [24, tr('fsp.cust.fullWidth')]];
       const dragTip = tr('fsp.cust.dragTip');
-      let html = `<div class="fsp-chd"><b>${escHtml(tr('fsp.cust.title'))}</b><button type="button" class="fsp-gbtn" data-fsp-act="closecust">${escHtml(tr('fsp.close'))} ×</button></div>`;
-      html += `<div class="fsp-csub">${escHtml(tr('fsp.cust.desc'))}</div><div class="fsp-clist">`;
+      let listInnerHtml = '';
       st.cardsCfg.forEach((c, idx) => {
         const effSp = st.lastBoxes[c.id]?.sp24 || c.span24;
-        html += `<div class="fsp-crow${c.vis ? ' fsp-lit' : ' fsp-off'}" data-fsp-cid="${escHtml(c.id)}" data-fsp-cidx="${idx}">`
+        listInnerHtml += `<div class="fsp-crow${c.vis ? ' fsp-lit' : ' fsp-off'}" data-fsp-cid="${escHtml(c.id)}" data-fsp-cidx="${idx}">`
           + `<div class="fsp-crow-main">`
           + `<span class="fsp-cdrag" data-fsp-cdrag="${escHtml(c.id)}" title="${escHtml(dragTip !== 'fsp.cust.dragTip' ? dragTip : '')}" aria-hidden="true">⠿</span>`
           + `<button type="button" class="fsp-ctoggle${c.vis ? ' fsp-on' : ''}" data-fsp-ctog="${escHtml(c.id)}" role="switch" aria-checked="${c.vis ? 'true' : 'false'}">`
@@ -10944,16 +10947,38 @@
           }).join('')}</div>`
           + `</div>`;
       });
-      html += `</div><div class="fsp-csave"><input id="fsp-cpname" type="text" placeholder="${escHtml(tr('fsp.cust.savePh'))}" aria-label="${escHtml(tr('fsp.cust.savePh'))}" maxlength="32" value="${escHtml(prevInputVal)}"><button type="button" data-fsp-act="savepreset">${escHtml(tr('fsp.cust.saveBtn'))}</button></div>`;
       const restoreBuiltinTxt = tr('fsp.preset.restoreBuiltin');
       const hasDeletedBuiltin = Array.isArray(st.deletedBuiltinPresets) && st.deletedBuiltinPresets.length > 0;
-      html += `<div class="fsp-cacts">`
-        + `<button type="button" data-fsp-act="selall12">${escHtml(tr('fsp.cust.all12'))}</button>`
+      const actsInnerHtml = `<button type="button" data-fsp-act="selall12">${escHtml(tr('fsp.cust.all12'))}</button>`
         + `<button type="button" data-fsp-act="selnone">${escHtml(tr('fsp.cust.selectNone'))}</button>`
         + `<button type="button" data-fsp-act="only3">${escHtml(tr('fsp.cust.only3'))}</button>`
         + `<button type="button" data-fsp-act="resetpreset">${escHtml(tr('fsp.preset.reset'))}</button>`
-        + `<button type="button" class="${hasDeletedBuiltin ? 'fsp-act-hi' : ''}" data-fsp-act="restorebuiltin">${escHtml(restoreBuiltinTxt)}</button>`
-        + `</div>`;
+        + `<button type="button" class="${hasDeletedBuiltin ? 'fsp-act-hi' : ''}" data-fsp-act="restorebuiltin">${escHtml(restoreBuiltinTxt)}</button>`;
+
+      const existingListEl = pop.querySelector('.fsp-clist');
+      if (restoreSel === '#fsp-cpname' && prevInputEl && existingListEl) {
+        const hdTitle = pop.querySelector('.fsp-chd b');
+        if (hdTitle) hdTitle.textContent = tr('fsp.cust.title');
+        const hdClose = pop.querySelector('.fsp-chd [data-fsp-act="closecust"]');
+        if (hdClose) hdClose.textContent = `${tr('fsp.close')} ×`;
+        const subEl = pop.querySelector('.fsp-csub');
+        if (subEl) subEl.textContent = tr('fsp.cust.desc');
+        existingListEl.innerHTML = listInnerHtml;
+        if (prevListScroll > 0) existingListEl.scrollTop = prevListScroll;
+        const savePh = tr('fsp.cust.savePh');
+        prevInputEl.setAttribute('placeholder', savePh);
+        prevInputEl.setAttribute('aria-label', savePh);
+        const saveBtn = pop.querySelector('.fsp-csave [data-fsp-act="savepreset"]');
+        if (saveBtn) saveBtn.textContent = tr('fsp.cust.saveBtn');
+        const actsEl = pop.querySelector('.fsp-cacts');
+        if (actsEl) actsEl.innerHTML = actsInnerHtml;
+        return;
+      }
+
+      let html = `<div class="fsp-chd"><b>${escHtml(tr('fsp.cust.title'))}</b><button type="button" class="fsp-gbtn" data-fsp-act="closecust">${escHtml(tr('fsp.close'))} ×</button></div>`;
+      html += `<div class="fsp-csub">${escHtml(tr('fsp.cust.desc'))}</div><div class="fsp-clist">${listInnerHtml}</div>`;
+      html += `<div class="fsp-csave"><input id="fsp-cpname" type="text" placeholder="${escHtml(tr('fsp.cust.savePh'))}" aria-label="${escHtml(tr('fsp.cust.savePh'))}" maxlength="32" value="${escHtml(prevInputVal)}"><button type="button" data-fsp-act="savepreset">${escHtml(tr('fsp.cust.saveBtn'))}</button></div>`;
+      html += `<div class="fsp-cacts">${actsInnerHtml}</div>`;
       pop.innerHTML = html;
       const listEl = pop.querySelector('.fsp-clist');
       if (listEl && prevListScroll > 0) listEl.scrollTop = prevListScroll;
@@ -10962,7 +10987,10 @@
         if (nextFocusEl) {
           try { nextFocusEl.focus?.({ preventScroll: true }); } catch { }
           if (restoreSel === '#fsp-cpname' && inputSelStart != null && inputSelEnd != null && typeof nextFocusEl.setSelectionRange === 'function') {
-            try { nextFocusEl.setSelectionRange(inputSelStart, inputSelEnd); } catch { }
+            try { nextFocusEl.setSelectionRange(inputSelStart, inputSelEnd, inputSelDir || 'none'); } catch { }
+          }
+          if (restoreSel === '#fsp-cpname' && inputScrollLeft > 0) {
+            try { nextFocusEl.scrollLeft = inputScrollLeft; } catch { }
           }
         }
       }
@@ -16868,7 +16896,81 @@
       return true;
     }
 
+    function captureFspActiveInputFocus() {
+      const sr = getShadowRoot();
+      const active = sr?.activeElement || (typeof document !== 'undefined' ? document.activeElement : null);
+      if (!active || active.nodeType !== 1) return null;
+      const tag = String(active.tagName || '').toUpperCase();
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') return null;
+      const rootEl = qs('#fsp-root');
+      const popEl = qs('#fsp-custpop');
+      const inScope = Boolean((rootEl && rootEl.contains?.(active)) || (popEl && popEl.contains?.(active)));
+      if (!inScope) return null;
+      const cardEl = active.closest ? active.closest('[data-fsp-id]') : null;
+      let selector = '';
+      if (active.id) {
+        selector = `#${active.id}`;
+      } else if (active.hasAttribute?.('data-q')) {
+        const cardId = cardEl?.getAttribute?.('data-fsp-id') || '';
+        selector = cardId ? `[data-fsp-id="${cardId}"] input[data-q]` : 'input[data-q]';
+      } else if (active.getAttribute?.('data-testid')) {
+        selector = `[data-testid="${active.getAttribute('data-testid')}"]`;
+      }
+      if (!selector) return null;
+      let selStart = null;
+      let selEnd = null;
+      let selDir = 'none';
+      try {
+        if (typeof active.selectionStart === 'number') {
+          selStart = active.selectionStart;
+          selEnd = active.selectionEnd;
+          selDir = active.selectionDirection || 'none';
+        }
+      } catch { }
+      return {
+        node: active,
+        selector,
+        value: String(active.value ?? ''),
+        selStart,
+        selEnd,
+        selDir,
+        scrollLeft: Number(active.scrollLeft) || 0,
+        scrollTop: Number(active.scrollTop) || 0
+      };
+    }
+
+    function restoreFspActiveInputFocus(snap) {
+      if (!snap || !snap.selector) return;
+      const sr = getShadowRoot();
+      const curActive = sr?.activeElement || (typeof document !== 'undefined' ? document.activeElement : null);
+      const target = (snap.node && snap.node.isConnected)
+        ? snap.node
+        : (qs(snap.selector) || null);
+      if (!target || typeof target.focus !== 'function') return;
+      const sameNodeAndFocused = Boolean(target === snap.node && curActive === target);
+      if (!sameNodeAndFocused) {
+        if (target.value !== snap.value) target.value = snap.value;
+        try { target.focus({ preventScroll: true }); } catch { try { target.focus(); } catch { } }
+      }
+      if (snap.selStart !== null && typeof target.setSelectionRange === 'function') {
+        const needSel = !sameNodeAndFocused
+          || target.selectionStart !== snap.selStart
+          || target.selectionEnd !== (snap.selEnd ?? snap.selStart)
+          || (target.selectionDirection || 'none') !== (snap.selDir || 'none');
+        if (needSel) {
+          try { target.setSelectionRange(snap.selStart, snap.selEnd ?? snap.selStart, snap.selDir || 'none'); } catch { }
+        }
+      }
+      if (snap.scrollLeft > 0 && target.scrollLeft !== snap.scrollLeft) {
+        try { target.scrollLeft = snap.scrollLeft; } catch { }
+      }
+      if (snap.scrollTop > 0 && target.scrollTop !== snap.scrollTop) {
+        try { target.scrollTop = snap.scrollTop; } catch { }
+      }
+    }
+
     function refreshI18nAndTheme() {
+      const focusSnap = captureFspActiveInputFocus();
       st.themePerfStats.refreshI18nCalls += 1;
       st.themePaletteRev += 1;
       livePaletteCacheKey = '';
@@ -16912,6 +17014,7 @@
         if (elLazy) renderLazyPlaceholder(elLazy, cid);
       }
       layout(true);
+      if (focusSnap) restoreFspActiveInputFocus(focusSnap);
     }
 
     function openInjectedItemPreview(item) {
@@ -22222,12 +22325,30 @@
 
   function detectTheme(el, opts) {
     if (opts && (opts.theme === 'light' || opts.theme === 'dark')) return opts.theme;
-    if (el && typeof el.closest === 'function') {
-      if (el.classList.contains('th-light') || el.closest('.th-light,[data-theme="light"],.fsp-light')) return 'light';
-      if (el.classList.contains('th-dark') || el.closest('.th-dark,[data-theme="dark"],.fsp-dark')) return 'dark';
+    if (el) {
+      const root = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+      const hostPt = root && root.host && typeof root.host.getAttribute === 'function'
+        ? root.host.getAttribute('data-panel-tone')
+        : null;
+      if (hostPt === 'light' || hostPt === 'dark') return hostPt;
+      if (typeof el.closest === 'function') {
+        const ptNode = el.closest('[data-panel-tone="light"],[data-panel-tone="dark"]');
+        if (ptNode) {
+          const pt = ptNode.getAttribute('data-panel-tone');
+          if (pt === 'light' || pt === 'dark') return pt;
+        }
+        if (el.classList.contains('th-light') || el.closest('.th-light,.fsp-light,[data-theme="light"]:not([data-panel-tone="dark"])')) return 'light';
+        if (el.classList.contains('th-dark') || el.closest('.th-dark,.fsp-dark,[data-theme="dark"]:not([data-panel-tone="light"])')) return 'dark';
+      }
+      if (root && root.host && typeof root.host.getAttribute === 'function') {
+        const hostDt = root.host.getAttribute('data-theme');
+        if (hostDt === 'light' || hostDt === 'dark') return hostDt;
+      }
     }
     if (typeof document !== 'undefined') {
       const b = document.body, d = document.documentElement;
+      const popTone = d && typeof d.getAttribute === 'function' ? d.getAttribute('data-ag-popover-tone') : null;
+      if (popTone === 'light' || popTone === 'dark') return popTone;
       if ((b && (b.classList.contains('th-light') || b.classList.contains('light') || b.dataset.theme === 'light'))
         || (d && (d.classList.contains('th-light') || d.dataset.theme === 'light'))) return 'light';
     }
@@ -23494,7 +23615,17 @@
       let fk = null;
       if (a && inst.el.contains(a) && !preserveSearchInput) {
         const at = ['data-a', 'data-vw', 'data-ly', 'data-sid', 'data-tg', 'data-q', 'data-tr'].find((k) => a.hasAttribute(k));
-        if (at) fk = { sel: at === 'data-tr' ? 'canvas[data-fsp-v="trace"]' : at === 'data-q' ? 'input[data-q]' : `${a.tagName.toLowerCase()}[${at}="${a.getAttribute(at)}"]`, caret: at === 'data-q' ? a.selectionStart : null };
+        if (at) {
+          fk = {
+            sel: at === 'data-tr' ? 'canvas[data-fsp-v="trace"]' : at === 'data-q' ? 'input[data-q]' : `${a.tagName.toLowerCase()}[${at}="${a.getAttribute(at)}"]`,
+            caret: at === 'data-q' ? a.selectionStart : null,
+            selStart: at === 'data-q' && typeof a.selectionStart === 'number' ? a.selectionStart : null,
+            selEnd: at === 'data-q' && typeof a.selectionEnd === 'number' ? a.selectionEnd : null,
+            selDir: at === 'data-q' ? (a.selectionDirection || 'none') : 'none',
+            scrollLeft: at === 'data-q' ? (Number(a.scrollLeft) || 0) : 0,
+            value: at === 'data-q' ? a.value : null
+          };
+        }
       }
       inst.tier = t;
       inst.el.classList.remove('t-XS', 't-C', 't-S', 't-L', 't-M', 't-XL', 't-FS', 'swap');
@@ -23566,7 +23697,19 @@
       }
       if (fk) {
         const e = inst.el.querySelector(fk.sel);
-        if (e) { e.focus({ preventScroll: true }); if (fk.caret != null && e.setSelectionRange) e.setSelectionRange(fk.caret, fk.caret); }
+        if (e) {
+          if (fk.value != null && e.tagName === 'INPUT' && e.value !== fk.value) {
+            e.value = fk.value;
+          }
+          e.focus({ preventScroll: true });
+          const startIdx = fk.selStart != null ? fk.selStart : fk.caret;
+          if (startIdx != null && e.setSelectionRange) {
+            try { e.setSelectionRange(startIdx, fk.selEnd ?? startIdx, fk.selDir || 'none'); } catch { }
+          }
+          if (fk.scrollLeft > 0) {
+            try { e.scrollLeft = fk.scrollLeft; } catch { }
+          }
+        }
       }
     }
 
@@ -27973,8 +28116,32 @@
 
   function detectTheme(el, opts) {
     if (opts && (opts.theme === 'light' || opts.theme === 'dark')) return opts.theme;
-    if (el && el.closest && el.closest('.th-light, .fsp-light, [data-theme="light"]')) return 'light';
-    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('th-light')) return 'light';
+    if (el) {
+      const root = typeof el.getRootNode === 'function' ? el.getRootNode() : null;
+      const hostPt = root && root.host && typeof root.host.getAttribute === 'function'
+        ? root.host.getAttribute('data-panel-tone')
+        : null;
+      if (hostPt === 'light' || hostPt === 'dark') return hostPt;
+      if (typeof el.closest === 'function') {
+        const ptNode = el.closest('[data-panel-tone="light"],[data-panel-tone="dark"]');
+        if (ptNode) {
+          const pt = ptNode.getAttribute('data-panel-tone');
+          if (pt === 'light' || pt === 'dark') return pt;
+        }
+        if (el.closest('.th-light, .fsp-light, [data-theme="light"]:not([data-panel-tone="dark"])')) return 'light';
+        if (el.closest('.th-dark, .fsp-dark, [data-theme="dark"]:not([data-panel-tone="light"])')) return 'dark';
+      }
+      if (root && root.host && typeof root.host.getAttribute === 'function') {
+        const hostDt = root.host.getAttribute('data-theme');
+        if (hostDt === 'light' || hostDt === 'dark') return hostDt;
+      }
+    }
+    if (typeof document !== 'undefined') {
+      const d = document.documentElement;
+      const popTone = d && typeof d.getAttribute === 'function' ? d.getAttribute('data-ag-popover-tone') : null;
+      if (popTone === 'light' || popTone === 'dark') return popTone;
+      if (document.body && document.body.classList.contains('th-light')) return 'light';
+    }
     return 'dark';
   }
 

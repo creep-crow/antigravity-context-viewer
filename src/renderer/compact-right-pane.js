@@ -3930,20 +3930,23 @@
     #${COMPACT_ROOT_ID} {
       --ag-cp-bg: transparent;
       --ag-cp-card-bg: var(--ag-panel-card, var(--ag-host-card, #1e1e20));
-      --ag-cp-hover: color-mix(in srgb, var(--ag-cp-text) 6%, transparent);
-      --ag-cp-line: var(--ag-host-border, rgba(255, 255, 255, 0.085));
+      --ag-cp-text: var(--foreground, #efefef);
+      --ag-cp-sub: color-mix(in srgb, var(--ag-cp-text) 82%, transparent);
+      --ag-cp-muted: color-mix(in srgb, var(--ag-cp-text) 68%, transparent);
+      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-text) 60%, transparent);
+      --ag-cp-hover: color-mix(in srgb, var(--ag-cp-text) 7%, transparent);
+      --ag-cp-line: color-mix(in srgb, var(--ag-cp-text) 14%, transparent);
       --ag-cp-track: color-mix(in srgb, var(--ag-cp-text) 12%, transparent);
-      --ag-cp-text: var(--ag-host-fg, var(--foreground, #efefef));
-      --ag-cp-sub: var(--ag-host-fg-secondary, #c8c8ce);
-      --ag-cp-muted: var(--ag-host-fg-muted, #9b9ba3);
-      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-muted) 78%, transparent);
-      --ag-cp-accent: var(--ag-host-accent, var(--primary, #338ced));
-      --ag-cp-ok: #2fbf71;
-      --ag-cp-warn: #e0a028;
-      --ag-cp-bad: #e5534b;
+      --ag-cp-accent: #60a5fa;
+      --ag-cp-ok: #34d399;
+      --ag-cp-warn: #f5b942;
+      --ag-cp-bad: #f87171;
       --ag-cp-menu-bg: var(--ag-panel-popover-bg, var(--ag-panel-elevated, var(--ag-host-surface-elevated, var(--ag-host-card, #262628))));
-      --ag-cp-menu-border: var(--ag-host-border, rgba(255, 255, 255, 0.11));
-      --ag-cp-menu-active: color-mix(in srgb, var(--ag-cp-text) 11%, transparent);
+      --ag-cp-menu-fg: var(--ag-panel-popover-fg, var(--ag-host-fg, var(--ag-cp-text)));
+      --ag-cp-menu-sub: var(--ag-panel-popover-fg-secondary, var(--ag-host-fg-secondary, var(--ag-cp-sub)));
+      --ag-cp-menu-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, var(--ag-cp-muted)));
+      --ag-cp-menu-border: var(--ag-host-border, rgba(255, 255, 255, 0.14));
+      --ag-cp-menu-active: color-mix(in srgb, var(--ag-cp-menu-fg) 11%, transparent);
       --ag-cp-menu-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
       --ag-cp-ac-pill-bg: color-mix(in srgb, var(--ag-cp-text) 8%, transparent);
       --ag-cp-ac-pill-hover: color-mix(in srgb, var(--ag-cp-text) 14%, transparent);
@@ -3969,29 +3972,35 @@
       user-select: text;
     }
     #${COMPACT_ROOT_ID}[data-card-layout="true"] {
+      --ag-cp-text: var(--ag-host-fg, var(--foreground, #efefef));
+      --ag-cp-sub: var(--ag-host-fg-secondary, color-mix(in srgb, var(--ag-cp-text) 82%, transparent));
+      --ag-cp-muted: var(--ag-host-fg-muted, color-mix(in srgb, var(--ag-cp-text) 68%, transparent));
+      --ag-cp-line: var(--ag-host-border, color-mix(in srgb, var(--ag-cp-text) 14%, transparent));
       background: var(--ag-cp-card-bg);
       border: 1px solid var(--ag-cp-line);
       border-radius: 14px;
       padding: 12px 12px 10px;
       flex-shrink: 0;
     }
-    #${COMPACT_ROOT_ID}[data-theme="light"]:not([data-panel-tone="dark"]),
-    #${COMPACT_ROOT_ID}[data-panel-tone="light"] {
+    #${COMPACT_ROOT_ID}[data-theme="light"] {
       --ag-cp-card-bg: var(--ag-panel-card, var(--ag-host-card, #ffffff));
+      --ag-cp-text: var(--foreground, #18181b);
+      --ag-cp-sub: color-mix(in srgb, var(--ag-cp-text) 82%, transparent);
+      --ag-cp-muted: color-mix(in srgb, var(--ag-cp-text) 68%, transparent);
+      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-text) 64%, transparent);
       --ag-cp-hover: color-mix(in srgb, var(--ag-cp-text) 6%, transparent);
-      --ag-cp-line: var(--ag-host-border, rgba(24, 24, 27, 0.11));
+      --ag-cp-line: color-mix(in srgb, var(--ag-cp-text) 13%, transparent);
       --ag-cp-track: color-mix(in srgb, var(--ag-cp-text) 10%, transparent);
-      --ag-cp-text: var(--ag-host-fg, var(--foreground, #18181b));
-      --ag-cp-sub: var(--ag-host-fg-secondary, #3f3f46);
-      --ag-cp-muted: var(--ag-host-fg-muted, #63636e);
-      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-muted) 80%, transparent);
-      --ag-cp-accent: var(--ag-host-accent, var(--primary, #2563eb));
-      --ag-cp-ok: #15803d;
+      --ag-cp-accent: #1d4ed8;
+      --ag-cp-ok: #15703a;
       --ag-cp-warn: #b45309;
-      --ag-cp-bad: #dc2626;
+      --ag-cp-bad: #b91c1c;
       --ag-cp-menu-bg: var(--ag-panel-popover-bg, var(--ag-panel-elevated, var(--ag-host-surface-elevated, var(--ag-host-card, #ffffff))));
-      --ag-cp-menu-border: var(--ag-host-border, rgba(24, 24, 27, 0.12));
-      --ag-cp-menu-active: color-mix(in srgb, var(--ag-cp-text) 8%, transparent);
+      --ag-cp-menu-fg: var(--ag-panel-popover-fg, var(--ag-host-fg, var(--ag-cp-text)));
+      --ag-cp-menu-sub: var(--ag-panel-popover-fg-secondary, var(--ag-host-fg-secondary, var(--ag-cp-sub)));
+      --ag-cp-menu-muted: var(--ag-panel-popover-fg-muted, var(--ag-host-fg-muted, var(--ag-cp-muted)));
+      --ag-cp-menu-border: var(--ag-host-border, rgba(24, 24, 27, 0.14));
+      --ag-cp-menu-active: color-mix(in srgb, var(--ag-cp-menu-fg) 8%, transparent);
       --ag-cp-menu-shadow: 0 10px 26px rgba(24, 24, 27, 0.14);
       --ag-cp-ac-pill-bg: color-mix(in srgb, var(--ag-cp-text) 6%, transparent);
       --ag-cp-ac-pill-hover: color-mix(in srgb, var(--ag-cp-text) 11%, transparent);
@@ -4113,6 +4122,11 @@
       min-width: 0;
     }
     #${COMPACT_ROOT_ID} .ag-cp-menu {
+      --ag-cp-text: var(--ag-cp-menu-fg);
+      --ag-cp-sub: var(--ag-cp-menu-sub);
+      --ag-cp-muted: var(--ag-cp-menu-muted);
+      --ag-cp-line: var(--ag-cp-menu-border);
+      --ag-cp-hover: color-mix(in srgb, var(--ag-cp-menu-fg) 8%, transparent);
       position: absolute;
       top: calc(100% + 4px);
       left: 0;
@@ -4120,6 +4134,7 @@
       padding: 4px;
       border-radius: 9px;
       background: var(--ag-cp-menu-bg);
+      color: var(--ag-cp-menu-fg);
       border: 1px solid var(--ag-cp-menu-border);
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
       z-index: 30;
@@ -4453,17 +4468,17 @@
       transform: scale(0.95) translateY(0.5px);
     }
     [data-ag-native-popover-compact="true"] {
+      --ag-cp-text: var(--foreground, #f4f4f5);
+      --ag-cp-sub: color-mix(in srgb, var(--ag-cp-text) 82%, transparent);
+      --ag-cp-muted: color-mix(in srgb, var(--ag-cp-text) 68%, transparent);
+      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-text) 60%, transparent);
       --ag-cp-hover: color-mix(in srgb, var(--ag-cp-text) 6%, transparent);
-      --ag-cp-line: var(--ag-host-border, rgba(255, 255, 255, 0.08));
+      --ag-cp-line: color-mix(in srgb, var(--ag-cp-text) 12%, transparent);
       --ag-cp-track: color-mix(in srgb, var(--ag-cp-text) 10%, transparent);
-      --ag-cp-text: var(--ag-host-fg, var(--foreground, #f4f4f5));
-      --ag-cp-sub: var(--ag-host-fg-secondary, var(--foreground, rgba(244, 244, 245, 0.9)));
-      --ag-cp-muted: var(--ag-host-fg-muted, var(--muted-foreground, #a1a1aa));
-      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-muted) 78%, transparent);
-      --ag-cp-accent: #338ced;
-      --ag-cp-ok: #2fbf71;
-      --ag-cp-warn: #e0a028;
-      --ag-cp-bad: #e5534b;
+      --ag-cp-accent: #60a5fa;
+      --ag-cp-ok: #34d399;
+      --ag-cp-warn: #f5b942;
+      --ag-cp-bad: #f87171;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -4484,17 +4499,17 @@
       border-bottom: 1px solid var(--ag-cp-line);
     }
     [data-ag-native-popover-compact="true"][data-theme="light"] {
+      --ag-cp-text: var(--foreground, #18181b);
+      --ag-cp-sub: color-mix(in srgb, var(--ag-cp-text) 82%, transparent);
+      --ag-cp-muted: color-mix(in srgb, var(--ag-cp-text) 68%, transparent);
+      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-text) 64%, transparent);
       --ag-cp-hover: color-mix(in srgb, var(--ag-cp-text) 5.5%, transparent);
-      --ag-cp-line: var(--ag-host-border, rgba(24, 24, 27, 0.09));
+      --ag-cp-line: color-mix(in srgb, var(--ag-cp-text) 12%, transparent);
       --ag-cp-track: color-mix(in srgb, var(--ag-cp-text) 8%, transparent);
-      --ag-cp-text: var(--ag-host-fg, var(--foreground, #18181b));
-      --ag-cp-sub: var(--ag-host-fg-secondary, var(--foreground, rgba(24, 24, 27, 0.88)));
-      --ag-cp-muted: var(--ag-host-fg-muted, var(--muted-foreground, #71717a));
-      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-muted) 80%, transparent);
-      --ag-cp-accent: #2563eb;
-      --ag-cp-ok: #15803d;
+      --ag-cp-accent: #1d4ed8;
+      --ag-cp-ok: #15703a;
       --ag-cp-warn: #b45309;
-      --ag-cp-bad: #dc2626;
+      --ag-cp-bad: #b91c1c;
     }
     [data-ag-native-popover-compact="true"] .ag-cp-usage {
       display: flex;
@@ -5197,6 +5212,10 @@
       color: #B45309;
     }
     #${COMPACT_ROOT_ID} .ag-cp-q-tip {
+      --ag-cp-text: var(--ag-cp-menu-fg);
+      --ag-cp-sub: var(--ag-cp-menu-sub);
+      --ag-cp-muted: var(--ag-cp-menu-muted);
+      --ag-cp-line: var(--ag-cp-menu-border);
       position: absolute;
       left: 0;
       right: 0;
@@ -5207,7 +5226,7 @@
       border: 1px solid var(--ag-cp-menu-border);
       background: var(--ag-cp-menu-bg);
       box-shadow: var(--ag-cp-menu-shadow);
-      color: var(--ag-cp-text);
+      color: var(--ag-cp-menu-fg);
       font-size: 10.8px;
       line-height: 1.45;
       opacity: 0;
@@ -5228,23 +5247,28 @@
     #${COMPACT_ROOT_ID} .ag-cp-q-tip-title {
       font-size: 10.2px;
       font-weight: 450;
-      color: var(--ag-cp-muted);
+      color: var(--ag-cp-menu-muted);
       margin-bottom: 3px;
     }
     #${COMPACT_ROOT_ID} .ag-cp-q-tip-summary {
       font-size: 11px;
       font-weight: 450;
-      color: var(--ag-cp-text);
+      color: var(--ag-cp-menu-fg);
       margin-bottom: 5px;
     }
     #${COMPACT_ROOT_ID} .ag-cp-q-tip-summary.is-over-pace {
       color: #FBBF24;
     }
-    #${COMPACT_ROOT_ID}[data-theme="light"] .ag-cp-q-tip-summary.is-over-pace {
+    html[data-ag-popover-tone="light"] #${COMPACT_ROOT_ID} .ag-cp-q-tip-summary.is-over-pace,
+    html:not([data-ag-popover-tone="dark"]) #${COMPACT_ROOT_ID}[data-theme="light"] .ag-cp-q-tip-summary.is-over-pace {
       color: #B45309;
     }
     #${COMPACT_ROOT_ID} .ag-cp-q-tip-summary.is-exhausted {
-      color: var(--ag-cp-bad);
+      color: #f87171;
+    }
+    html[data-ag-popover-tone="light"] #${COMPACT_ROOT_ID} .ag-cp-q-tip-summary.is-exhausted,
+    html:not([data-ag-popover-tone="dark"]) #${COMPACT_ROOT_ID}[data-theme="light"] .ag-cp-q-tip-summary.is-exhausted {
+      color: #b91c1c;
     }
     #${COMPACT_ROOT_ID} .ag-cp-q-tip-rows {
       display: flex;
@@ -5580,7 +5604,7 @@
       gap: 4px;
       height: 23px;
       padding: 0 8px;
-      border: 1px solid var(--ag-cp-menu-border);
+      border: 1px solid var(--ag-cp-line);
       border-radius: 6px;
       background: var(--ag-cp-hover);
       color: var(--ag-cp-text);
@@ -5625,6 +5649,12 @@
       }
     }
     #${COMPACT_ROOT_ID} .ag-cp-ac-menu {
+      --ag-cp-text: var(--ag-cp-menu-fg);
+      --ag-cp-sub: var(--ag-cp-menu-sub);
+      --ag-cp-muted: var(--ag-cp-menu-muted);
+      --ag-cp-faint: color-mix(in srgb, var(--ag-cp-menu-muted) 88%, transparent);
+      --ag-cp-line: var(--ag-cp-menu-border);
+      --ag-cp-hover: color-mix(in srgb, var(--ag-cp-menu-fg) 8%, transparent);
       position: absolute;
       right: 0;
       top: 31px;
@@ -5636,6 +5666,7 @@
       border-radius: 12px;
       border: 1px solid var(--ag-cp-menu-border);
       background: var(--ag-cp-menu-bg);
+      color: var(--ag-cp-menu-fg);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.46);
       display: flex;
       flex-direction: column;
@@ -5905,7 +5936,7 @@
       padding: 8px;
       border-radius: 8px;
       border: 1px solid var(--ag-cp-line);
-      background: var(--ag-cp-card-bg);
+      background: color-mix(in srgb, var(--ag-cp-text) 4.5%, transparent);
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -6027,7 +6058,11 @@
       border-radius: 4px;
       letter-spacing: 0.02em;
       font-variant-numeric: tabular-nums;
-      background: rgba(148, 163, 184, 0.14);
+      background: color-mix(in srgb, var(--ag-cp-text) 11%, transparent);
+      color: var(--ag-cp-sub);
+    }
+    #${COMPACT_ROOT_ID}[data-theme="light"] .ag-cp-kx-badge {
+      background: color-mix(in srgb, var(--ag-cp-text) 8%, transparent);
       color: var(--ag-cp-sub);
     }
     #${COMPACT_ROOT_ID} .ag-cp-kx-summary {
@@ -7279,8 +7314,16 @@
     let acMenuOpen = false;
     let acCustomEditing = false;
     let acCustomComposing = false;
+    let acCustomDraftRaw = null;
     let ctxLenExpanded = false;
     let ctxLenDraft = null;
+    let ctxLenDraftRaw = null;
+    let ctxLenComposing = false;
+    let lastRenderedSessionId = '';
+    let lastRenderedLang = '';
+    let lastRenderedContextCollapsed = false;
+    let lastRenderedAcCustomEditing = false;
+    let lastRenderedCtxLenExpanded = false;
     let quotaCollapsed = false;
     let kernelXrayExpanded = false;
     let kernelXrayTickTimer = null;
@@ -8749,8 +8792,9 @@
         acMenuOpen = false;
         acCustomEditing = false;
         acCustomComposing = false;
+        acCustomDraftRaw = null;
         if (wasCustom) {
-          render(lastContextModel, lastQuotaModel, { force: true });
+          render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
           const nextAcBtn = rootEl.querySelector?.('[data-testid="ag-compact-autocompact-trigger"]');
           if (nextAcBtn) {
             try { nextAcBtn.focus({ preventScroll: true }); } catch { try { nextAcBtn.focus(); } catch { } }
@@ -9361,10 +9405,46 @@
           setAttrIfChanged(rootEl, 'data-wide', measuredPaneWidth >= 420 ? 'true' : 'false');
         } catch { }
       }
+      const activeEl = doc?.activeElement || null;
+      const activeTag = String(activeEl?.tagName || '').toUpperCase();
+      const isFocusedTextInput = Boolean(
+        rootEl.childElementCount > 0
+        && activeEl
+        && (activeTag === 'INPUT' || activeTag === 'TEXTAREA')
+        && typeof rootEl.contains === 'function'
+        && rootEl.contains(activeEl)
+      );
+      const nextSessionId = String(ctxModel?.sessionId || '');
+      const sameSessionForFocus = !lastRenderedSessionId || !nextSessionId || lastRenderedSessionId === nextSessionId;
+      let focusedInputSnap = null;
+      if (isFocusedTextInput) {
+        let selStart = null;
+        let selEnd = null;
+        let selDir = 'none';
+        try {
+          if (typeof activeEl.selectionStart === 'number') {
+            selStart = activeEl.selectionStart;
+            selEnd = activeEl.selectionEnd;
+            selDir = activeEl.selectionDirection || 'none';
+          }
+        } catch { }
+        focusedInputSnap = {
+          testId: activeEl.getAttribute?.('data-testid') || '',
+          value: String(activeEl.value ?? ''),
+          selStart,
+          selEnd,
+          selDir,
+          scrollLeft: Number(activeEl.scrollLeft) || 0,
+          scrollTop: Number(activeEl.scrollTop) || 0
+        };
+        if (focusedInputSnap.testId === 'ag-compact-ctxlen-input') {
+          ctxLenDraftRaw = focusedInputSnap.value;
+        } else if (focusedInputSnap.testId === 'ag-compact-autocompact-input') {
+          acCustomDraftRaw = focusedInputSnap.value;
+        }
+      }
       if (!renderOpts.force && rootEl.childElementCount > 0) {
-        const activeEl = doc?.activeElement || null;
-        const activeTag = String(activeEl?.tagName || '').toUpperCase();
-        if (activeEl && (activeTag === 'INPUT' || activeTag === 'TEXTAREA') && typeof rootEl.contains === 'function' && rootEl.contains(activeEl)) {
+        if (isFocusedTextInput) {
           syncCooldownTickTimer(qModel);
           syncCacheWarmthTickTimer(ctxModel);
           return { mounted: true, rendered: false, skipped: true, reason: 'input_focused' };
@@ -9379,6 +9459,42 @@
       const existingPartTop = !activeViewer ? (rootEl.querySelector?.('[data-testid="ag-compact-part-top"]') || null) : null;
       const existingPartBottom = !activeViewer ? (rootEl.querySelector?.('[data-testid="ag-compact-part-bottom"]') || null) : null;
       const hasExistingViewer = Boolean(rootEl.querySelector?.('[data-testid="ag-compact-file-viewer"]'));
+      const structuralControlChanged = Boolean(
+        renderOpts._userAction
+        || (lastRenderedLang && lastRenderedLang !== lang)
+        || lastRenderedContextCollapsed !== contextCollapsed
+        || lastRenderedAcCustomEditing !== acCustomEditing
+        || lastRenderedCtxLenExpanded !== ctxLenExpanded
+        || Boolean(activeViewer)
+      );
+      const isComposingFocusedInput = Boolean(
+        isFocusedTextInput
+        && (
+          (focusedInputSnap?.testId === 'ag-compact-autocompact-input' && acCustomComposing)
+          || (focusedInputSnap?.testId === 'ag-compact-ctxlen-input' && ctxLenComposing)
+        )
+      );
+      const protectFocusedInputInPlace = Boolean(
+        isFocusedTextInput
+        && sameSessionForFocus
+        && (!structuralControlChanged || isComposingFocusedInput)
+      );
+      const focusedInExistingTop = Boolean(
+        protectFocusedInputInPlace
+        && existingPartTop
+        && existingPartTop.contains?.(activeEl)
+      );
+      const existingCtxControlsNode = existingPartBottom?.querySelector?.('[data-testid="ag-compact-context-body-controls"]') || null;
+      const focusedInExistingCtxControls = Boolean(
+        protectFocusedInputInPlace
+        && existingCtxControlsNode
+        && existingCtxControlsNode.contains?.(activeEl)
+      );
+      if (protectFocusedInputInPlace && !focusedInExistingTop && !focusedInExistingCtxControls) {
+        syncCooldownTickTimer(qModel);
+        syncCacheWarmthTickTimer(ctxModel);
+        return { mounted: true, rendered: false, skipped: true, reason: 'input_focused' };
+      }
       const canIncrementalSwap = Boolean(
         !renderOpts.force
         && !activeViewer
@@ -9388,8 +9504,15 @@
         && existingPartTop.parentElement === rootEl
         && existingPartBottom.parentElement === rootEl
       );
-      const shouldBuildTop = Boolean(!canIncrementalSwap || topSig !== lastTopSig);
+      const shouldBuildTop = Boolean(!focusedInExistingTop && (!canIncrementalSwap || topSig !== lastTopSig));
       const shouldBuildBottom = Boolean(!canIncrementalSwap || bottomSig !== lastBottomSig);
+      const preserveCtxBottomBodyInPlace = Boolean(
+        focusedInExistingCtxControls
+        && !activeViewer
+        && !hasExistingViewer
+        && existingPartBottom
+        && existingPartBottom.parentElement === rootEl
+      );
 
       lastTopSig = topSig;
       lastBottomSig = bottomSig;
@@ -9527,7 +9650,21 @@
         const badgeText = kxSnap.isRunning ? (kxSnap.activeLayerCode || 'L2') : 'L1-L7';
         const badgeEl = mk('span', 'ag-cp-kx-badge', badgeText);
         if (kxSnap.isRunning && activeLy?.color) {
-          badgeEl.style.color = activeLy.color;
+          const lightKxMap = {
+            '#2fbf71': '#15703a',
+            '#16a37f': '#0f6b54',
+            '#34d399': '#15703a',
+            '#6b8e3a': '#3f6212',
+            '#7e8da3': '#475569',
+            '#3b82f6': '#1d4ed8',
+            '#d99126': '#9a5800',
+            '#d56c9e': '#9d174d',
+            '#c96a2b': '#9a3412'
+          };
+          const rawKxCol = String(activeLy.color || '').trim();
+          badgeEl.style.color = theme === 'light'
+            ? (lightKxMap[rawKxCol.toLowerCase()] || '#15703a')
+            : rawKxCol;
         }
         kxBtn.appendChild(badgeEl);
 
@@ -9588,8 +9725,9 @@
           acMenuOpen = false;
           acCustomEditing = false;
           acCustomComposing = false;
+          acCustomDraftRaw = null;
         }
-        render(lastContextModel, lastQuotaModel, { force: true });
+        render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
       });
       hdr.appendChild(ctxToggleBtn);
 
@@ -9974,7 +10112,8 @@
           customOpenBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             acCustomEditing = true;
-            render(lastContextModel, lastQuotaModel, { force: true });
+            acCustomDraftRaw = null;
+            render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
             try {
               const inp = rootEl?.querySelector?.('[data-testid="ag-compact-autocompact-input"]');
               inp?.focus?.();
@@ -9989,7 +10128,7 @@
           const acInp = mk('input', 'ag-cp-ac-custom-input');
           acInp.type = 'text';
           acInp.placeholder = copy.autoCompactCustomPlaceholder;
-          acInp.value = acEnabled ? `${acTh}%` : '';
+          acInp.value = acCustomDraftRaw !== null ? acCustomDraftRaw : (acEnabled ? `${acTh}%` : '');
           acInp.setAttribute('data-testid', 'ag-compact-autocompact-input');
           const acOkBtn = mk('button', 'ag-cp-ac-custom-ok', copy.autoCompactApply);
           acOkBtn.type = 'button';
@@ -10029,6 +10168,7 @@
             acMenuOpen = false;
             acCustomEditing = false;
             acCustomComposing = false;
+            acCustomDraftRaw = null;
             try {
               opts.onSaveAutoCompact?.({
                 enabled: true,
@@ -10036,7 +10176,7 @@
                 triggerImmediately: Boolean(parsed.willCompactNow)
               });
             } catch { }
-            render(lastContextModel, lastQuotaModel, { force: true });
+            render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
           };
 
           acCustomComposing = false;
@@ -10045,12 +10185,16 @@
           });
           acInp.addEventListener('compositionend', () => {
             acCustomComposing = false;
+            acCustomDraftRaw = String(acInp.value || '');
             syncCustomPreview();
           });
           acInp.addEventListener('blur', () => {
             acCustomComposing = false;
           });
-          acInp.addEventListener('input', syncCustomPreview);
+          acInp.addEventListener('input', () => {
+            acCustomDraftRaw = String(acInp.value || '');
+            syncCustomPreview();
+          });
           acInp.addEventListener('keydown', (ev) => {
             if (acCustomComposing || isImeComposingEvent(ev)) return;
             if (ev.key === 'Enter') {
@@ -10063,7 +10207,8 @@
               ev.stopPropagation?.();
               acCustomEditing = false;
               acCustomComposing = false;
-              render(lastContextModel, lastQuotaModel, { force: true });
+              acCustomDraftRaw = null;
+              render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
             }
           });
           acOkBtn.addEventListener('click', (ev) => {
@@ -10323,8 +10468,12 @@
           lenToggle.appendChild(ltBadge);
           lenToggle.addEventListener('click', () => {
             ctxLenExpanded = !ctxLenExpanded;
-            if (!ctxLenExpanded) ctxLenDraft = null;
-            render(lastContextModel, lastQuotaModel, { force: true });
+            if (!ctxLenExpanded) {
+              ctxLenDraft = null;
+              ctxLenDraftRaw = null;
+              ctxLenComposing = false;
+            }
+            render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
           });
           ctlWrap.appendChild(lenToggle);
 
@@ -10385,7 +10534,8 @@
               pb.setAttribute('data-testid', `ag-compact-ctxlen-preset-${p.id}`);
               pb.addEventListener('click', () => {
                 ctxLenDraft = { mode: p.mode, limitTokens: p.limit };
-                render(lastContextModel, lastQuotaModel, { force: true });
+                ctxLenDraftRaw = null;
+                render(lastContextModel, lastQuotaModel, { force: true, _userAction: true });
               });
               pGrid.appendChild(pb);
             }
@@ -10396,10 +10546,23 @@
             cInp.type = 'text';
             cInp.inputMode = 'numeric';
             cInp.placeholder = copy.ctxLenCustomPlaceholder;
-            cInp.value = (draft.mode === 'fixed' && draft.limitTokens) ? String(draft.limitTokens) : '';
+            cInp.value = ctxLenDraftRaw !== null
+              ? ctxLenDraftRaw
+              : ((draft.mode === 'fixed' && draft.limitTokens) ? String(draft.limitTokens) : '');
             cInp.setAttribute('data-testid', 'ag-compact-ctxlen-input');
+            cInp.addEventListener('compositionstart', () => {
+              ctxLenComposing = true;
+            });
+            cInp.addEventListener('compositionend', () => {
+              ctxLenComposing = false;
+              ctxLenDraftRaw = String(cInp.value || '');
+            });
+            cInp.addEventListener('blur', () => {
+              ctxLenComposing = false;
+            });
             cInp.addEventListener('input', () => {
-              const raw = String(cInp.value || '').replace(/[,\s_]/g, '');
+              ctxLenDraftRaw = String(cInp.value || '');
+              const raw = ctxLenDraftRaw.replace(/[,\s_]/g, '');
               const num = Number(raw);
               ctxLenDraft = { mode: 'fixed', limitTokens: Number.isFinite(num) && num > 0 ? Math.round(num) : null };
             });
@@ -10422,6 +10585,7 @@
             saveBtn.addEventListener('click', () => {
               const d = resolveSubmitDraft();
               ctxLenDraft = null;
+              ctxLenDraftRaw = null;
               try { opts.onSaveContextLength?.({ ...d, applyUnlock: false }); } catch { }
             });
             actRow.appendChild(saveBtn);
@@ -10433,6 +10597,7 @@
             applyBtn.addEventListener('click', () => {
               const d = resolveSubmitDraft();
               ctxLenDraft = null;
+              ctxLenDraftRaw = null;
               try { opts.onSaveContextLength?.({ ...d, applyUnlock: true }); } catch { }
             });
             actRow.appendChild(applyBtn);
@@ -10836,11 +11001,13 @@
       };
 
       if (canPatchExistingBottomInPlace) {
-        const oldCtxBottomBody = existingPartBottom.querySelector?.('[data-testid="ag-compact-context-body-controls"]');
-        if (oldCtxBottomBody) {
-          replaceDirectChild(existingPartBottom, oldCtxBottomBody, ctxBottomBody);
-        } else {
-          existingPartBottom.insertBefore(ctxBottomBody, existingPartBottom.firstChild || null);
+        if (!preserveCtxBottomBodyInPlace) {
+          const oldCtxBottomBody = existingPartBottom.querySelector?.('[data-testid="ag-compact-context-body-controls"]');
+          if (oldCtxBottomBody) {
+            replaceDirectChild(existingPartBottom, oldCtxBottomBody, ctxBottomBody);
+          } else {
+            existingPartBottom.insertBefore(ctxBottomBody, existingPartBottom.firstChild || null);
+          }
         }
 
         const existingQHdr = existingPartBottom.querySelector?.('[data-testid="ag-compact-quota-hdr"]');
@@ -10960,6 +11127,38 @@
         }
       }
       syncQuotaSubtleState();
+      lastRenderedSessionId = nextSessionId;
+      lastRenderedLang = lang;
+      lastRenderedContextCollapsed = contextCollapsed;
+      lastRenderedAcCustomEditing = acCustomEditing;
+      lastRenderedCtxLenExpanded = ctxLenExpanded;
+      if (focusedInputSnap && sameSessionForFocus && !renderOpts._userAction) {
+        const curActiveAfter = doc?.activeElement || null;
+        if (!curActiveAfter || !rootEl.contains?.(curActiveAfter)) {
+          const nextInp = focusedInputSnap.testId
+            ? rootEl.querySelector?.(`[data-testid="${String(focusedInputSnap.testId).replace(/"/g, '')}"]`)
+            : null;
+          if (nextInp && typeof nextInp.focus === 'function') {
+            if (nextInp.value !== focusedInputSnap.value) nextInp.value = focusedInputSnap.value;
+            try { nextInp.focus({ preventScroll: true }); } catch { try { nextInp.focus(); } catch { } }
+            if (focusedInputSnap.selStart !== null && typeof nextInp.setSelectionRange === 'function') {
+              try {
+                nextInp.setSelectionRange(
+                  focusedInputSnap.selStart,
+                  focusedInputSnap.selEnd ?? focusedInputSnap.selStart,
+                  focusedInputSnap.selDir || 'none'
+                );
+              } catch { }
+            }
+            if (focusedInputSnap.scrollLeft > 0) {
+              try { nextInp.scrollLeft = focusedInputSnap.scrollLeft; } catch { }
+            }
+            if (focusedInputSnap.scrollTop > 0) {
+              try { nextInp.scrollTop = focusedInputSnap.scrollTop; } catch { }
+            }
+          }
+        }
+      }
       if (pendingRestoreAfterViewerClose) {
         const restoreInfo = pendingRestoreAfterViewerClose;
         pendingRestoreAfterViewerClose = null;
@@ -11005,6 +11204,14 @@
       acMenuOpen = false;
       acCustomEditing = false;
       acCustomComposing = false;
+      acCustomDraftRaw = null;
+      ctxLenDraftRaw = null;
+      ctxLenComposing = false;
+      lastRenderedSessionId = '';
+      lastRenderedLang = '';
+      lastRenderedContextCollapsed = false;
+      lastRenderedAcCustomEditing = false;
+      lastRenderedCtxLenExpanded = false;
       highlightedKey = null;
       pinnedKey = null;
       lastRenderSig = '';
@@ -12694,11 +12901,17 @@
       --ag-dms-primary-fg: var(--ag-host-accent-fg, #ffffff);
       --ag-dms-shadow: 0 20px 56px rgba(15, 23, 42, 0.22);
     }
+    html[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID},
+    body[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID},
     #${DUAL_MODE_SHOWCASE_ID}[data-ag-lite-mode="true"],
+    html[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID} .ag-dms-lightbox,
+    body[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID} .ag-dms-lightbox,
     #${DUAL_MODE_SHOWCASE_ID}[data-ag-lite-mode="true"] .ag-dms-lightbox {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
+    html[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID} *,
+    body[data-ag-lite-mode="true"] #${DUAL_MODE_SHOWCASE_ID} *,
     #${DUAL_MODE_SHOWCASE_ID}[data-ag-lite-mode="true"] * {
       animation: none !important;
       transition: none !important;
@@ -13210,6 +13423,7 @@
 
   function createDualModeShowcaseController(opts = {}) {
     const doc = opts.document || (typeof document !== 'undefined' ? document : null);
+    const win = opts.window || doc?.defaultView || (typeof window !== 'undefined' ? window : null);
     let overlayEl = null;
     let lightboxEl = null;
     let lightboxTriggerEl = null;
@@ -13217,8 +13431,28 @@
     let visible = false;
     let activeForce = false;
     let lastSig = '';
+    let lastParams = null;
     let prevFocusEl = null;
     const activeListeners = new Set();
+
+    function resolveEffectiveShowcaseTheme(fallbackTheme) {
+      const docEl = doc?.documentElement || null;
+      const popTone = String(docEl?.getAttribute?.('data-ag-popover-tone') || '').trim().toLowerCase();
+      if (popTone === 'light' || popTone === 'dark') return popTone;
+      const meterHost = doc?.getElementById?.('ag-context-meter') || null;
+      const panelTone = String(meterHost?.getAttribute?.('data-panel-tone') || '').trim().toLowerCase();
+      if (panelTone === 'light' || panelTone === 'dark') return panelTone;
+      return fallbackTheme === 'light' ? 'light' : 'dark';
+    }
+
+    function syncShowcaseLiteModeAttr() {
+      const lite = isCompactLiteMode(doc);
+      if (overlayEl) {
+        if (lite) overlayEl.setAttribute(COMPACT_LITE_MODE_ATTR, 'true');
+        else overlayEl.removeAttribute?.(COMPACT_LITE_MODE_ATTR);
+      }
+      return lite;
+    }
 
     function closeLightbox(restoreFocus = true) {
       if (lightboxEl) {
@@ -13392,12 +13626,15 @@
       ensureStyle();
       const lang = resolveLang(params.lang || 'zh-CN');
       const copy = getCopy(lang);
-      const theme = params.theme === 'light' ? 'light' : 'dark';
+      const requestedTheme = params.theme === 'light' ? 'light' : 'dark';
+      const theme = resolveEffectiveShowcaseTheme(requestedTheme);
       const currentMode = params.displayMode === 'compact' ? 'compact' : 'full';
       const isRtl = typeof globalThis !== 'undefined' && typeof globalThis.__AG_IS_RTL_PANEL_LANG__ === 'function'
         ? Boolean(globalThis.__AG_IS_RTL_PANEL_LANG__(lang))
         : (lang === 'ar' || /^ar(?:[-_]|$)/i.test(String(params.lang || '')));
-      const sig = `${lang}|${theme}|${currentMode}|${isRtl ? 'rtl' : 'ltr'}`;
+      const liteActive = isCompactLiteMode(doc);
+      const sig = `${lang}|${theme}|${currentMode}|${isRtl ? 'rtl' : 'ltr'}|${liteActive ? 'lite' : 'full'}`;
+      lastParams = { ...params, lang, theme: requestedTheme, displayMode: currentMode };
 
       let justMounted = false;
       if (!overlayEl || !overlayEl.isConnected) {
@@ -13453,20 +13690,45 @@
             }
           }
         };
+        const onLiteModeChange = () => {
+          if (disposed || !visible || !overlayEl || !overlayEl.isConnected) return;
+          const nextLite = syncShowcaseLiteModeAttr();
+          if (lastParams) {
+            const effTheme = resolveEffectiveShowcaseTheme(lastParams.theme);
+            const isRtlCur = typeof globalThis !== 'undefined' && typeof globalThis.__AG_IS_RTL_PANEL_LANG__ === 'function'
+              ? Boolean(globalThis.__AG_IS_RTL_PANEL_LANG__(lastParams.lang))
+              : (lastParams.lang === 'ar' || /^ar(?:[-_]|$)/i.test(String(lastParams.lang || '')));
+            lastSig = `${lastParams.lang}|${effTheme}|${lastParams.displayMode}|${isRtlCur ? 'rtl' : 'ltr'}|${nextLite ? 'lite' : 'full'}`;
+          }
+        };
+        const onPaletteChange = () => {
+          if (disposed || !visible || !overlayEl || !overlayEl.isConnected) return;
+          const nextTheme = resolveEffectiveShowcaseTheme(lastParams?.theme || 'dark');
+          if (overlayEl.getAttribute('data-theme') !== nextTheme) {
+            overlayEl.setAttribute('data-theme', nextTheme);
+            if (lastParams) render({ ...lastParams, force: activeForce, shouldShow: true });
+          }
+        };
         addTracked(overlayEl, 'click', onBackdropClick);
         addTracked(doc, 'keydown', onKeyDown, true);
+        addTracked(doc, 'ag-lite-mode-change', onLiteModeChange, false);
+        addTracked(doc, 'ag-host-theme-palette-change', onPaletteChange, false);
+        if (win && win !== doc) {
+          addTracked(win, 'ag-lite-mode-change', onLiteModeChange, false);
+          addTracked(win, 'ag-host-theme-palette-change', onPaletteChange, false);
+        }
       }
 
       visible = true;
       activeForce = forceOpen;
 
       if (sig === lastSig && overlayEl.childElementCount > 0) {
+        syncShowcaseLiteModeAttr();
         return { visible: true, skipped: true };
       }
       lastSig = sig;
       overlayEl.setAttribute('data-theme', theme);
-      if (isCompactLiteMode(doc)) overlayEl.setAttribute(COMPACT_LITE_MODE_ATTR, 'true');
-      else overlayEl.removeAttribute?.(COMPACT_LITE_MODE_ATTR);
+      syncShowcaseLiteModeAttr();
       overlayEl.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
       overlayEl.setAttribute('aria-label', copy.showcaseTitle);
 
