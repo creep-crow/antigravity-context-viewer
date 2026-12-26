@@ -1738,27 +1738,63 @@
       );
     }
 
-    function applyAnnotationsPayload(payload) {
+    function applyAnnotationsPayload(payload, opts = {}) {
       if (!payload || typeof payload !== 'object') return;
+      const merge = opts && opts.merge === true;
+      const queriedCallKeys = Array.isArray(opts?.queriedCallKeys) ? opts.queriedCallKeys : null;
+      const queriedStepKeys = Array.isArray(opts?.queriedStepKeys) ? opts.queriedStepKeys : null;
       if (payload.byCallKey && typeof payload.byCallKey === 'object') {
-        annotationByCallKey.clear();
+        if (!merge) {
+          annotationByCallKey.clear();
+        } else if (queriedCallKeys) {
+          for (const ck of queriedCallKeys) {
+            if (ck && !Object.hasOwn(payload.byCallKey, ck)) {
+              annotationByCallKey.delete(ck);
+            }
+          }
+        }
         for (const [k, v] of Object.entries(payload.byCallKey)) {
           if (k && v) annotationByCallKey.set(String(k), v);
         }
       }
       if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
-        annotationByStepKey.clear();
+        if (!merge) {
+          annotationByStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk && !Object.hasOwn(payload.byCascadeStep, lowerSk)) {
+              annotationByStepKey.delete(lowerSk);
+            }
+          }
+        }
         for (const [k, v] of Object.entries(payload.byCascadeStep)) {
           if (k && v) annotationByStepKey.set(String(k).toLowerCase(), v);
         }
       }
       if (payload.byUnboundCascadeStep && typeof payload.byUnboundCascadeStep === 'object') {
-        annotationByUnboundStepKey.clear();
+        if (!merge) {
+          annotationByUnboundStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk && !Object.hasOwn(payload.byUnboundCascadeStep, lowerSk)) {
+              annotationByUnboundStepKey.delete(lowerSk);
+            }
+          }
+        }
         for (const [k, v] of Object.entries(payload.byUnboundCascadeStep)) {
           if (k && v) annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
         }
       } else if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
-        annotationByUnboundStepKey.clear();
+        if (!merge) {
+          annotationByUnboundStepKey.clear();
+        } else if (queriedStepKeys) {
+          for (const sk of queriedStepKeys) {
+            const lowerSk = String(sk || '').toLowerCase();
+            if (lowerSk) annotationByUnboundStepKey.delete(lowerSk);
+          }
+        }
         for (const [k, v] of Object.entries(payload.byCascadeStep)) {
           if (k && v && isUnboundOnlyStepSummary(v)) {
             annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
@@ -1818,20 +1854,67 @@
       } catch { }
     }
 
-    async function loadAnnotationsFromBackend() {
+    let annFetchSeq = 0;
+    let annConfigsLoaded = false;
+    const hydratedAnnotationCallKeys = new Set();
+    const hydratedAnnotationStepKeys = new Set();
+
+    function collectAnnotationTargetsForRecords(recs) {
+      const callKeySet = new Set();
+      const stepKeySet = new Set();
+      if (Array.isArray(recs)) {
+        for (const rec of recs) {
+          if (!rec || typeof rec !== 'object') continue;
+          const ck = String(rec.callId || '').trim();
+          const rk = getRecordKey(rec);
+          if (ck && callKeySet.size < 500) callKeySet.add(ck);
+          if (rk && callKeySet.size < 500) callKeySet.add(rk);
+          const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
+          if (sk && stepKeySet.size < 200) stepKeySet.add(sk);
+        }
+      }
+      return {
+        callKeys: Array.from(callKeySet),
+        cascadeSteps: Array.from(stepKeySet)
+      };
+    }
+
+    async function loadAnnotationsFromBackend(targetRecords = null) {
       if (state.disposed) return;
       const api = options.annotationsApi;
       if (!api || typeof api.list !== 'function') return;
+      const mySeq = ++annFetchSeq;
+      const recs = Array.isArray(targetRecords)
+        ? targetRecords
+        : (remoteState.active && Array.isArray(remoteState.records)
+          ? remoteState.records
+          : latestRecords);
+      const { callKeys, cascadeSteps } = collectAnnotationTargetsForRecords(recs);
+      const isTargeted = callKeys.length > 0 || cascadeSteps.length > 0;
+      const query = isTargeted ? { callKeys, cascadeSteps, limit: 2000 } : { limit: 2000 };
       try {
-        const res = await api.list({ limit: 2000 });
-        if (!state.disposed && res && res.ok) {
-          applyAnnotationsPayload(res);
+        const res = await api.list(query);
+        if (state.disposed || mySeq !== annFetchSeq) return;
+        if (res && res.ok) {
+          if (isTargeted) {
+            applyAnnotationsPayload(res, {
+              merge: true,
+              queriedCallKeys: callKeys,
+              queriedStepKeys: cascadeSteps
+            });
+            for (const ck of callKeys) hydratedAnnotationCallKeys.add(ck);
+            for (const sk of cascadeSteps) hydratedAnnotationStepKeys.add(sk);
+          } else {
+            applyAnnotationsPayload(res, { merge: false });
+          }
           render({ force: true, preserveScroll: true });
         }
       } catch { }
-      if (typeof api.listConfigs === 'function') {
+      if (!annConfigsLoaded && !state.disposed && typeof api.listConfigs === 'function') {
+        annConfigsLoaded = true;
         try {
           const cfgRes = await api.listConfigs();
+          if (state.disposed) return;
           const uf = Array.isArray(cfgRes?.configs)
             ? cfgRes.configs.find((c) => c && c.configKey === 'user_feedback')
             : null;
@@ -2873,6 +2956,9 @@
         state.remoteQueryActive = true;
         collectKnownModels(res.records);
         render({ force: true, preserveScroll: false });
+        if (options.annotationsApi && typeof options.annotationsApi.list === 'function') {
+          void loadAnnotationsFromBackend(res.records);
+        }
         return true;
       } catch {
         if (state.disposed || mySeq !== querySeq) return false;
@@ -3341,7 +3427,23 @@
       annPanel.setAttribute('data-rt-ann-panel', 'true');
       annPanel.addEventListener('click', (ev) => ev.stopPropagation());
 
+      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
+      const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
+      const targetStepIndex = rec?.stepIndex ?? null;
+      const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
       const currentSummary = getRecordAnnotationSummary(rec);
+      let recordHydrated = Boolean(currentSummary)
+        || (targetCallKey
+          ? hydratedAnnotationCallKeys.has(targetCallKey)
+          : Boolean(targetStepMapKey && hydratedAnnotationStepKeys.has(targetStepMapKey)));
+      const dirty = {
+        booleanValue: false,
+        numericValue: false,
+        labels: false,
+        note: false
+      };
+      let detailFetchSeq = 0;
+      let detailCommitSeq = 0;
       const draft = {
         booleanValue: typeof currentSummary?.booleanValue === 'boolean' ? currentSummary.booleanValue : null,
         numericValue: typeof currentSummary?.numericValue === 'number' && Number.isFinite(currentSummary.numericValue)
@@ -3422,8 +3524,9 @@
           const idx = draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
           if (idx >= 0) draft.labels.splice(idx, 1);
           else draft.labels.push(lbl);
+          dirty.labels = true;
           renderChips();
-          void commitAnnotation();
+          void commitAnnotation({ mode: 'labels' });
         });
         chipBtns.set(lbl, cb);
         labelRow.insertBefore(cb, customInput);
@@ -3452,10 +3555,11 @@
         if (!draft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
           draft.labels.push(val);
         }
+        dirty.labels = true;
         addChipEl(val);
         customInput.value = '';
         renderChips();
-        void commitAnnotation();
+        void commitAnnotation({ mode: 'labels' });
       };
       addLblBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -3477,6 +3581,7 @@
       noteArea.placeholder = rtT('reqTable.annNotePlaceholder');
       noteArea.value = draft.note;
       noteArea.addEventListener('input', () => {
+        dirty.note = true;
         draft.note = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN);
       });
       annPanel.appendChild(noteArea);
@@ -3505,13 +3610,80 @@
         }
       };
 
-      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
-      const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
-      const targetStepIndex = rec?.stepIndex ?? null;
+      const applyFetchedSummaryToDraft = (fetchedSummary) => {
+        if (!fetchedSummary || typeof fetchedSummary !== 'object') return;
+        if (!dirty.booleanValue && typeof fetchedSummary.booleanValue === 'boolean') {
+          draft.booleanValue = fetchedSummary.booleanValue;
+        }
+        if (!dirty.numericValue && typeof fetchedSummary.numericValue === 'number' && Number.isFinite(fetchedSummary.numericValue)) {
+          draft.numericValue = fetchedSummary.numericValue;
+        }
+        if (!dirty.labels && Array.isArray(fetchedSummary.labels)) {
+          draft.labels = fetchedSummary.labels.slice();
+          for (const lbl of draft.labels) addChipEl(lbl);
+          renderChips();
+        }
+        if (!dirty.note && typeof fetchedSummary.note === 'string') {
+          draft.note = fetchedSummary.note;
+          noteArea.value = fetchedSummary.note;
+        }
+        syncScoreButtons();
+      };
 
-      async function commitAnnotation() {
+      async function fetchExistingRecordAnnotation() {
+        const api = options.annotationsApi;
+        if (!api || typeof api.list !== 'function') return null;
+        if (!targetCallKey && !(targetCascadeId && targetStepIndex !== null)) return null;
+        const myDetailSeq = ++detailFetchSeq;
+        const query = { limit: 50 };
+        if (targetCallKey) query.callKey = targetCallKey;
+        if (targetCascadeId && targetStepIndex !== null) {
+          query.cascadeId = targetCascadeId;
+          query.stepIndex = targetStepIndex;
+        }
+        try {
+          const res = await api.list(query);
+          if (state.disposed || myDetailSeq !== detailFetchSeq || state.expandedCallId !== recKey) {
+            return null;
+          }
+          if (!res || res.ok === false) return null;
+          const fetchedSummary = (targetCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, targetCallKey)
+            ? res.byCallKey[targetCallKey]
+            : null)
+            || (targetStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, targetStepMapKey)
+              ? res.byUnboundCascadeStep[targetStepMapKey]
+              : null)
+            || (!targetCallKey && targetStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, targetStepMapKey)
+              ? res.byCascadeStep[targetStepMapKey]
+              : null);
+          recordHydrated = true;
+          if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
+          if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
+          if (fetchedSummary) {
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, fetchedSummary);
+            applyFetchedSummaryToDraft(fetchedSummary);
+          }
+          return fetchedSummary || null;
+        } catch {
+          return null;
+        }
+      }
+
+      if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
+        void fetchExistingRecordAnnotation();
+      }
+
+      async function commitAnnotation(editOpts = {}) {
+        const myCommitSeq = ++detailCommitSeq;
+        const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
+        if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
+          await fetchExistingRecordAnnotation();
+          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
+        }
         const cleanNote = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN).trim();
-        draft.note = cleanNote;
+        if (mode === 'full' || dirty.note) {
+          draft.note = cleanNote;
+        }
         const payload = {
           action: 'upsert',
           callKey: targetCallKey,
@@ -3519,12 +3691,19 @@
           stepIndex: targetStepIndex,
           configKey: 'user_feedback',
           scoreName: 'user_feedback',
-          booleanValue: draft.booleanValue,
-          numericValue: draft.numericValue,
-          labels: draft.labels.slice(),
-          note: cleanNote,
           source: 'ui'
         };
+        if (mode === 'full') {
+          payload.booleanValue = draft.booleanValue;
+          payload.numericValue = draft.numericValue;
+          payload.labels = draft.labels.slice();
+          payload.note = cleanNote;
+        } else {
+          if (mode === 'boolean' || dirty.booleanValue) payload.booleanValue = draft.booleanValue;
+          if (mode === 'numeric' || dirty.numericValue) payload.numericValue = draft.numericValue;
+          if (mode === 'labels' || dirty.labels) payload.labels = draft.labels.slice();
+          if (dirty.note) payload.note = cleanNote;
+        }
         try {
           let res = null;
           if (typeof options.onSaveAnnotation === 'function') {
@@ -3537,20 +3716,23 @@
               booleanValue: draft.booleanValue,
               numericValue: draft.numericValue,
               labels: draft.labels.slice(),
-              note: cleanNote,
+              note: draft.note,
               updatedAtMs: Date.now()
             };
             localSummary.sentiment = classifyAnnSummarySentiment(localSummary);
             res = { ok: true, summary: localSummary };
           }
-          if (state.disposed) return;
+          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
           if (res && res.ok !== false) {
+            recordHydrated = true;
+            if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
+            if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
             const summary = res.summary || {
               count: 1,
               booleanValue: draft.booleanValue,
               numericValue: draft.numericValue,
               labels: draft.labels.slice(),
-              note: cleanNote,
+              note: draft.note,
               updatedAtMs: Date.now()
             };
             if (!summary.sentiment) summary.sentiment = classifyAnnSummarySentiment(summary);
@@ -3572,7 +3754,7 @@
             showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
           }
         } catch (err) {
-          if (!state.disposed) {
+          if (!state.disposed && myCommitSeq === detailCommitSeq) {
             showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
           }
         }
@@ -3581,26 +3763,29 @@
       upBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         draft.booleanValue = draft.booleanValue === true ? null : true;
+        dirty.booleanValue = true;
         syncScoreButtons();
-        void commitAnnotation();
+        void commitAnnotation({ mode: 'boolean' });
       });
       downBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         draft.booleanValue = draft.booleanValue === false ? null : false;
+        dirty.booleanValue = true;
         syncScoreButtons();
-        void commitAnnotation();
+        void commitAnnotation({ mode: 'boolean' });
       });
       for (const item of numBtns) {
         item.btn.addEventListener('click', (ev) => {
           ev.stopPropagation();
           draft.numericValue = draft.numericValue === item.n ? null : item.n;
+          dirty.numericValue = true;
           syncScoreButtons();
-          void commitAnnotation();
+          void commitAnnotation({ mode: 'numeric' });
         });
       }
       saveBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        void commitAnnotation();
+        void commitAnnotation({ mode: 'full' });
       });
       delBtn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
