@@ -549,7 +549,7 @@ test.describe('Group 4: package-release.js 与 build-renderer.js 清单与构建
       );
     }
 
-    const inlineAssets = [...buildSrc.matchAll(/readInlineAssetDataUri\('([^']+)'/g)].map(
+    const inlineAssets = [...buildSrc.matchAll(/readInlineAssetDataUri\(\s*'([^']+)'/g)].map(
       (m) => m[1]
     );
     assert.ok(inlineAssets.length >= 6, '内联品牌/展示资源数量不足');
