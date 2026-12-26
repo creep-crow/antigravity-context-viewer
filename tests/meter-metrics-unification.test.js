@@ -3,7 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const metricsSpec = require('../lib/meter-metrics-spec.js');
@@ -27,22 +29,41 @@ function createLightweightDoc() {
       this._listeners = new Map();
       this.classList = {
         add: (...cls) => {
-          const s = new Set(String(this._className || '').split(/\s+/).filter(Boolean));
+          const s = new Set(
+            String(this._className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           cls.forEach((c) => s.add(c));
           this._className = [...s].join(' ');
         },
         remove: (...cls) => {
-          const s = new Set(String(this._className || '').split(/\s+/).filter(Boolean));
+          const s = new Set(
+            String(this._className || '')
+              .split(/\s+/)
+              .filter(Boolean)
+          );
           cls.forEach((c) => s.delete(c));
           this._className = [...s].join(' ');
         },
-        contains: (c) => String(this._className || '').split(/\s+/).includes(c)
+        contains: (c) =>
+          String(this._className || '')
+            .split(/\s+/)
+            .includes(c)
       };
     }
-    get id() { return this.attributes.get('id') || ''; }
-    set id(v) { this.attributes.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this._className = String(v || ''); }
+    get id() {
+      return this.attributes.get('id') || '';
+    }
+    set id(v) {
+      this.attributes.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+    }
     get isConnected() {
       let cur = this;
       while (cur) {
@@ -51,7 +72,9 @@ function createLightweightDoc() {
       }
       return false;
     }
-    get childElementCount() { return this.children.filter((c) => c instanceof MockNode).length; }
+    get childElementCount() {
+      return this.children.filter((c) => c instanceof MockNode).length;
+    }
     get lastElementChild() {
       const els = this.children.filter((c) => c instanceof MockNode);
       return els.length ? els[els.length - 1] : null;
@@ -64,12 +87,24 @@ function createLightweightDoc() {
       this.children = [];
       this._textContent = String(v ?? '');
     }
-    setAttribute(k, v) { this.attributes.set(k, String(v)); }
-    getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
-    hasAttribute(k) { return this.attributes.has(k); }
-    removeAttribute(k) { this.attributes.delete(k); }
-    getBoundingClientRect() { return { left: 0, top: 0, width: 340, height: 600 }; }
-    getClientRects() { return this.hidden ? [] : [{ width: 340, height: 600 }]; }
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attributes.has(k) ? this.attributes.get(k) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(k);
+    }
+    removeAttribute(k) {
+      this.attributes.delete(k);
+    }
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 340, height: 600 };
+    }
+    getClientRects() {
+      return this.hidden ? [] : [{ width: 340, height: 600 }];
+    }
     appendChild(child) {
       if (!child) return child;
       if (child._isFrag) {
@@ -112,16 +147,20 @@ function createLightweightDoc() {
       return false;
     }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((p) => {
-        if (p.startsWith('#')) return this.id === p.slice(1);
-        if (p.startsWith('.')) return this.classList.contains(p.slice(1));
-        const m = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
-        if (m) {
-          const val = this.getAttribute(m[1]);
-          return m[2] !== undefined ? val === m[2] : val !== null;
-        }
-        return this.tagName === p.toUpperCase();
-      });
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .some((p) => {
+          if (p.startsWith('#')) return this.id === p.slice(1);
+          if (p.startsWith('.')) return this.classList.contains(p.slice(1));
+          const m = p.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);
+          if (m) {
+            const val = this.getAttribute(m[1]);
+            return m[2] !== undefined ? val === m[2] : val !== null;
+          }
+          return this.tagName === p.toUpperCase();
+        });
     }
     querySelectorAll(sel) {
       const out = [];
@@ -136,7 +175,9 @@ function createLightweightDoc() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
     addEventListener(type, fn) {
       const list = this._listeners.get(type) || [];
       list.push(fn);
@@ -152,14 +193,31 @@ function createLightweightDoc() {
   const doc = {
     head: null,
     body: null,
-    createElement(tag) { return new MockNode(tag, doc); },
-    createTextNode(txt) { return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null }; },
-    createDocumentFragment() {
-      return { _isFrag: true, children: [], appendChild(c) { this.children.push(c); return c; } };
+    createElement(tag) {
+      return new MockNode(tag, doc);
     },
-    getElementById(id) { return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null; },
-    querySelector(sel) { return doc.body.querySelector(sel); },
-    querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
+    createTextNode(txt) {
+      return { nodeValue: String(txt ?? ''), textContent: String(txt ?? ''), parentElement: null };
+    },
+    createDocumentFragment() {
+      return {
+        _isFrag: true,
+        children: [],
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
+      };
+    },
+    getElementById(id) {
+      return doc.body.querySelector(`#${id}`) || doc.head.querySelector(`#${id}`) || null;
+    },
+    querySelector(sel) {
+      return doc.body.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -169,7 +227,11 @@ function createLightweightDoc() {
 }
 
 test('1. UMD 导出契约：globalThis.__AGMetricsSpec 与 module.exports 一致且 13 项指标目录完整', () => {
-  assert.strictEqual(globalThis.__AGMetricsSpec, metricsSpec, '必须挂载 globalThis.__AGMetricsSpec');
+  assert.strictEqual(
+    globalThis.__AGMetricsSpec,
+    metricsSpec,
+    '必须挂载 globalThis.__AGMetricsSpec'
+  );
   assert.equal(typeof metricsSpec.SPEC_VERSION, 'string');
   assert.equal(typeof metricsSpec.formatContextUsedPercent, 'function');
   assert.equal(typeof metricsSpec.computeContextUsedPercent, 'function');
@@ -182,7 +244,11 @@ test('1. UMD 导出契约：globalThis.__AGMetricsSpec 与 module.exports 一致
   assert.equal(typeof metricsSpec.computeGenerationSpeed, 'function');
   assert.equal(typeof metricsSpec.computeEstimatedCostUsd, 'function');
   assert.equal(metricsSpec.METRICS_SPEC_CATALOG.length, 13, '口径目录必须覆盖 13 项核心指标');
-  assert.strictEqual(compactPane.resolveMetricsSpecApi(), metricsSpec, 'compact-right-pane 必须成功解析统一指标模块');
+  assert.strictEqual(
+    compactPane.resolveMetricsSpecApi(),
+    metricsSpec,
+    'compact-right-pane 必须成功解析统一指标模块'
+  );
 });
 
 test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四舍五入成 14%，且保护 0 除与边界', () => {
@@ -190,18 +256,27 @@ test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四�
   assert.equal(metricsSpec.formatContextUsedPercent(13600, 100000), '13.6%');
   assert.equal(metricsSpec.formatContextUsedPercent(69632, 512000), '13.6%');
   assert.equal(compactPane.formatPctDisplay(13.6, { lang: 'zh-CN' }), '13.6%');
-  assert.equal(compactPane.formatPctDisplay(null, { lang: 'zh-CN', usedTokens: 69632, limitTokens: 512000 }), '13.6%');
+  assert.equal(
+    compactPane.formatPctDisplay(null, { lang: 'zh-CN', usedTokens: 69632, limitTokens: 512000 }),
+    '13.6%'
+  );
 
   assert.equal(metricsSpec.formatContextUsedPercent(0, 100000), '0%');
   assert.equal(metricsSpec.formatContextUsedPercent(14000, 100000), '14%');
   assert.equal(metricsSpec.formatContextUsedPercent(100000, 100000), '100%');
   assert.equal(metricsSpec.formatContextUsedPercent(120000, 100000), '100%');
-  assert.equal(metricsSpec.formatContextUsedPercent(120000, 100000, { allowOverflow: true }), '120%');
+  assert.equal(
+    metricsSpec.formatContextUsedPercent(120000, 100000, { allowOverflow: true }),
+    '120%'
+  );
   assert.equal(metricsSpec.formatContextUsedPercent(20, 100000), '<0.1%');
 
   for (const badLimit of [0, -1, null, undefined, '', false, true, NaN, Infinity]) {
     assert.equal(metricsSpec.computeContextUsedPercent(13600, badLimit), null);
-    assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { dashWhenMissing: true }), '—');
+    assert.equal(
+      metricsSpec.formatContextUsedPercent(13600, badLimit, { dashWhenMissing: true }),
+      '—'
+    );
     assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { lang: 'zh-CN' }), '未知');
     assert.equal(metricsSpec.formatContextUsedPercent(13600, badLimit, { lang: 'en' }), 'Unknown');
   }
@@ -211,7 +286,6 @@ test('2. 上下文占用百分比精度统一：13.6% 全视图一致，不四�
 });
 
 test('3. 缓存命中率双口径统一：单轮 0% vs 会话累计 41% 严格区分、加权计算不求均值、0 除与缺字段保护', () => {
-
   const calls = [
     { callId: 'c1', inputTokens: 18000, cacheReadTokens: 41000, outputTokens: 800 },
     { callId: 'c2', inputTokens: 41000, cacheReadTokens: 0, outputTokens: 500 }
@@ -281,8 +355,22 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   doc.body.appendChild(overview);
 
   const calls = [
-    { callId: 'c1', turnIndex: 1, inputTokens: 18000, cacheReadTokens: 41000, outputTokens: 800, durationMs: 1200 },
-    { callId: 'c2', turnIndex: 2, inputTokens: 41000, cacheReadTokens: 0, outputTokens: 500, durationMs: 900 }
+    {
+      callId: 'c1',
+      turnIndex: 1,
+      inputTokens: 18000,
+      cacheReadTokens: 41000,
+      outputTokens: 800,
+      durationMs: 1200
+    },
+    {
+      callId: 'c2',
+      turnIndex: 2,
+      inputTokens: 41000,
+      cacheReadTokens: 0,
+      outputTokens: 500,
+      durationMs: 900
+    }
   ];
 
   const ctxModel = compactPane.buildCompactContextModel({
@@ -322,7 +410,10 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   assert.equal(kxWrap.getAttribute('data-cache-session-pct'), '41');
   const summaryEl = kxWrap.querySelector('.ag-cp-kx-summary');
   assert.ok(summaryEl, '应渲染脉冲条摘要文本');
-  assert.ok(summaryEl.textContent.includes('本轮缓存 0% · 累计缓存 41%'), `顶条文案应明确双口径，实测=${summaryEl.textContent}`);
+  assert.ok(
+    summaryEl.textContent.includes('本轮缓存 0% · 累计缓存 41%'),
+    `顶条文案应明确双口径，实测=${summaryEl.textContent}`
+  );
   assert.ok(!/(?<!本轮|累计)缓存 0%/.test(summaryEl.textContent), '严禁裸写无定语的“缓存 0%”');
   assert.match(summaryEl.title, /最近单轮请求缓存命中率: 0%/);
   assert.match(summaryEl.title, /当前会话累计缓存命中率: 41%/);
@@ -335,7 +426,10 @@ test('4. compact-right-pane 顶条脉冲、上下文区与顶栏：同屏 13.6% 
   const tbCtrl = compactPane.createCompactTopbarController({ document: doc });
   tbCtrl.render({ parent: topbarParent }, ctxModel, qModel);
   const tbCtx = topbarParent.querySelector('[data-testid="ag-compact-topbar-context"]');
-  assert.ok(tbCtx.textContent.includes('13.6%'), `精简顶栏必须保留 13.6% 精度，实测=${tbCtx.textContent}`);
+  assert.ok(
+    tbCtx.textContent.includes('13.6%'),
+    `精简顶栏必须保留 13.6% 精度，实测=${tbCtx.textContent}`
+  );
   assert.ok(!tbCtx.textContent.includes('14%'), '精简顶栏不得将 13.6% 粗暴舍入成 14%');
 
   tbCtrl.dispose();
@@ -350,14 +444,16 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
     syncState: 'ok',
     fetchedAtMs: nowMs - 25_000,
     planTierName: 'PRO',
-    pools: [{
-      poolKey: 'shared_gemini_main',
-      title: 'Gemini',
-      buckets: [
-        { windowKey: '5h', remainingFraction: 0.88, resetAtMs: nowMs + 3 * 3600_000 },
-        { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: nowMs + 5 * 86400_000 }
-      ]
-    }]
+    pools: [
+      {
+        poolKey: 'shared_gemini_main',
+        title: 'Gemini',
+        buckets: [
+          { windowKey: '5h', remainingFraction: 0.88, resetAtMs: nowMs + 3 * 3600_000 },
+          { windowKey: 'weekly', remainingFraction: 0.94, resetAtMs: nowMs + 5 * 86400_000 }
+        ]
+      }
+    ]
   };
 
   const qPendingWithFallback = compactPane.buildCompactQuotaModel({
@@ -387,14 +483,22 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
       accountScopeKey: 'acct_elvis_01',
       syncState: 'ok',
       fetchedAtMs: nowMs - 5_000,
-      pools: [{
-        poolKey: 'shared_gemini_main',
-        title: 'Gemini',
-        buckets: [
-          { windowKey: '5h', status: 'pending_sync', remainingFraction: null, lastValidRemainingFraction: 0.73, resetAtMs: nowMs + 2 * 3600_000 },
-          { windowKey: 'weekly', remainingFraction: 0.91, resetAtMs: nowMs + 4 * 86400_000 }
-        ]
-      }]
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          buckets: [
+            {
+              windowKey: '5h',
+              status: 'pending_sync',
+              remainingFraction: null,
+              lastValidRemainingFraction: 0.73,
+              resetAtMs: nowMs + 2 * 3600_000
+            },
+            { windowKey: 'weekly', remainingFraction: 0.91, resetAtMs: nowMs + 4 * 86400_000 }
+          ]
+        }
+      ]
     }
   });
   assert.equal(qBucketFallback.windows[0].hasData, true);
@@ -433,7 +537,10 @@ test('5. 5H / 7D 配额防假「待同步」：同账号暂态同步优先沿用
   });
   ctrl.render(ctxModel, qSyncingEmpty);
   const q5NodeAfterSync = doc.querySelector('[data-testid="ag-compact-quota-5h"]');
-  assert.ok(q5NodeAfterSync && q5NodeAfterSync.textContent.includes('88%'), '同账号暂态同步时必须保活展示 88% 而非空白/待同步');
+  assert.ok(
+    q5NodeAfterSync && q5NodeAfterSync.textContent.includes('88%'),
+    '同账号暂态同步时必须保活展示 88% 而非空白/待同步'
+  );
 
   const qOtherAcct = compactPane.buildCompactQuotaModel({
     lang: 'zh-CN',
@@ -472,12 +579,20 @@ test('6. 其余统一指标公式边界测试：压缩距离、今日涨跌比�
   assert.equal(metricsSpec.computeDailyDeltaPercent(100000, 0), null);
   assert.equal(metricsSpec.computeDailyDeltaPercent(100000, null), null);
 
-  const spd = metricsSpec.computeGenerationSpeed({ outputTokens: 240, streamingSec: 3.2, totalDurationSec: 4.0 });
+  const spd = metricsSpec.computeGenerationSpeed({
+    outputTokens: 240,
+    streamingSec: 3.2,
+    totalDurationSec: 4.0
+  });
   assert.equal(spd.streamingTps, 75);
   assert.equal(spd.e2eTps, 60);
   assert.equal(spd.displayTps, 75);
   assert.equal(spd.isSettled, true);
-  const spdZero = metricsSpec.computeGenerationSpeed({ outputTokens: 240, streamingSec: 0, totalDurationSec: 0 });
+  const spdZero = metricsSpec.computeGenerationSpeed({
+    outputTokens: 240,
+    streamingSec: 0,
+    totalDurationSec: 0
+  });
   assert.equal(spdZero.streamingTps, null);
   assert.equal(spdZero.e2eTps, null);
 
@@ -511,5 +626,264 @@ test('7. 《全插件指标口径表》文档完整度与红线核验', () => {
   ];
   for (const name of requiredMetrics) {
     assert.ok(md.includes(name), `口径表必须完整覆盖指标：${name}`);
+  }
+});
+
+test('8. 统一 Ledger Token 归一化契约：覆盖四种缓存包含标志、uncachedInputTokens 与非负钳位', () => {
+  assert.equal(typeof metricsSpec.resolveIncludedCacheWriteTokens, 'function');
+  assert.equal(typeof metricsSpec.resolveNormalizedLedgerTokens, 'function');
+  assert.strictEqual(
+    globalThis.__AGMetricsSpec.resolveNormalizedLedgerTokens,
+    metricsSpec.resolveNormalizedLedgerTokens
+  );
+
+  const cases = [
+    {
+      name: 'disjoint',
+      rec: {
+        inputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'numeric_cacheCreationTokensIncluded',
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        cacheCreationTokensIncluded: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'freshInputIncludesCacheWrite',
+      rec: {
+        inputTokens: 10000,
+        cacheCreationInputTokens: 6000,
+        freshInputIncludesCacheWrite: true,
+        cacheReadTokens: 2000,
+        outputTokens: 500
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'boolean_inputIncludesCache_and_cacheCreationTokensIncluded',
+      rec: {
+        inputTokens: 12000,
+        cacheCreationInputTokens: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        inputIncludesCache: true,
+        cacheCreationTokensIncluded: true
+      },
+      expected: {
+        netUncachedInput: 2000,
+        cacheWrite: 2000,
+        cacheRead: 8000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    },
+    {
+      name: 'explicit_uncachedInputTokens',
+      rec: {
+        inputTokens: 15000,
+        uncachedInputTokens: 4000,
+        cacheCreationInputTokens: 6000,
+        cacheReadTokens: 2000,
+        outputTokens: 500,
+        inputIncludesCache: true
+      },
+      expected: {
+        netUncachedInput: 4000,
+        cacheWrite: 6000,
+        cacheRead: 2000,
+        outputTokens: 500,
+        totalInput: 12000,
+        totalTokens: 12500
+      }
+    }
+  ];
+
+  for (const tc of cases) {
+    assert.deepEqual(metricsSpec.resolveNormalizedLedgerTokens(tc.rec), tc.expected, tc.name);
+  }
+
+  // Boolean true without cacheWrite must never coerce to 1
+  const boolOnly = metricsSpec.resolveNormalizedLedgerTokens({
+    inputTokens: 5000,
+    cacheCreationTokensIncluded: true,
+    cacheReadTokens: 1000,
+    outputTokens: 200
+  });
+  assert.equal(boolOnly.cacheWrite, 0);
+  assert.equal(boolOnly.netUncachedInput, 5000);
+  assert.equal(boolOnly.totalTokens, 6200);
+
+  // Under-reported input must clamp netUncachedInput at 0 (never negative)
+  const clamped = metricsSpec.resolveNormalizedLedgerTokens({
+    inputTokens: 3000,
+    cacheCreationInputTokens: 2000,
+    cacheReadTokens: 8000,
+    outputTokens: 500,
+    inputIncludesCache: true,
+    cacheCreationTokensIncluded: true
+  });
+  assert.equal(clamped.netUncachedInput, 0);
+  assert.equal(clamped.totalInput, 10000);
+  assert.equal(clamped.totalTokens, 10500);
+
+  // Core groupSessionCallsByTurns parity for snake_case cache_read_input_tokens and
+  // uncachedInputTokens + numeric cacheCreationTokensIncluded (including idempotent re-normalization)
+  const core = require('../lib/meter-core.js');
+  const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+  const coreParityCases = [
+    {
+      name: 'snake_case_cache_read_input_tokens',
+      call: {
+        callId: 'c1',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        input_tokens: 2000,
+        cache_creation_input_tokens: 2000,
+        cache_read_input_tokens: 8000,
+        output_tokens: 500
+      }
+    },
+    {
+      name: 'uncachedInputTokens_with_numeric_cacheCreationTokensIncluded',
+      call: {
+        callId: 'c2',
+        cascadeId: 's',
+        source: 'cli',
+        model: 'claude-sonnet-4-6',
+        stepIndex: 1,
+        timestamp: nowMs,
+        uncachedInputTokens: 2000,
+        cacheCreationTokensIncluded: 2000,
+        cacheReadTokens: 8000,
+        outputTokens: 500
+      }
+    }
+  ];
+  for (const tc of coreParityCases) {
+    const ledgerNorm = metricsSpec.resolveNormalizedLedgerTokens(tc.call);
+    assert.equal(ledgerNorm.totalTokens, 12500, `${tc.name}: ledger totalTokens`);
+    const grouped = core.groupSessionCallsByTurns([], [tc.call], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(grouped.sessionTokenTotals.totalTokens, 12500, `${tc.name}: core totalTokens`);
+    assert.equal(grouped.sessionTokenTotals.isConsistent, true, `${tc.name}: core isConsistent`);
+    assert.equal(grouped.cacheSummary.cacheReadPct, 66.7, `${tc.name}: core cacheReadPct`);
+
+    const normalizedCall = grouped.turns[0].calls[0];
+    const reGrouped = core.groupSessionCallsByTurns([], [normalizedCall], {
+      cascadeId: 's',
+      sessionSource: 'cli'
+    });
+    assert.equal(
+      reGrouped.sessionTokenTotals.totalTokens,
+      12500,
+      `${tc.name}: idempotent re-normalization totalTokens`
+    );
+    assert.equal(
+      reGrouped.cacheSummary.cacheReadPct,
+      66.7,
+      `${tc.name}: idempotent re-normalization cacheReadPct`
+    );
+  }
+});
+
+test('9. VS Code 打包子集自包含：meter-metrics-spec.js 位于共享清单且隔离副本可加载 cli-monitor / ledger-export / core', () => {
+  const manifest = require('../lib/runtime-manifest.js');
+  const { VSCODE_RUNTIME_FILES } = require('../scripts/build-vscode.js');
+
+  assert.equal(
+    manifest.CORE_SHARED_RUNTIME_FILES.includes('meter-metrics-spec.js'),
+    true,
+    'meter-metrics-spec.js 必须位于 CORE_SHARED_RUNTIME_FILES'
+  );
+  assert.equal(
+    manifest.CORE_DESKTOP_INSTALL_FILES.includes('meter-metrics-spec.js'),
+    false,
+    'meter-metrics-spec.js 不应重复留在 CORE_DESKTOP_INSTALL_FILES'
+  );
+  assert.equal(
+    VSCODE_RUNTIME_FILES.includes('meter-metrics-spec.js'),
+    true,
+    'VSCODE_RUNTIME_FILES 必须包含 meter-metrics-spec.js'
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vscode-runtime-subset-'));
+  try {
+    for (const rel of VSCODE_RUNTIME_FILES) {
+      const flatSrc = path.join(ROOT, rel);
+      const libSrc = path.join(ROOT, 'lib', rel);
+      const src = fs.existsSync(flatSrc) ? flatSrc : fs.existsSync(libSrc) ? libSrc : flatSrc;
+      assert.ok(fs.existsSync(src), `缺少 VS Code 运行时源文件: ${rel}`);
+      const dst = path.join(tmpDir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+    }
+
+    const probeScript = [
+      "const assert = require('node:assert/strict');",
+      "const spec = require('./meter-metrics-spec.js');",
+      "const cliMonitor = require('./meter-cli-monitor.js');",
+      "const ledgerExport = require('./meter-ledger-export.js');",
+      "const core = require('./meter-core.js');",
+      'const sample = { inputTokens: 12000, cacheCreationInputTokens: 2000, cacheReadTokens: 8000, outputTokens: 500, inputIncludesCache: true, cacheCreationTokensIncluded: true };',
+      'const normSpec = spec.resolveNormalizedLedgerTokens(sample);',
+      'const normExport = ledgerExport.resolveNormalizedLedgerTokens(sample);',
+      'assert.deepEqual(normExport, normSpec);',
+      'assert.equal(normExport.totalTokens, 12500);',
+      'assert.equal(cliMonitor.computeCacheHitRate(sample), 66.7);',
+      'const row = ledgerExport.buildExportLedgerRow(sample);',
+      'assert.equal(row._totalTokens, 12500);',
+      'assert.equal(row.inputTokens, 2000);',
+      'assert.equal(row.cacheHitRate, 66.7);',
+      "assert.equal(typeof core.groupSessionCallsByTurns, 'function');",
+      "process.stdout.write('OK');"
+    ].join('\n');
+
+    const out = execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true
+    });
+    assert.equal(out, 'OK');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

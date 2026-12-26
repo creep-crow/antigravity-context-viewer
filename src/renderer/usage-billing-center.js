@@ -620,9 +620,15 @@ function createUsageBillingCenter(deps) {
       background:var(--pill-bg);border:1px solid var(--pill-bd);max-width:min(100%,280px)}
     .ub .dd-trigger:active {transform:scale(.97)}
     .ub .dd-trigger:disabled {opacity:.48;cursor:not-allowed;transform:none}
-    .ub .ub-export-toast {margin-top:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--ink)}
+    .ub .ub-export-toast {margin-top:8px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .ub .ub-export-toast[hidden] {display:none}
     .ub .ub-export-toast[data-tone=ok] {border-color:color-mix(in srgb,#34D399 40%,var(--line));color:var(--ink)}
     .ub .ub-export-toast[data-tone=err] {border-color:color-mix(in srgb,#F87171 45%,var(--line));color:var(--warn)}
+    .ub .ub-export-toast-msg {flex:1 1 200px;min-width:0;line-height:1.4}
+    .ub .ub-export-toast-actions {display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+    .ub .ub-export-toast-btn {height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--pill-bd);background:var(--pill-bg);color:var(--ink);font-size:11px;font-weight:500;cursor:pointer}
+    .ub .ub-export-toast-btn:hover {background:var(--hover)}
+    .ub .ub-export-toast-btn[data-ub-export-retry] {border-color:color-mix(in srgb,#F87171 45%,var(--pill-bd))}
     .ub .dd-text {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ub .dd-chev {color:var(--dim);transition:transform 160ms var(--ease)}
     .ub .dd[data-open] .dd-chev {transform:rotate(180deg)}
@@ -1565,7 +1571,76 @@ function createUsageBillingCenter(deps) {
     const doc = host.ownerDocument || document;
     const s = { tab: 'overview', span: 7, group: 'feature', metric: 'tokens', page: 0, hidden: new Set(), focusKey: null,
       period: 'five', schedule: 'upcoming', account: options.account || '', limitGroup: 'feature', toolSpan: 7, msgSpan: 7,
-      msgGroup: 'model', toolHidden: new Set(), msgHidden: new Set(), expandedChat: null, cycleToggled: new Set(), open: null };
+      msgGroup: 'model', toolHidden: new Set(), msgHidden: new Set(), expandedChat: null, cycleToggled: new Set(), open: null,
+      exportBusy: false };
+    const exportCtrlMod = options.exportControllerMod
+      || (typeof globalThis !== 'undefined' && globalThis.AGLedgerExportController)
+      || (typeof window !== 'undefined' && window.AGLedgerExportController)
+      || (typeof require === 'function' ? (() => { try { return require('./ledger-export-controller'); } catch { return null; } })() : null);
+    const resolveExportToastHtml = (notice) => {
+      if (!notice || !notice.message) return '';
+      const msgHtml = `<span class="ub-export-toast-msg">${esc(notice.message)}</span>`;
+      if (notice.kind !== 'err') return msgHtml;
+      const retryBtn = notice.retryable
+        ? `<button type="button" class="ub-export-toast-btn" data-action="exportUsageRetry" data-ub-export-retry="true">${esc(tAny('ledgerExport.retry', 'Retry'))}</button>`
+        : '';
+      const dismissBtn = `<button type="button" class="ub-export-toast-btn" data-action="exportUsageDismiss" data-ub-export-dismiss="true">${esc(tAny('ledgerExport.dismiss', 'Dismiss'))}</button>`;
+      return `${msgHtml}<span class="ub-export-toast-actions">${retryBtn}${dismissBtn}</span>`;
+    };
+    const syncExportUiInPlace = (exportState) => {
+      const st = exportState || exportCtrl?.getState?.() || { busy: false, notice: null };
+      s.exportBusy = Boolean(st.busy);
+      const trigger = root.querySelector('[data-dd-toggle="usageExport"]');
+      if (trigger) {
+        const currentSeries = seriesData || (rows ? series(rows, s, now) : null);
+        const currentSum = [...(currentSeries?.totals?.values?.() || [])].reduce((a, b) => a + b, 0);
+        const disabled = currentSum <= 0 || st.busy;
+        trigger.disabled = disabled;
+        if (st.busy) trigger.setAttribute('aria-busy', 'true');
+        else trigger.removeAttribute('aria-busy');
+        const labelText = st.busy
+          ? tAny('usageBilling.exporting', 'Exporting…')
+          : tAny('usageBilling.exportMenu', 'Export');
+        const ddText = trigger.querySelector('.dd-text');
+        if (ddText) ddText.textContent = labelText;
+        trigger.setAttribute('aria-label', labelText);
+        trigger.title = currentSum <= 0
+          ? tAny('usageBilling.exportEmpty', 'No usage data in the active range')
+          : labelText;
+      }
+      const toast = root.querySelector('[data-ub-export-toast]');
+      if (toast) {
+        const notice = st.notice;
+        if (!notice || !notice.message) {
+          toast.hidden = true;
+          toast.removeAttribute('data-tone');
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          toast.innerHTML = '';
+        } else {
+          const isErr = notice.kind === 'err';
+          toast.hidden = false;
+          toast.dataset.tone = isErr ? 'err' : 'ok';
+          toast.setAttribute('role', isErr ? 'alert' : 'status');
+          toast.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
+          toast.innerHTML = resolveExportToastHtml(notice);
+        }
+      }
+    };
+    const exportCtrl = exportCtrlMod?.createLedgerExportController({
+      successAutoDismissMs: 3000,
+      translate: (key) => tAny(key, ''),
+      formatOkMessage: (res, req) => fill(
+        tAny('usageBilling.exportOk', 'Exported {n} rows ({format})'),
+        { n: Number(res?.count ?? req?.count ?? 0), format: String(req?.format || 'csv').toUpperCase() }
+      ),
+      formatFailMessage: (reason) => fill(
+        tAny('usageBilling.exportFail', 'Export failed: {err}'),
+        { err: reason }
+      ),
+      getEmptyMessage: () => tAny('usageBilling.exportEmpty', 'No usage data in the active range'),
+      onStateChange: (st) => { syncExportUiInPlace(st); }
+    }) || null;
     const dd = (key, choices, labelOf, aria) => {
       const current = choices.some(k => String(k) === String(s[key])) ? s[key] : choices[0];
       return `<div class="dd" data-dd="${key}"><button type="button" class="dd-trigger" data-dd-toggle="${key}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(aria)}: ${esc(labelOf(current))}"><span class="dd-text">${esc(labelOf(current))}</span>${chev}</button>
@@ -2295,15 +2370,24 @@ function createUsageBillingCenter(deps) {
         `class="icon-btn" aria-label="${tr(action)}" title="${tr(action)}" ${disabled ? 'disabled' : ''}`);
       const range = date(start, true) + ' – ' + date(end - 1, true);
       const showYear = differsYear(start, end - 1) || differsYear(start, now) || differsYear(end - 1, now);
-      const exportDisabled = sum <= 0;
-      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}" title="${esc(exportDisabled ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : tAny('usageBilling.exportMenu', 'Export'))}"${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(tAny('usageBilling.exportMenu', 'Export'))}</span>${chev}</button>
+      const exportState = exportCtrl ? exportCtrl.getState() : { busy: false, notice: null };
+      const exportDisabled = sum <= 0 || exportState.busy;
+      const exportBtnText = exportState.busy
+        ? tAny('usageBilling.exporting', 'Exporting…')
+        : tAny('usageBilling.exportMenu', 'Export');
+      const exportNotice = exportState.notice;
+      const exportIsErr = exportNotice?.kind === 'err';
+      const exportToastAttrs = exportNotice && exportNotice.message
+        ? `data-tone="${exportIsErr ? 'err' : 'ok'}" role="${exportIsErr ? 'alert' : 'status'}" aria-live="${exportIsErr ? 'assertive' : 'polite'}"`
+        : 'role="status" aria-live="polite" hidden';
+      const exportDd = `<div class="dd" data-dd="usageExport"><button type="button" class="dd-trigger" data-dd-toggle="usageExport" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(exportBtnText)}" title="${esc(sum <= 0 ? tAny('usageBilling.exportEmpty', 'No usage data in the active range') : exportBtnText)}"${exportState.busy ? ' aria-busy="true"' : ''}${exportDisabled ? ' disabled' : ''}><span class="dd-text">${esc(exportBtnText)}</span>${chev}</button>
         <div class="dd-menu" role="menu" aria-label="${esc(tAny('usageBilling.exportMenu', 'Export'))}"><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:csv"><span>${esc(tAny('usageBilling.exportCsv', 'Export CSV'))}</span></button><button type="button" role="menuitem" class="dd-opt" tabindex="-1" data-action="exportUsage:json"><span>${esc(tAny('usageBilling.exportJson', 'Export JSON'))}</span></button></div></div>`;
       return `<section class="mod"><h2>${tr('usage')}</h2><p>${tr('usageSub')}</p>
         <div class="row toolbar">${spanSeg('span')}<div class="set">
         ${dd('metric', ['tokens', 'cost', 'requests'], k => tr(k), tr('metric'))}
         ${dd('group', ['feature', 'model', 'source', 'trigger', 'effort'], groupLabel, tr('groupBy'))}
         ${exportDd}</div></div>
-        <div class="ub-export-toast" data-ub-export-toast role="status" aria-live="polite" hidden></div>
+        <div class="ub-export-toast" data-ub-export-toast ${exportToastAttrs}>${resolveExportToastHtml(exportNotice)}</div>
         <div class="row datebar"><span id="ub-usage-date-label" class="date-label" data-range="${esc(range)}" aria-live="off">${esc(range)}</span>
         <div class="set">${nav('prev', 'm15 6-6 6 6 6')}${nav('forward', 'm9 6 6 6-6 6', !s.page)}</div></div>
         <div class="plot-wrap"><div class="ub-usage-plot"><canvas class="st-canvas" tabindex="0" aria-label="${tr('usage')}"></canvas>
@@ -2833,6 +2917,7 @@ function createUsageBillingCenter(deps) {
           dirtyThemePaint = false;
           paints.forEach(p => p(true));
         }
+        syncExportUiInPlace();
         return;
       }
       const preserveScroll = !opts.resetScroll && !opts.tabChanged && !opts.accountChanged;
@@ -3076,31 +3161,29 @@ function createUsageBillingCenter(deps) {
       if (k === 'refresh') {
         return triggerRefresh(el);
       }
+      if (k === 'exportUsageDismiss') {
+        exportCtrl?.dismiss?.();
+        return;
+      }
+      if (k === 'exportUsageRetry') {
+        await exportCtrl?.retry?.();
+        return;
+      }
       if (k === 'exportUsage') {
         closeMenus();
         const fmt = v === 'json' ? 'json' : 'csv';
-        const showExportToast = (tone, msg) => {
-          const toast = root.querySelector('[data-ub-export-toast]');
-          if (!toast) return;
-          toast.dataset.tone = tone;
-          toast.textContent = String(msg || '');
-          toast.hidden = !msg;
-          clearTimeout(toast._t);
-          toast._t = setTimeout(() => { toast.hidden = true; }, 3200);
-        };
-        const currentSeries = seriesData || series(rows || [], s, now);
-        const totalSum = [...(currentSeries?.totals?.values?.() || [])].reduce((a, b) => a + b, 0);
-        if (!currentSeries || totalSum <= 0) {
-          showExportToast('err', tAny('usageBilling.exportEmpty', 'No usage data in the active range'));
-          return;
-        }
-        const built = buildUsageHistoryExport(currentSeries, s, fmt, {
-          labelOf: key => keyLabel(key, s.group)
-        });
-        try {
-          let res = null;
+        const runUsageExport = async (req) => {
+          const effectiveFmt = req?.format === 'json' ? 'json' : 'csv';
+          const currentSeries = seriesData || series(rows || [], s, now);
+          const totalSum = [...(currentSeries?.totals?.values?.() || [])].reduce((a, b) => a + b, 0);
+          if (!currentSeries || totalSum <= 0) {
+            return { ok: true, empty: true, canceled: false, count: 0, format: effectiveFmt };
+          }
+          const built = buildUsageHistoryExport(currentSeries, s, effectiveFmt, {
+            labelOf: key => keyLabel(key, s.group)
+          });
           if (typeof deps.exportUsageHistory === 'function') {
-            res = await deps.exportUsageHistory({
+            const res = await deps.exportUsageHistory({
               mode: 'usage-history',
               format: built.format,
               content: built.content,
@@ -3108,7 +3191,12 @@ function createUsageBillingCenter(deps) {
               suggestedFilename: built.suggestedFilename,
               count: built.count
             });
-          } else {
+            if (res && res.ok !== false && !res.canceled && !res.empty && res.count == null) {
+              return { ...res, count: built.count, format: built.format };
+            }
+            return res;
+          }
+          try {
             const blob = new Blob([built.content], { type: built.mimeType });
             const url = URL.createObjectURL(blob);
             const a = doc.createElement('a');
@@ -3119,16 +3207,15 @@ function createUsageBillingCenter(deps) {
             a.click?.();
             a.remove?.();
             setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 4000);
-            res = { ok: true, canceled: false, count: built.count, format: built.format };
+            return { ok: true, canceled: false, empty: false, count: built.count, format: built.format };
+          } catch {
+            return { ok: false, canceled: false, empty: false, errorCode: 'blob_download_failed', retryable: true };
           }
-          if (res?.canceled) return;
-          if (!res || res.ok === false) {
-            showExportToast('err', fill(tAny('usageBilling.exportFail', 'Export failed: {err}'), { err: res?.error || 'unknown' }));
-          } else {
-            showExportToast('ok', fill(tAny('usageBilling.exportOk', 'Exported {n} rows ({format})'), { n: built.count, format: fmt.toUpperCase() }));
-          }
-        } catch (err) {
-          showExportToast('err', fill(tAny('usageBilling.exportFail', 'Export failed: {err}'), { err: err?.message || String(err) }));
+        };
+        if (exportCtrl) {
+          await exportCtrl.run({ format: fmt }, runUsageExport);
+        } else {
+          await runUsageExport({ format: fmt });
         }
         return;
       }
@@ -3367,6 +3454,7 @@ function createUsageBillingCenter(deps) {
     winRef?.addEventListener?.('focus', onWindowFocus);
     function destroy() {
       disposed = true;
+      exportCtrl?.dispose?.();
       rafCancel(thumbRaf);
       thumbRaf = 0;
       rafCancel(resizeRaf);
