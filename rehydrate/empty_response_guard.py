@@ -23,6 +23,10 @@ RESERVED_NAMES = frozenset(
 )
 STATE_FILENAME = "empty_response_guard_state.json"
 RECOVERY_GUARD_TAG = "[EMPTY-RESPONSE RECOVERY GUARD]"
+RECOVERY_GUARD_TAGS = (
+    RECOVERY_GUARD_TAG,
+    "[EMPTY-RESPONSE RECOVERY GUARD | TRANSIENT ERROR]",
+)
 TERMINAL_HANDOFF_TOOLS = frozenset({
     "send_message",
     "finish",
@@ -41,10 +45,47 @@ BG_TASK_RESULT_PATTERNS = (
     "background task with task id",
     "running in the background",
 )
+ERROR_TERM_REASONS = frozenset({
+    "NO_TOOL_CALL", "ERROR", "MODEL_ERROR", "STREAM_ERROR", "INTERRUPTED",
+    "INTERNAL_ERROR", "NETWORK_ERROR", "TIMEOUT", "UNAVAILABLE",
+})
+_B = r"(?<![A-Za-z0-9])"
+_E = r"(?![A-Za-z0-9])"
+_NON_UNIT_NUM_LOOKAHEAD = r"(?!\s*(?:ms|s|sec|secs|seconds|milliseconds|min|mins|minutes|b|kb|mb|gb|bytes|tokens|chars|lines)(?![A-Za-z0-9]))"
+NON_RETRYABLE_ERROR_RE = re.compile(
+    rf"(?i)(?:{_B}quotas?{_E}|insufficient[\s_-]?quota|resource[\s_-]?exhausted|rate[\s_-]?limit|too[\s_-]?many[\s_-]?requests"
+    rf"|{_B}(?:400|401|402|403|404|413|415|422|429){_E}{_NON_UNIT_NUM_LOOKAHEAD}"
+    rf"|{_B}(?:unauthorized|unauthenticated|forbidden|billing|payment){_E}|permission[\s_-]?denied"
+    r"|account[\s_-]?suspended|spending[\s_-]?limit"
+    rf"|{_B}(?:safety|blocked|policy|recitation|blocklist|spii){_E}|content[\s_-]?filter"
+    r"|prohibited[\s_-]?content|malformed[\s_-]?function[\s_-]?call|image[\s_-]?safety"
+    rf"|{_B}cancell?ed{_E}|user[\s_-]?(?:abort|interrupt|stop)|(?:abort(?:ed)?|interrupt(?:ed)?|stop(?:ped)?)[\s_-]+by[\s_-]+user"
+    r"|context[\s_-]?length|max[\s_-]?tokens|token[\s_-]?limit|(?:prompt|input|request|payload)[\s_-]?too[\s_-]?(?:long|large)"
+    r"|request[\s_-]?entity[\s_-]?too[\s_-]?large|unsupported[\s_-]?(?:media|mime)"
+    r"|invalid[\s_-]?(?:api[\s_-]?key|request|argument|image|media|mime)|failed[\s_-]?precondition|bad[\s_-]?request"
+    rf"|model[\s_-]?not[\s_-]?found|{_B}(?:not[\s_-]?found|already[\s_-]?exists|out[\s_-]?of[\s_-]?range|unimplemented|data[\s_-]?loss){_E})"
+)
+TRANSIENT_ERROR_RE = re.compile(
+    rf"(?i)(?:{_B}(?:timeout|deadline|stream|eof|econnreset|econnrefused|etimedout|ehostunreach|epipe|socket|network"
+    rf"|overloaded|upstream|interrupted|incomplete|truncated|retryable|transient|unavailable){_E}"
+    r"|timed[\s_-]?out|unexpected[\s_-]?eof"
+    r"|connection[\s_-]?(?:reset|closed|aborted|dropped|lost)|broken[\s_-]?pipe|reset[\s_-]?by[\s_-]?peer"
+    rf"|{_B}(?:500|502|503|504){_E}{_NON_UNIT_NUM_LOOKAHEAD}"
+    r"|bad[\s_-]?gateway|service[\s_-]?unavailable|gateway[\s_-]?timeout|temporarily[\s_-]?unavailable|internal[\s_-]?error)"
+)
+MIDSTREAM_DISCONNECT_RE = re.compile(
+    rf"(?i)(?:{_B}(?:stream|eof|interrupted|incomplete|truncated|econnreset|epipe|socket){_E}"
+    r"|connection[\s_-]?(?:reset|closed|aborted|dropped|lost)|broken[\s_-]?pipe|reset[\s_-]?by[\s_-]?peer)"
+)
 RECOVERY_REASON = (
     "[EMPTY-RESPONSE RECOVERY GUARD] The previous turn ended with an empty visible response "
     "(no text and no tool calls). Please output your concrete response or continue the remaining "
     "task now without repeating earlier messages."
+)
+TRANSIENT_ERROR_RECOVERY_REASON = (
+    "[EMPTY-RESPONSE RECOVERY GUARD | TRANSIENT ERROR] The previous generation was interrupted "
+    "by a transient error before producing a complete response. Please continue cleanly from "
+    "where you left off without repeating completed tool calls."
 )
 
 
@@ -60,6 +101,18 @@ def _env_int(name: str, default: int, lo: int, hi: int) -> int:
         return max(lo, min(hi, int(str(raw).strip())))
     except (ValueError, TypeError):
         return default
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return default
+    val = str(raw).strip().lower()
+    if val in ("0", "false", "no", "off"):
+        return False
+    if val in ("1", "true", "yes", "on"):
+        return True
+    return default
 
 
 def _is_disabled_by_env() -> bool:
@@ -201,9 +254,42 @@ def _record_visible_text(rec: dict) -> str:
 def _is_synthetic_recovery_prompt(rec: dict) -> bool:
     for field in ("content", "text", "reason", "message"):
         txt = _extract_visible_text(rec.get(field))
-        if txt and RECOVERY_GUARD_TAG in txt:
+        if txt and any(tag in txt for tag in RECOVERY_GUARD_TAGS):
             return True
     return False
+
+
+def _collect_error_fragments(val: object, out: list[str], depth: int = 0) -> None:
+    if depth > 6 or len(out) >= 24 or val in (None, False, ""):
+        return
+    if isinstance(val, str):
+        s = val.strip()
+        if s and s not in out:
+            out.append(s)
+    elif _strict_int(val):
+        s = str(val)
+        if s not in out:
+            out.append(s)
+    elif isinstance(val, dict):
+        for sk in (
+            "message", "code", "status", "detail", "reason", "error", "details",
+            "httpStatus", "http_status", "statusCode", "status_code",
+            "errorCode", "error_code", "grpcCode", "grpc_code", "type", "cause", "metadata",
+        ):
+            if sk in val:
+                _collect_error_fragments(val.get(sk), out, depth + 1)
+    elif isinstance(val, list):
+        for item in val[:8]:
+            _collect_error_fragments(item, out, depth + 1)
+
+
+def _extract_error_text(rec: dict, payload: dict) -> str:
+    parts: list[str] = []
+    for src in (rec, payload):
+        for key in ("error", "errorMessage", "error_message", "errorDetail", "detail", "status_detail", "reason"):
+            if key in src:
+                _collect_error_fragments(src.get(key), parts, 0)
+    return " | ".join(parts)
 
 
 def _record_digest_anchor(rec: dict, prefix: str) -> str:
@@ -366,7 +452,12 @@ def _is_system_record(rtype: str, role: str) -> bool:
     return rtype == "SYSTEM_MESSAGE" or role == "system"
 
 
-def _inspect_trailing_empty_response(records: list[dict]) -> dict | None:
+def _inspect_trailing_empty_response(
+    records: list[dict],
+    term_reason: str,
+    payload: dict,
+    recover_error: bool,
+) -> dict | None:
     target_idx = -1
     target_rec: dict | None = None
     for idx in range(len(records) - 1, -1, -1):
@@ -384,18 +475,37 @@ def _inspect_trailing_empty_response(records: list[dict]) -> dict | None:
 
     if target_rec is None:
         return None
-
-    status = str(target_rec.get("status") or "").strip().upper()
-    if status != "DONE":
-        return None
-    if target_rec.get("error") not in (None, False, ""):
-        return None
-    trunc = target_rec.get("truncated_fields")
-    if isinstance(trunc, list) and "content" in trunc:
-        return None
     if _has_tool_calls(target_rec):
         return None
-    if _record_visible_text(target_rec):
+
+    status = str(target_rec.get("status") or "").strip().upper()
+    trunc = target_rec.get("truncated_fields")
+    has_trunc_content = isinstance(trunc, list) and "content" in trunc
+    visible = _record_visible_text(target_rec)
+    recovery_kind = ""
+
+    if status == "DONE":
+        if term_reason != "NO_TOOL_CALL":
+            return None
+        if target_rec.get("error") not in (None, False, ""):
+            return None
+        if has_trunc_content or visible:
+            return None
+        recovery_kind = "empty_done"
+    elif status == "ERROR" and recover_error:
+        if term_reason not in ERROR_TERM_REASONS:
+            return None
+        err_text = _extract_error_text(target_rec, payload)
+        if not err_text:
+            return None
+        if NON_RETRYABLE_ERROR_RE.search(err_text):
+            return None
+        if not TRANSIENT_ERROR_RE.search(err_text):
+            return None
+        if visible and not has_trunc_content and not MIDSTREAM_DISCONNECT_RE.search(err_text):
+            return None
+        recovery_kind = "transient_error"
+    else:
         return None
 
     turn_anchor: str = "start"
@@ -424,7 +534,7 @@ def _inspect_trailing_empty_response(records: list[dict]) -> dict | None:
             names = _tool_call_names(rec)
             if any(_is_handoff_or_async_tool(n) for n in names) or _has_async_background_command(rec):
                 return None
-            if _record_visible_text(rec):
+            if recovery_kind == "empty_done" and _record_visible_text(rec):
                 return None
         elif not _is_system_record(rtype, role):
             if _has_background_task_result(rec):
@@ -438,7 +548,13 @@ def _inspect_trailing_empty_response(records: list[dict]) -> dict | None:
         vrec = records[vidx]
         vrtype = str(vrec.get("type") or "").upper()
         vrole = str(vrec.get("role") or "").lower()
-        if _is_assistant_record(vrtype, vrole) and _record_visible_text(vrec):
+        vstatus = str(vrec.get("status") or "").strip().upper()
+        if (
+            _is_assistant_record(vrtype, vrole)
+            and vstatus != "ERROR"
+            and vrec.get("error") in (None, False, "")
+            and _record_visible_text(vrec)
+        ):
             vsi = vrec.get("step_index")
             vanchor = str(vsi) if _strict_int(vsi) else _record_digest_anchor(vrec, "v")
             vcreated = str(vrec.get("created_at") or vrec.get("completed_at") or "").strip()
@@ -456,6 +572,7 @@ def _inspect_trailing_empty_response(records: list[dict]) -> dict | None:
         "turn_key": f"turn:{turn_anchor}",
         "has_real_user_anchor": not str(turn_anchor).startswith(("start", "cp:")),
         "latest_visible_key": latest_visible_key,
+        "kind": recovery_kind,
     }
 
 
@@ -487,7 +604,9 @@ def _run(emit) -> None:
         return emit({})
 
     term_reason = str(payload.get("terminationReason") or "").strip().upper()
-    if term_reason != "NO_TOOL_CALL":
+    recover_error = _env_flag("AGY_EMPTY_GUARD_RECOVER_ERROR", True)
+    allowed_reasons = ERROR_TERM_REASONS if recover_error else frozenset({"NO_TOOL_CALL"})
+    if term_reason not in allowed_reasons:
         return emit({})
     if payload.get("fullyIdle") is False or payload.get("continuationActive") is True:
         return emit({})
@@ -500,7 +619,7 @@ def _run(emit) -> None:
     if not records:
         return emit({})
 
-    hit = _inspect_trailing_empty_response(records)
+    hit = _inspect_trailing_empty_response(records, term_reason, payload, recover_error)
     if hit is None:
         return emit({})
 
@@ -556,6 +675,7 @@ def _run(emit) -> None:
     next_sess = {
         "last_recovered_step": step_key,
         "last_recovered_turn": turn_key,
+        "last_recovered_kind": hit["kind"],
         "last_recovered_at": now_ts,
         "last_visible_key": latest_visible_key,
         "consecutive_recoveries": consecutive + 1,
@@ -568,6 +688,7 @@ def _run(emit) -> None:
     next_state = {
         "last_recovered_step": step_key,
         "last_recovered_turn": turn_key,
+        "last_recovered_kind": hit["kind"],
         "last_recovered_at": now_ts,
         "last_visible_key": latest_visible_key,
         "consecutive_recoveries": consecutive + 1,
@@ -577,7 +698,8 @@ def _run(emit) -> None:
     if not _save_state(state_path, next_state):
         return emit({})
 
-    emit({"decision": "continue", "reason": RECOVERY_REASON})
+    reason = TRANSIENT_ERROR_RECOVERY_REASON if hit["kind"] == "transient_error" else RECOVERY_REASON
+    emit({"decision": "continue", "reason": reason})
 
 
 def main() -> None:
