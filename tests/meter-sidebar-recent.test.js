@@ -5863,3 +5863,343 @@ test('19. Real Chromium E2E: anti-jump click row 3 stays stable, in-place DOM pa
     try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 }); } catch { }
   }
 });
+
+test('20. Fast-path collapse/expand: opaque sidebar surface + z-index lift, zero spacer-lock thrash, Fiber virtualizer sync measure & same-frame sibling translate compensation (real Chromium)', async (t) => {
+  const browserPath = findBrowser();
+  if (!browserPath) {
+    t.skip('No local Chromium/Edge binary available for E2E test');
+    return;
+  }
+
+  const rendererFiles = [
+    path.join(__dirname, '..', 'src', 'renderer', 'status-pill.js'),
+    path.join(__dirname, '..', 'src', 'renderer', 'sidebar-status.js'),
+    path.join(__dirname, '..', 'src', 'renderer', 'sidebar-recent.js')
+  ];
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  :root { --sidebar: rgb(26, 28, 34); --ag-host-bg: rgb(26, 28, 34); }
+  html,body{margin:0;padding:0;background:var(--sidebar);color:#e4e4e7;font:14px/1.4 system-ui;}
+  #sidebar{width:260px;height:640px;display:flex;flex-direction:column;background:var(--sidebar);}
+  #list-host{flex:1;min-height:0;display:flex;flex-direction:column;}
+  #conv-list{flex:1;min-height:0;overflow:auto;position:relative;}
+  #v-inner{position:relative;width:100%;height:1200px;}
+  .v-item{position:absolute;top:0;left:0;width:100%;box-sizing:border-box;}
+</style></head>
+<body>
+  <div id="sidebar">
+    <div id="list-host">
+      <div id="conv-list" data-testid="conversation-list-sidebar">
+        <div id="v-inner">
+          <div class="v-item" data-index="0" style="transform:translateY(0px);height:32px;" data-testid="pinned-section-header">Pinned</div>
+          <div class="v-item" id="v-spacer" data-index="1" style="transform:translateY(32px);"><div style="height:12px;"></div></div>
+          <div class="v-item" id="v-proj-hdr" data-index="2" style="transform:translateY(480px);height:32px;" data-testid="main-section-header">Projects</div>
+          <div class="v-item" id="v-proj-row" data-index="3" style="transform:translateY(512px);height:32px;">Project Row</div>
+          <div id="v-static-sib" data-index="4" style="position:static;height:20px;">Static Sibling</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/status-pill.js"></script>
+  <script src="/sidebar-status.js"></script>
+  <script src="/sidebar-recent.js"></script>
+</body></html>`;
+
+  const server = http.createServer((req, res) => {
+    const reqPath = String(req.url || '/').split('?')[0];
+    if (reqPath === '/status-pill.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(rendererFiles[0], 'utf8'));
+    } else if (reqPath === '/sidebar-status.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(rendererFiles[1], 'utf8'));
+    } else if (reqPath === '/sidebar-recent.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(fs.readFileSync(rendererFiles[2], 'utf8'));
+    } else {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sbr-fast-toggle-e2e-'));
+  let proc = null;
+  let ws = null;
+  try {
+    proc = spawn(browserPath, [
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+      '--window-size=1280,720', `--user-data-dir=${userDataDir}`, '--remote-debugging-port=0',
+      `http://127.0.0.1:${port}/`
+    ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+
+    let wsUrl = '';
+    const deadline = Date.now() + 15000;
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const onData = (ch) => {
+        buf += ch.toString('utf8');
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) { wsUrl = m[1]; done(); resolve(); }
+      };
+      const onExit = (code) => { done(); reject(new Error(`Browser exited (${code})`)); };
+      const timer = setInterval(() => { if (Date.now() > deadline) { done(); reject(new Error('DevTools timeout')); } }, 100);
+      const done = () => { clearInterval(timer); proc.stderr?.off('data', onData); proc.off('exit', onExit); };
+      proc.stderr?.on('data', onData);
+      proc.on('exit', onExit);
+    });
+
+    const dbgPort = new URL(wsUrl).port;
+    let target = null;
+    for (let i = 0; i < 40; i += 1) {
+      const list = await new Promise((resolve, reject) => {
+        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+          let s = ''; r.on('data', (d) => { s += d.toString('utf8'); });
+          r.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { reject(e); } });
+        }).on('error', reject);
+      });
+      target = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      if (target?.webSocketDebuggerUrl) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(target?.webSocketDebuggerUrl);
+
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+
+    let msgId = 0;
+    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++msgId;
+      const onMsg = (ev) => {
+        const msg = JSON.parse(String(ev.data || '{}'));
+        if (msg.id !== id) return;
+        ws.removeEventListener('message', onMsg);
+        if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      };
+      ws.addEventListener('message', onMsg);
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    await cdp('Runtime.enable');
+    await waitForPageGlobals(cdp, ['AGStatusPill', 'AGSidebarStatus', 'AGSidebarRecent']);
+
+    const res = await cdp('Runtime.evaluate', {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `(async () => {
+        const waitFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+        const waitMs = (ms) => new Promise(r => setTimeout(r, ms));
+        const now = Date.now();
+        const summaries = {};
+        for (let i = 1; i <= 8; i += 1) {
+          summaries['s-' + i] = {
+            summary: 'Session ' + i,
+            createdTime: new Date(now - i * 120000).toISOString(),
+            lastModifiedTime: new Date(now - i * 60000).toISOString(),
+            lastUserInputTime: new Date(now - i * 60000).toISOString(),
+            workspaces: [{ workspaceFolderAbsoluteUri: 'file:///d:/repo/alpha' }],
+            annotations: { pinned: i === 1 }
+          };
+        }
+        const reduxStore = {
+          getState: () => ({ trajectorySummaries: summaries, activeConversationId: 's-1' }),
+          subscribe: () => () => {}
+        };
+        const convList = document.getElementById('conv-list');
+        const vInner = document.getElementById('v-inner');
+        const spacerEl = document.getElementById('v-spacer');
+        const projHdr = document.getElementById('v-proj-hdr');
+        const projRow = document.getElementById('v-proj-row');
+        const staticSib = document.getElementById('v-static-sib');
+
+        let measureCalls = [];
+        let syncShiftOnMeasure = false;
+        const fakeVirtualizer = {
+          getVirtualItems: () => [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }],
+          getTotalSize: () => 1200,
+          measureElement: (el) => {
+            measureCalls.push(el?.id || '');
+            if (syncShiftOnMeasure) {
+              projHdr.style.transform = 'translateY(96px)';
+              projRow.style.transform = 'translateY(128px)';
+            }
+          }
+        };
+        const parentFiber = {
+          memoizedState: { memoizedState: fakeVirtualizer, next: null },
+          memoizedProps: { value: { store: reduxStore } },
+          return: null
+        };
+        convList.__reactFiber$test = parentFiber;
+        spacerEl.__reactFiber$test = {
+          key: 'spacer-section-pinned',
+          memoizedProps: { item: { key: 'spacer-section-pinned', type: 'spacer' } },
+          return: parentFiber
+        };
+
+        const configPatches = [];
+        let renderedEvtCount = 0;
+        window.addEventListener('ag-sidebar-recent-rendered', () => { renderedEvtCount += 1; });
+
+        const ctrl = window.AGSidebarRecent.createSidebarRecentController({
+          document,
+          window,
+          enabled: true,
+          limit: 8,
+          sortBy: 'last_user_prompt',
+          scope: 'all',
+          collapsed: false,
+          onConfigChange: (p) => configPatches.push(p)
+        });
+        ctrl.start();
+        await waitFrame();
+        await waitMs(40);
+
+        const sec = document.querySelector('[data-testid="ag-sidebar-recent-section"]');
+        const toggleBtn = sec.querySelector('[data-testid="ag-sidebar-recent-toggle"]');
+        const rowsBefore = Array.from(sec.querySelectorAll('[data-ag-recent-row="true"]'));
+        const normalBg = getComputedStyle(sec).backgroundColor;
+        const spacerHostAttr = spacerEl.getAttribute('data-ag-sbr-spacer-host');
+        const spacerZIndex = getComputedStyle(spacerEl).zIndex;
+
+        document.documentElement.classList.add('ag-dynbg-active', 'ag-dynbg-full-immersive');
+        const immersiveBg = getComputedStyle(sec).backgroundColor;
+        document.documentElement.classList.remove('ag-dynbg-active', 'ag-dynbg-full-immersive');
+
+        const lockStyleEl = document.getElementById(window.AGSidebarRecent.SPACER_LOCK_STYLE_ID);
+        const lockWrites = [];
+        const recordLockMutations = (recs) => {
+          for (const rec of (recs || [])) {
+            const addedTxt = Array.from(rec.addedNodes || []).map((n) => String(n.textContent || '')).join('');
+            lockWrites.push(addedTxt);
+          }
+        };
+        const lockMo = new MutationObserver((recs) => { recordLockMutations(recs); });
+        lockMo.observe(lockStyleEl, { childList: true, characterData: true, subtree: true });
+
+        const evtBeforeCollapse = renderedEvtCount;
+        measureCalls = [];
+        toggleBtn.click();
+        recordLockMutations(lockMo.takeRecords());
+        const syncEvtDeltaOnCollapse = renderedEvtCount - evtBeforeCollapse;
+        const collapseFastCount = ctrl.getState().fastToggleCount;
+        const collapseConfigPatch = configPatches[configPatches.length - 1];
+        const measureCallsOnCollapse = measureCalls.slice();
+        const collapseProjHdrTranslate = projHdr.style.translate;
+        const collapseProjRowTranslate = projRow.style.translate;
+        const collapseStaticSibTranslate = staticSib.style.translate;
+        const collapseProjHdrTransformUntouched = projHdr.style.transform;
+        const collapseLockWritesSync = lockWrites.slice();
+
+        await waitFrame();
+        recordLockMutations(lockMo.takeRecords());
+        const asyncEvtDeltaAfterCollapse = renderedEvtCount - evtBeforeCollapse;
+        const collapseLockWritesAfterRaf = lockWrites.slice();
+
+        projHdr.style.transform = 'translateY(88px)';
+        projRow.style.transform = 'translateY(120px)';
+        await Promise.resolve();
+        await Promise.resolve();
+        const collapseTranslateAfterHostCommit = projHdr.style.translate;
+
+        lockWrites.length = 0;
+        measureCalls = [];
+        toggleBtn.click();
+        recordLockMutations(lockMo.takeRecords());
+        const expandFastCount = ctrl.getState().fastToggleCount;
+        const expandProjHdrTranslate = projHdr.style.translate;
+        const expandProjHdrTransformUntouched = projHdr.style.transform;
+        const expandRowsSameIdentity = Array.from(sec.querySelectorAll('[data-ag-recent-row="true"]')).every((r, idx) => r === rowsBefore[idx]);
+        const expandMeasureCalls = measureCalls.slice();
+        const expandLockWrites = lockWrites.slice();
+
+        convList.dispatchEvent(new Event('scroll'));
+        const expandTranslateAfterScroll = projHdr.style.translate;
+
+        syncShiftOnMeasure = true;
+        toggleBtn.click();
+        const translateWhenHostShiftedSync = projHdr.style.translate;
+
+        lockMo.disconnect();
+        ctrl.dispose();
+        const spacerHostAttrAfterDispose = spacerEl.getAttribute('data-ag-sbr-spacer-host');
+        const translateAfterDispose = projHdr.style.translate;
+
+        return {
+          normalBg,
+          spacerHostAttr,
+          spacerZIndex,
+          immersiveBg,
+          syncEvtDeltaOnCollapse,
+          asyncEvtDeltaAfterCollapse,
+          collapseFastCount,
+          collapseConfigPatch,
+          measureCallsOnCollapse,
+          collapseProjHdrTranslate,
+          collapseProjRowTranslate,
+          collapseStaticSibTranslate,
+          collapseProjHdrTransformUntouched,
+          collapseLockWritesSync,
+          collapseLockWritesAfterRaf,
+          collapseTranslateAfterHostCommit,
+          expandFastCount,
+          expandProjHdrTranslate,
+          expandProjHdrTransformUntouched,
+          expandRowsSameIdentity,
+          expandMeasureCalls,
+          expandLockWrites,
+          expandTranslateAfterScroll,
+          translateWhenHostShiftedSync,
+          spacerHostAttrAfterDispose,
+          translateAfterDispose
+        };
+      })()`
+    });
+
+    assert.equal(res.exceptionDetails, undefined, String(res.exceptionDetails?.exception?.description || ''));
+    const v = res.result.value;
+    assert.equal(v.normalBg, 'rgb(26, 28, 34)', 'Pinned-spacer section must paint opaque themed sidebar background to prevent text ghosting');
+    assert.equal(v.spacerHostAttr, 'true', 'Active pinned spacer must carry data-ag-sbr-spacer-host="true"');
+    assert.equal(v.spacerZIndex, '2', 'Active pinned spacer must elevate z-index above subsequent virtual items');
+    assert.equal(v.immersiveBg, 'rgba(0, 0, 0, 0)', 'Full-immersive dynamic background must restore transparent section background');
+    assert.equal(v.collapseFastCount, 1, 'Collapse click must execute fast-path toggle');
+    assert.equal(v.collapseConfigPatch?.sidebarRecentCollapsed, true, 'Collapse click must synchronously persist collapsed preference');
+    assert.equal(v.syncEvtDeltaOnCollapse, 0, 'Fast-path toggle must defer ag-sidebar-recent-rendered out of click frame');
+    assert.equal(v.asyncEvtDeltaAfterCollapse, 1, 'Deferred ag-sidebar-recent-rendered must still fire on next animation frame');
+    assert.deepEqual(v.measureCallsOnCollapse, ['v-spacer'], 'Fast-path collapse must synchronously invoke host virtualizer measureElement(spacerEl)');
+    assert.match(v.collapseProjHdrTranslate, /^0px -\d+px$/, 'Collapse must apply same-frame upward style.translate compensation to absolute virtual siblings');
+    assert.match(v.collapseProjRowTranslate, /^0px -\d+px$/, 'Collapse must compensate subsequent absolute virtual siblings');
+    assert.equal(v.collapseStaticSibTranslate, '', 'Non-absolute static siblings must never receive virtual translate compensation');
+    assert.equal(v.collapseProjHdrTransformUntouched, 'translateY(480px)', 'Compensation must never mutate host-managed style.transform');
+    assert.equal(v.collapseLockWritesSync.length, 1, 'Collapse must update spacer-lock style in a single write without clearing first');
+    assert.ok(v.collapseLockWritesSync.every((txt) => txt.includes('min-height:')), 'Spacer-lock update must never flash empty textContent');
+    assert.equal(v.collapseLockWritesAfterRaf.length, 1, 'Fast-path collapse must not schedule redundant rAF spacer-lock re-clear/rewrite');
+    assert.equal(v.collapseTranslateAfterHostCommit, '', 'Temporary sibling translate must auto-clear in microtask immediately when host commits new transform');
+    assert.equal(v.expandFastCount, 2, 'Expand click must also execute fast-path toggle');
+    assert.match(v.expandProjHdrTranslate, /^0px \d+px$/, 'Expand must apply same-frame downward style.translate compensation to absolute virtual siblings');
+    assert.equal(v.expandProjHdrTransformUntouched, 'translateY(88px)', 'Expand compensation must preserve host-managed style.transform');
+    assert.equal(v.expandRowsSameIdentity, true, 'Fast-path collapse/expand must preserve exact DOM identity of all rendered rows');
+    assert.deepEqual(v.expandMeasureCalls, ['v-spacer'], 'Fast-path expand must synchronously invoke host virtualizer measureElement(spacerEl)');
+    assert.equal(v.expandLockWrites.length, 1, 'Expand must update spacer-lock style in a single write');
+    assert.equal(v.expandTranslateAfterScroll, '', 'Host scroll must immediately clear any pending sibling translate compensation');
+    assert.equal(v.translateWhenHostShiftedSync, '', 'When host virtualizer shifts siblings synchronously inside measureElement, no redundant translate compensation may be applied');
+    assert.equal(v.spacerHostAttrAfterDispose, null, 'dispose() must cleanly strip data-ag-sbr-spacer-host from host spacer');
+    assert.equal(v.translateAfterDispose, '', 'dispose() must leave zero residual style.translate on host siblings');
+  } finally {
+    try { ws?.send(JSON.stringify({ id: 99999, method: 'Browser.close', params: {} })); } catch { }
+    try { ws?.close(); } catch { }
+    try { proc?.stdout?.destroy?.(); } catch { }
+    try { proc?.stderr?.destroy?.(); } catch { }
+    try { proc?.kill(); } catch { }
+    if (process.platform === 'win32' && proc?.pid) {
+      try { spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch { }
+    }
+    try { proc?.unref?.(); } catch { }
+    try { server.closeAllConnections?.(); } catch { }
+    await new Promise((r) => server.close(r));
+    try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 }); } catch { }
+  }
+});
