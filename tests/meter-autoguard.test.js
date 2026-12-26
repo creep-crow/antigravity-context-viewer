@@ -1754,6 +1754,680 @@ test('auto_guard_hook CLI enforces strict_auto realpath checks for symlinks and 
   assert.equal(runHook(path.join(wsDir, 'inside.txt')).decision, 'auto_approve');
 });
 
+test('renderer gates Turbo on AutoGuard activation, shows theme-aware composer error toasts, guards busy clicks, and localizes fallback tooltips', async () => {
+  class FakeElement {
+    constructor(tagName) {
+      this.tagName = String(tagName || 'div').toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attrs = {};
+      this.style = { setProperty() {}, removeProperty() {} };
+      this.listeners = {};
+      this._className = '';
+      this._textContent = '';
+      this.id = '';
+      this.hidden = false;
+      this.disabled = false;
+      this.type = '';
+      this.value = '';
+      this._rect = { left: 120, top: 680, width: 640, height: 80, right: 760, bottom: 760 };
+      this.classList = {
+        add: (c) => {
+          const parts = this._className.split(/\s+/).filter(Boolean);
+          if (!parts.includes(c)) parts.push(c);
+          this._className = parts.join(' ');
+        },
+        remove: (c) => {
+          this._className = this._className
+            .split(/\s+/)
+            .filter((x) => x && x !== c)
+            .join(' ');
+        },
+        toggle: (c, f) => {
+          if (f === true || (f === undefined && !this.classList.contains(c))) this.classList.add(c);
+          else this.classList.remove(c);
+        },
+        contains: (c) => this._className.split(/\s+/).filter(Boolean).includes(c)
+      };
+    }
+    get parentElement() {
+      return this.parentNode;
+    }
+    get isConnected() {
+      return true;
+    }
+    get firstElementChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      return idx > 0 ? this.parentNode.children[idx - 1] : null;
+    }
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      return idx >= 0 && idx + 1 < this.parentNode.children.length
+        ? this.parentNode.children[idx + 1]
+        : null;
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this._className = String(v || '');
+    }
+    get textContent() {
+      return this._textContent;
+    }
+    set textContent(v) {
+      this._textContent = String(v || '');
+    }
+    get innerHTML() {
+      return this._textContent;
+    }
+    set innerHTML(v) {
+      this._textContent = String(v || '');
+      this.children = [];
+    }
+    appendChild(child) {
+      if (!child) return child;
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    insertBefore(child, ref) {
+      if (!child) return child;
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
+    replaceChildren(...items) {
+      this.children = [];
+      for (const it of items) this.appendChild(it);
+    }
+    contains(target) {
+      if (target === this) return true;
+      for (const ch of this.children) {
+        if (ch === target || ch.contains?.(target)) return true;
+      }
+      return false;
+    }
+    focus() {}
+    remove() {
+      if (this.parentNode) {
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+        this.parentNode = null;
+      }
+    }
+    cloneNode(deep = false) {
+      const copy = new FakeElement(this.tagName);
+      copy.attrs = { ...this.attrs };
+      copy._className = this._className;
+      copy._textContent = this._textContent;
+      if (deep) {
+        for (const ch of this.children) copy.appendChild(ch.cloneNode(true));
+      }
+      return copy;
+    }
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k === 'class') this._className = String(v);
+    }
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+    }
+    removeAttribute(k) {
+      delete this.attrs[k];
+      if (k === 'id') this.id = '';
+    }
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k);
+    }
+    addEventListener(ev, fn) {
+      (this.listeners[ev] ||= []).push(fn);
+    }
+    removeEventListener(ev, fn) {
+      this.listeners[ev] = (this.listeners[ev] || []).filter((f) => f !== fn);
+    }
+    dispatchEvent(ev) {
+      for (const fn of this.listeners[ev.type] || []) fn(ev);
+      return true;
+    }
+    click() {
+      const ev = { type: 'click', target: this, preventDefault() {}, stopPropagation() {} };
+      this.dispatchEvent(ev);
+    }
+    matchesSingleSelector(sel) {
+      const s = String(sel || '').trim();
+      if (!s) return false;
+      if (s.startsWith('#')) return this.id === s.slice(1);
+      if (s.startsWith('.')) return this.classList.contains(s.slice(1));
+      if (/^[a-z]+$/i.test(s)) return this.tagName === s.toUpperCase();
+      if (s === 'div.shrink-0')
+        return this.tagName === 'DIV' && this.classList.contains('shrink-0');
+      const attrOp = s.match(
+        /^(?:([a-z0-9_-]+))?\[([^=\^*\]\s]+)\s*(\^=|\*=|=)\s*"([^"]*)"(?:\s+i)?\]$/i
+      );
+      if (attrOp) {
+        const tag = attrOp[1];
+        if (tag && this.tagName !== tag.toUpperCase()) return false;
+        const val = this.getAttribute(attrOp[2]);
+        if (typeof val !== 'string') return false;
+        if (attrOp[3] === '^=') return val.startsWith(attrOp[4]);
+        if (attrOp[3] === '*=') return val.toLowerCase().includes(attrOp[4].toLowerCase());
+        return val === attrOp[4];
+      }
+      const attrExist = s.match(/^(?:([a-z0-9_-]+))?\[([^\]]+)\]$/i);
+      if (attrExist) {
+        if (attrExist[1] && this.tagName !== attrExist[1].toUpperCase()) return false;
+        return this.hasAttribute(attrExist[2]);
+      }
+      return false;
+    }
+    matchesSelector(sel) {
+      return String(sel || '')
+        .split(',')
+        .some((part) => this.matchesSingleSelector(part.trim()));
+    }
+    querySelectorAll(sel) {
+      const parts = String(sel || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const out = [];
+      const addUnique = (n) => {
+        if (!out.includes(n)) out.push(n);
+      };
+      for (const part of parts) {
+        if (part.startsWith(':scope > ')) {
+          const childSel = part.slice(':scope > '.length).trim();
+          for (const ch of this.children) {
+            if (ch.matchesSingleSelector(childSel)) addUnique(ch);
+          }
+          continue;
+        }
+        const walk = (node) => {
+          for (const ch of node.children) {
+            if (ch.matchesSingleSelector(part)) addUnique(ch);
+            walk(ch);
+          }
+        };
+        walk(this);
+      }
+      return out;
+    }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matchesSelector && cur.matchesSelector(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    attachShadow() {
+      const elements = new Map();
+      const s = new FakeElement('shadow');
+      s.host = this;
+      s.getElementById = (id) => {
+        if (!elements.has(id)) {
+          const d = new FakeElement('DIV');
+          d.id = id;
+          elements.set(id, d);
+        }
+        return elements.get(id);
+      };
+      return s;
+    }
+    getBoundingClientRect() {
+      return this._rect;
+    }
+  }
+
+  const headEl = new FakeElement('head');
+  const bodyEl = new FakeElement('body');
+  const docListeners = {};
+
+  const surfaceComposer = new FakeElement('div');
+  surfaceComposer.className = 'surface-composer';
+  surfaceComposer._rect = { left: 100, top: 620, width: 760, height: 140, right: 860, bottom: 760 };
+  const footerEl = new FakeElement('div');
+  footerEl.className = 'agy-composer-footer';
+  const rightCluster = new FakeElement('div');
+  rightCluster.className = 'shrink-0 flex items-center';
+
+  const triggerBtn = new FakeElement('button');
+  triggerBtn.setAttribute('data-testid', 'permissions-selector-trigger');
+  const trigIcon = new FakeElement('span');
+  trigIcon.className = 'google-symbols shrink-0';
+  const trigLabel = new FakeElement('span');
+  trigLabel.textContent = 'Request Review';
+  const trigChevron = new FakeElement('span');
+  trigChevron.className = 'google-symbols shrink-0';
+  triggerBtn.appendChild(trigIcon);
+  triggerBtn.appendChild(trigLabel);
+  triggerBtn.appendChild(trigChevron);
+  rightCluster.appendChild(triggerBtn);
+  footerEl.appendChild(new FakeElement('div'));
+  footerEl.appendChild(rightCluster);
+  surfaceComposer.appendChild(footerEl);
+  bodyEl.appendChild(surfaceComposer);
+
+  const menuEl = new FakeElement('div');
+  menuEl.setAttribute('data-testid', 'permissions-menu');
+  const optionsBox = new FakeElement('div');
+  optionsBox.setAttribute('data-testid', 'permissions-project-options');
+
+  const reviewBtn = new FakeElement('button');
+  reviewBtn.setAttribute('role', 'menuitem');
+  reviewBtn.setAttribute('data-testid', 'permissions-preset-option-request_review');
+  reviewBtn.appendChild(new FakeElement('span'));
+  reviewBtn.appendChild(new FakeElement('span'));
+  const rCheck = new FakeElement('span');
+  rCheck.textContent = 'check';
+  reviewBtn.appendChild(rCheck);
+
+  const turboBtn = new FakeElement('button');
+  turboBtn.setAttribute('role', 'menuitem');
+  turboBtn.setAttribute('data-testid', 'permissions-preset-option-turbo');
+  turboBtn.appendChild(new FakeElement('span'));
+  turboBtn.appendChild(new FakeElement('span'));
+  let turboClicked = 0;
+  turboBtn.addEventListener('click', () => {
+    turboClicked += 1;
+  });
+
+  optionsBox.appendChild(reviewBtn);
+  optionsBox.appendChild(turboBtn);
+  menuEl.appendChild(optionsBox);
+  bodyEl.appendChild(menuEl);
+
+  const docEl = {
+    head: headEl,
+    body: bodyEl,
+    documentElement: new FakeElement('html'),
+    createElement: ((origFirst) => (tag) => {
+      if (origFirst) {
+        origFirst = false;
+        const h = new FakeElement('DIV');
+        h.id = 'ag-context-meter';
+        return h;
+      }
+      return new FakeElement(tag);
+    })(true),
+    createElementNS: (_ns, tag) => new FakeElement(tag),
+    getElementById: (id) => {
+      if (id === 'ag-autoguard-host-styles')
+        return headEl.querySelector('#ag-autoguard-host-styles');
+      return bodyEl.querySelector('#' + id);
+    },
+    querySelector: (sel) => headEl.querySelector(sel) || bodyEl.querySelector(sel),
+    querySelectorAll: (sel) => [...headEl.querySelectorAll(sel), ...bodyEl.querySelectorAll(sel)],
+    addEventListener: (ev, fn) => {
+      (docListeners[ev] ||= []).push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      docListeners[ev] = (docListeners[ev] || []).filter((f) => f !== fn);
+    },
+    dispatchEvent: (ev) => {
+      for (const fn of docListeners[ev.type] || []) fn(ev);
+      return true;
+    }
+  };
+
+  let apiState = { supported: true, status: 'disabled', enabled: false, mode: 'smart' };
+  let statusHandler = async () => ({ ok: true, data: { ...apiState } });
+  let applyHandler = async () => ({ ok: false, error: 'Bridge unavailable' });
+  let disableHandler = async () => ({ ok: false, error: 'Disable failed' });
+  const calls = [];
+  const recordedTimeouts = [];
+
+  const core = require('../lib/meter-core');
+  const sandbox = {
+    window: {
+      innerHeight: 800,
+      innerWidth: 1200,
+      __AGContextMeterSettings: { settings: { language: 'en' } },
+      location: {
+        protocol: 'http:',
+        hostname: '127.0.0.1',
+        port: '1234',
+        origin: 'http://127.0.0.1:1234',
+        href: 'http://127.0.0.1:1234/'
+      },
+      contextMeterAPI: {
+        getRuntimeInfo: async () => ({
+          backendVersion: '1.1.65',
+          capabilities: { autoguard: true }
+        }),
+        getSettings: async () => ({ ok: true, settings: { language: 'en' } }),
+        getQuota: async () => ({ ok: false }),
+        getTokenHistory: async () => ({ ok: false }),
+        getAutoGuardStatus: async () => statusHandler(),
+        applyAutoGuard: async (opts) => {
+          calls.push(['apply', opts]);
+          return applyHandler(opts);
+        },
+        disableAutoGuard: async () => {
+          calls.push(['disable']);
+          return disableHandler();
+        }
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    },
+    __AGContextMeterCore: core,
+    document: docEl,
+    location: {
+      protocol: 'http:',
+      hostname: '127.0.0.1',
+      port: '1234',
+      origin: 'http://127.0.0.1:1234',
+      href: 'http://127.0.0.1:1234/'
+    },
+    localStorage: {
+      getItem: (k) => (k === 'ag_panel_language' ? 'en' : null),
+      setItem: () => {},
+      removeItem: () => {}
+    },
+    navigator: { language: 'en-US' },
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+    requestAnimationFrame: (cb) => setTimeout(cb, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    AbortController,
+    fetch: () => new Promise(() => {}),
+    KeyboardEvent: class {
+      constructor(type, init = {}) {
+        this.type = type;
+        Object.assign(this, init);
+      }
+    },
+    setTimeout: (fn, ms, ...args) => {
+      recordedTimeouts.push({ fn, ms });
+      const t = setTimeout(fn, ms, ...args);
+      if (t && typeof t.unref === 'function') t.unref();
+      return t;
+    },
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    console
+  };
+  sandbox.window.window = sandbox.window;
+  sandbox.globalThis = sandbox.window;
+
+  const coreCode = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-core.js'), 'utf8');
+  const rendererCode = fs.readFileSync(
+    path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+    'utf8'
+  );
+  vm.runInNewContext(`${coreCode}\n${rendererCode}`, sandbox, { filename: 'meter-renderer.js' });
+
+  const meterApi = sandbox.window.__AGContextMeter;
+  try {
+    await meterApi.refreshAutoGuardStatusForTest();
+    meterApi.syncComposerAutoGuardForTest();
+
+    const injectedOpt = optionsBox.querySelector(
+      '[data-testid="permissions-preset-option-ag_auto_guard"]'
+    );
+    assert.ok(injectedOpt, 'expected injected Auto Smart Guard option');
+
+    // 1. Failing apply must NOT click Turbo and must display a composer error toast above .agy-composer-footer
+    applyHandler = async () => ({ ok: false, error: 'Local config bridge unavailable' });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(turboClicked, 0, 'Turbo must NOT be clicked when applyAutoGuard fails');
+    assert.equal(
+      triggerBtn.hasAttribute('data-ag-auto-guard'),
+      false,
+      'Trigger must remain inactive on apply failure'
+    );
+    let toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast on native menu apply failure');
+    assert.equal(toast.getAttribute('role'), 'alert');
+    assert.equal(toast.getAttribute('data-ag-theme'), 'dark');
+    assert.equal(
+      toast.querySelector('.ag-ag-toast-msg')?.textContent,
+      'Local config bridge unavailable'
+    );
+    assert.equal(
+      toast.style.bottom,
+      '190px',
+      'toast should anchor above .surface-composer / .agy-composer-footer'
+    );
+    assert.ok(
+      recordedTimeouts.some((t) => t.ms === 4500),
+      'error toast must schedule 4500ms auto-dismiss'
+    );
+
+    // Click-to-dismiss via close button
+    toast.querySelector('.ag-ag-toast-close').click();
+    assert.equal(
+      bodyEl.querySelector('#ag-autoguard-composer-toast'),
+      null,
+      'toast close button should dismiss toast'
+    );
+
+    // 1b. Backend-shaped { ok: true, status: { status: 'broken', enabled: false } } must NOT click Turbo
+    applyHandler = async () => ({ ok: true, status: { status: 'broken', enabled: false } });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when applyAutoGuard acknowledges ok:true with broken status'
+    );
+    assert.equal(
+      triggerBtn.hasAttribute('data-ag-auto-guard'),
+      false,
+      'Trigger must remain inactive when final status is broken'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when final status is broken');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1c. Backend-shaped { ok: true, status: { status: 'disabled', enabled: false } } must NOT click Turbo
+    applyHandler = async () => ({ ok: true, status: { status: 'disabled', enabled: false } });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when applyAutoGuard returns disabled status'
+    );
+    assert.equal(triggerBtn.hasAttribute('data-ag-auto-guard'), false);
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when final status is disabled');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1d. Missing status on { ok: true } refreshes backend status and blocks Turbo when refreshed status is broken
+    applyHandler = async () => ({ ok: true });
+    statusHandler = async () => ({
+      ok: true,
+      data: { supported: true, status: 'broken', enabled: false, error: 'Missing hook script' }
+    });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when missing status refreshes to broken'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when missing status refreshes to broken');
+    assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Missing hook script');
+    toast.querySelector('.ag-ag-toast-close').click();
+
+    // 1e. Missing status on { ok: true } when refresh also fails must NOT click Turbo
+    applyHandler = async () => ({ ok: true });
+    statusHandler = async () => ({ ok: false });
+    injectedOpt.click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(
+      turboClicked,
+      0,
+      'Turbo must NOT be clicked when status is missing and refresh fails'
+    );
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected composer error toast when status is missing and refresh fails');
+    toast.querySelector('.ag-ag-toast-close').click();
+    statusHandler = async () => ({ ok: true, data: { ...apiState } });
+
+    // 2. Concurrent click prevention while apply is in flight + Turbo click only after confirmed ok
+    let resolveApply;
+    applyHandler = (opts) =>
+      new Promise((resolve) => {
+        resolveApply = () => {
+          apiState = {
+            supported: true,
+            status: 'enabled',
+            enabled: true,
+            mode: opts?.mode || 'smart'
+          };
+          resolve({ ok: true, status: { ...apiState } });
+        };
+      });
+    const callsBeforeBusy = calls.length;
+    injectedOpt.click();
+    assert.equal(
+      injectedOpt.getAttribute('aria-busy'),
+      'true',
+      'menu item must be marked busy while in flight'
+    );
+    assert.equal(injectedOpt.getAttribute('data-ag-busy'), '1');
+    assert.equal(
+      triggerBtn.getAttribute('aria-busy'),
+      'true',
+      'trigger must be marked busy while in flight'
+    );
+    assert.equal(turboClicked, 0, 'Turbo must NOT be clicked before apply resolves');
+
+    // Duplicate click while busy must be ignored
+    injectedOpt.click();
+    assert.equal(calls.length, callsBeforeBusy + 1, 'duplicate click while busy must be ignored');
+
+    resolveApply();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(turboClicked, 1, 'Turbo must be clicked after confirmed ok');
+    assert.equal(
+      injectedOpt.hasAttribute('aria-busy'),
+      false,
+      'busy state cleared after completion'
+    );
+    assert.equal(triggerBtn.getAttribute('data-ag-auto-guard'), 'active');
+
+    // 3. Failing disable from native preset switch displays error toast and reverts to verified status
+    disableHandler = async () => ({ ok: false, error: 'Failed to pause hook' });
+    for (const fn of docListeners.click || []) {
+      fn({ target: reviewBtn });
+    }
+    await new Promise((r) => setTimeout(r, 25));
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected error toast on native preset disable failure');
+    assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Failed to pause hook');
+    assert.equal(
+      triggerBtn.getAttribute('data-ag-auto-guard'),
+      'active',
+      'verified active state preserved on disable failure'
+    );
+    toast.click();
+    assert.equal(
+      bodyEl.querySelector('#ag-autoguard-composer-toast'),
+      null,
+      'clicking toast should dismiss it'
+    );
+
+    // 4. Fallback pill tooltips use localized mode labels & Disable menu item uses autoguard.picker.desc.disable
+    triggerBtn.remove();
+    apiState = { supported: true, status: 'enabled', enabled: true, mode: 'strict_auto' };
+    await meterApi.refreshAutoGuardStatusForTest();
+    meterApi.syncComposerAutoGuardForTest();
+
+    const fbPill = footerEl.querySelector('[data-testid="ag-autoguard-fallback-trigger"]');
+    assert.ok(fbPill, 'expected fallback pill');
+    const pillTitle = fbPill.getAttribute('title');
+    assert.equal(
+      pillTitle,
+      'Auto Smart Guard (Strict)',
+      'fallback pill tooltip must use localized mode label'
+    );
+    assert.equal(
+      pillTitle.includes('strict_auto'),
+      false,
+      'fallback pill tooltip must not expose raw enum'
+    );
+
+    // Switch host theme to light and verify fallback menu + toast follow light theme
+    const hostEl = bodyEl.querySelector('#ag-context-meter');
+    if (hostEl) hostEl.setAttribute('data-theme', 'light');
+    fbPill.click();
+    const fbMenu = bodyEl.querySelector('#ag-autoguard-fallback-menu');
+    assert.ok(fbMenu);
+    const disableItem = fbMenu.querySelector('[data-ag-fb-choice="disable"]');
+    assert.ok(disableItem);
+    assert.equal(
+      disableItem.getAttribute('title'),
+      'Pause Auto Smart Guard and return to host permission presets',
+      'Disable menu item must use autoguard.picker.desc.disable instead of past-tense result string'
+    );
+
+    // 5. Failing fallback menu disable shows light-themed toast and reverts pill to verified active state
+    disableHandler = async () => ({ ok: false, error: 'Cannot pause in fallback menu' });
+    disableItem.click();
+    await new Promise((r) => setTimeout(r, 25));
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast, 'expected toast on fallback disable failure');
+    assert.equal(toast.getAttribute('data-ag-theme'), 'light', 'toast must adapt to light theme');
+    assert.equal(
+      toast.querySelector('.ag-ag-toast-msg')?.textContent,
+      'Cannot pause in fallback menu'
+    );
+    assert.equal(
+      fbPill.getAttribute('data-ag-auto-guard'),
+      'active',
+      'pill must remain at verified active state'
+    );
+
+    // Failing fallback menu mode switch shows toast
+    fbPill.click();
+    const fbMenu2 = bodyEl.querySelector('#ag-autoguard-fallback-menu');
+    const guardOnlyItem = fbMenu2?.querySelector('[data-ag-fb-choice="guard_only"]');
+    assert.ok(guardOnlyItem);
+    applyHandler = async () => ({ ok: false, error: 'Mode switch rejected' });
+    guardOnlyItem.click();
+    await new Promise((r) => setTimeout(r, 25));
+    toast = bodyEl.querySelector('#ag-autoguard-composer-toast');
+    assert.ok(toast);
+    assert.equal(toast.querySelector('.ag-ag-toast-msg')?.textContent, 'Mode switch rejected');
+    assert.equal(
+      fbPill.getAttribute('title'),
+      'Auto Smart Guard (Strict)',
+      'pill tooltip must revert to verified mode'
+    );
+  } finally {
+    meterApi.dispose();
+  }
+  assert.equal(
+    bodyEl.querySelector('#ag-autoguard-composer-toast'),
+    null,
+    'dispose must clean up composer toast'
+  );
+});
+
 test('auto_guard_hook extracts double-quoted, backtick, and deeply nested substitutions and fails closed on parse limits across all modes', () => {
   const ws = path.join(os.tmpdir(), 'sample-ws');
   const modes = [
