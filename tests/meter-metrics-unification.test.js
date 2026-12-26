@@ -3,7 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const metricsSpec = require('../lib/meter-metrics-spec.js');
@@ -756,4 +758,68 @@ test('8. 统一 Ledger Token 归一化契约：覆盖四种缓存包含标志、
   assert.equal(clamped.netUncachedInput, 0);
   assert.equal(clamped.totalInput, 10000);
   assert.equal(clamped.totalTokens, 10500);
+});
+
+test('9. VS Code 打包子集自包含：meter-metrics-spec.js 位于共享清单且隔离副本可加载 cli-monitor / ledger-export / core', () => {
+  const manifest = require('../lib/runtime-manifest.js');
+  const { VSCODE_RUNTIME_FILES } = require('../scripts/build-vscode.js');
+
+  assert.equal(
+    manifest.CORE_SHARED_RUNTIME_FILES.includes('meter-metrics-spec.js'),
+    true,
+    'meter-metrics-spec.js 必须位于 CORE_SHARED_RUNTIME_FILES'
+  );
+  assert.equal(
+    manifest.CORE_DESKTOP_INSTALL_FILES.includes('meter-metrics-spec.js'),
+    false,
+    'meter-metrics-spec.js 不应重复留在 CORE_DESKTOP_INSTALL_FILES'
+  );
+  assert.equal(
+    VSCODE_RUNTIME_FILES.includes('meter-metrics-spec.js'),
+    true,
+    'VSCODE_RUNTIME_FILES 必须包含 meter-metrics-spec.js'
+  );
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-vscode-runtime-subset-'));
+  try {
+    for (const rel of VSCODE_RUNTIME_FILES) {
+      const flatSrc = path.join(ROOT, rel);
+      const libSrc = path.join(ROOT, 'lib', rel);
+      const src = fs.existsSync(flatSrc) ? flatSrc : fs.existsSync(libSrc) ? libSrc : flatSrc;
+      assert.ok(fs.existsSync(src), `缺少 VS Code 运行时源文件: ${rel}`);
+      const dst = path.join(tmpDir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+    }
+
+    const probeScript = [
+      "const assert = require('node:assert/strict');",
+      "const spec = require('./meter-metrics-spec.js');",
+      "const cliMonitor = require('./meter-cli-monitor.js');",
+      "const ledgerExport = require('./meter-ledger-export.js');",
+      "const core = require('./meter-core.js');",
+      'const sample = { inputTokens: 12000, cacheCreationInputTokens: 2000, cacheReadTokens: 8000, outputTokens: 500, inputIncludesCache: true, cacheCreationTokensIncluded: true };',
+      'const normSpec = spec.resolveNormalizedLedgerTokens(sample);',
+      'const normExport = ledgerExport.resolveNormalizedLedgerTokens(sample);',
+      'assert.deepEqual(normExport, normSpec);',
+      'assert.equal(normExport.totalTokens, 12500);',
+      'assert.equal(cliMonitor.computeCacheHitRate(sample), 66.7);',
+      'const row = ledgerExport.buildExportLedgerRow(sample);',
+      'assert.equal(row._totalTokens, 12500);',
+      'assert.equal(row.inputTokens, 2000);',
+      'assert.equal(row.cacheHitRate, 66.7);',
+      "assert.equal(typeof core.groupSessionCallsByTurns, 'function');",
+      "process.stdout.write('OK');"
+    ].join('\n');
+
+    const out = execFileSync(process.execPath, ['-e', probeScript], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true
+    });
+    assert.equal(out, 'OK');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
