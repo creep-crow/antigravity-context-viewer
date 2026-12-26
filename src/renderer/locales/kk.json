@@ -8182,5 +8182,15 @@
   "accountsPage.noteTagPrimary": "Негізгі",
   "accountsPage.noteTagBackup": "Қор",
   "accountsPage.noteTagTemp": "Уақытша",
-  "accountsPage.noteTagWork": "Жұмыс"
+  "accountsPage.noteTagWork": "Жұмыс",
+  "sessionBatch.confirmImpactSessionsValue": "{sessions} ({files} файл)",
+  "sessionBatch.confirmPreviewLoading": "Әсер есептелуде...",
+  "sessionBatch.confirmPreviewError": "Топтық әсерді алдын ала қарауды тексеру мүмкін болмады. Жергілікті жадқа қолжетімділікті тексеріп, қайта көріңіз.",
+  "sessionBatch.confirmRetryPreview": "Алдын ала қарауды қайталау",
+  "sessionBatch.confirmActionFailed": "Әрекет сәтсіз аяқталды",
+  "sessionBatch.exportFailed": "Экспорттау сәтсіз аяқталды",
+  "sessionBatch.undoFailed": "Болдырмау сәтсіз аяқталды",
+  "sessionBatch.historyLoading": "Сақтық көшірме тарихы жүктелуде...",
+  "sessionBatch.historyLoadError": "Сақтық көшірме тарихын жүктеу мүмкін болмады",
+  "sessionBatch.historyRetryBtn": "Қайталау"
 }
