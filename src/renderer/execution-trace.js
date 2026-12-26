@@ -2694,6 +2694,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     disposed: false,
     annotationsByCallKey: new Map(),
     annotationsByStepKey: new Map(),
+    annotationsByUnboundStepKey: new Map(),
     rafId: null,
     brushRafId: null,
     resizeRafId: null,
@@ -5749,7 +5750,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         ? `${traceCascadeId.toLowerCase()}#${traceStepIdx}`
         : '';
       const existingAnn = (traceCallKey && st.annotationsByCallKey.get(traceCallKey))
-        || (traceStepMapKey && st.annotationsByStepKey.get(traceStepMapKey))
+        || (traceStepMapKey && st.annotationsByUnboundStepKey.get(traceStepMapKey))
+        || (!traceCallKey && traceStepMapKey && st.annotationsByStepKey.get(traceStepMapKey))
         || (typeof st.opts?.getAnnotation === 'function'
           ? st.opts.getAnnotation({ callKey: traceCallKey, cascadeId: traceCascadeId, stepIndex: traceStepIdx })
           : null);
@@ -5874,20 +5876,29 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         annDownBtn.classList.toggle('is-active', annDraft.booleanValue === false);
         for (const item of annNumBtns) item.btn.classList.toggle('is-active', annDraft.numericValue === item.n);
       };
-      const broadcastTraceAnn = (summary) => {
+      const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
+        const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
         if (summary) {
-          if (traceCallKey) st.annotationsByCallKey.set(traceCallKey, summary);
-          if (traceStepMapKey) st.annotationsByStepKey.set(traceStepMapKey, summary);
+          if (effectiveCallKey) {
+            st.annotationsByCallKey.set(effectiveCallKey, summary);
+          } else if (traceStepMapKey) {
+            st.annotationsByUnboundStepKey.set(traceStepMapKey, summary);
+            st.annotationsByStepKey.set(traceStepMapKey, summary);
+          }
         } else {
-          if (traceCallKey) st.annotationsByCallKey.delete(traceCallKey);
-          if (traceStepMapKey) st.annotationsByStepKey.delete(traceStepMapKey);
+          if (effectiveCallKey) {
+            st.annotationsByCallKey.delete(effectiveCallKey);
+          } else if (traceStepMapKey) {
+            st.annotationsByUnboundStepKey.delete(traceStepMapKey);
+            st.annotationsByStepKey.delete(traceStepMapKey);
+          }
         }
         try {
           if (win && typeof win.dispatchEvent === 'function' && typeof win.CustomEvent === 'function') {
             win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', {
               detail: {
                 sourceId: containerEl,
-                callKey: traceCallKey,
+                callKey: effectiveCallKey,
                 cascadeId: traceCascadeId,
                 stepIndex: traceStepIdx,
                 summary
@@ -5944,7 +5955,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
             note: cleanNote,
             updatedAtMs: Date.now()
           };
-          broadcastTraceAnn(summary);
+          broadcastTraceAnn(summary, res?.annotation?.callKey || '');
           annStatusEl.textContent = copy.tlAnnSaved;
         }
       };
@@ -7127,6 +7138,15 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     renderAll();
   }
 
+  function isUnboundOnlyTraceSummary(sum) {
+    return Boolean(
+      sum &&
+      Array.isArray(sum.annotations) &&
+      sum.annotations.length > 0 &&
+      sum.annotations.every((a) => !String(a?.callKey || '').trim())
+    );
+  }
+
   function applyTraceAnnotationsPayload(payload) {
     if (!payload || typeof payload !== 'object') return;
     if (payload.byCallKey && typeof payload.byCallKey === 'object') {
@@ -7139,6 +7159,19 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       st.annotationsByStepKey.clear();
       for (const [k, v] of Object.entries(payload.byCascadeStep)) {
         if (k && v) st.annotationsByStepKey.set(String(k).toLowerCase(), v);
+      }
+    }
+    if (payload.byUnboundCascadeStep && typeof payload.byUnboundCascadeStep === 'object') {
+      st.annotationsByUnboundStepKey.clear();
+      for (const [k, v] of Object.entries(payload.byUnboundCascadeStep)) {
+        if (k && v) st.annotationsByUnboundStepKey.set(String(k).toLowerCase(), v);
+      }
+    } else if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+      st.annotationsByUnboundStepKey.clear();
+      for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+        if (k && v && isUnboundOnlyTraceSummary(v)) {
+          st.annotationsByUnboundStepKey.set(String(k).toLowerCase(), v);
+        }
       }
     }
   }
@@ -7175,11 +7208,19 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         ? `${cid}#${Math.floor(Number(d.stepIndex))}`
         : '';
       if (d.summary) {
-        if (ck) st.annotationsByCallKey.set(ck, d.summary);
-        if (sk) st.annotationsByStepKey.set(sk, d.summary);
+        if (ck) {
+          st.annotationsByCallKey.set(ck, d.summary);
+        } else if (sk) {
+          st.annotationsByUnboundStepKey.set(sk, d.summary);
+          st.annotationsByStepKey.set(sk, d.summary);
+        }
       } else {
-        if (ck) st.annotationsByCallKey.delete(ck);
-        if (sk) st.annotationsByStepKey.delete(sk);
+        if (ck) {
+          st.annotationsByCallKey.delete(ck);
+        } else if (sk) {
+          st.annotationsByUnboundStepKey.delete(sk);
+          st.annotationsByStepKey.delete(sk);
+        }
       }
     }
     if (st.drawerOpen && st.drawerMode === 'event' && st.selectedEventId) {

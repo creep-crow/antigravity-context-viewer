@@ -1437,3 +1437,304 @@ test('8. Annotated export and loadAnnotationsIndexSync do not truncate older ann
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('9. Execution Trace drawer and Request Ledger isolate explicit callId annotations on shared stepIndex and limit fallback to unbound annotations (including ag:annotations-updated)', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-trace-shared-step-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 7, 14, 0, 0);
+
+    const records = [
+      {
+        callId: 'ui-call-1',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000,
+        outputTokens: 300,
+        totalTokens: 1300,
+        durationSec: 1.2,
+        outcomeStatus: 'final',
+        timestamp: now
+      },
+      {
+        callId: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 2000,
+        outputTokens: 500,
+        totalTokens: 2500,
+        durationSec: 2.0,
+        outcomeStatus: 'final',
+        timestamp: now - 1000
+      },
+      {
+        callId: 'ui-call-3',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 2,
+        sessionTitle: 'Alpha Session',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        durationSec: 0.8,
+        outcomeStatus: 'final',
+        timestamp: now - 2000
+      }
+    ];
+    seedSqliteLedger(ledgerJsonPath, records);
+
+    // Leave only ui-call-2 annotated on stepIndex 1
+    upsertRequestAnnotation(
+      {
+        callKey: 'ui-call-2',
+        cascadeId: 'sess-ui-1',
+        stepIndex: 1,
+        scoreBoolean: false,
+        scoreNumeric: 2,
+        labels: ['wrong_tool'],
+        note: 'Picked grep instead of view_file'
+      },
+      { ledgerJsonPath }
+    );
+
+    const { dispatchRequestAnnotationsAction } = require('../lib/meter-annotations');
+    const annotationsApi = {
+      list: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'list', ...(q || {}) }, { ledgerJsonPath }),
+      upsert: (ann) =>
+        dispatchRequestAnnotationsAction({ action: 'upsert', annotation: ann }, { ledgerJsonPath }),
+      delete: (q) =>
+        dispatchRequestAnnotationsAction({ action: 'delete', ...(q || {}) }, { ledgerJsonPath })
+    };
+
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    const initialList = listRequestAnnotations({}, { ledgerJsonPath });
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => records,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      annotationsApi,
+      initialAnnotations: initialList
+    });
+
+    const tableRoot = tableCtrl.shadow;
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-ann-badge').length,
+      1,
+      'only ui-call-2 should show a collapsed badge on shared stepIndex 1'
+    );
+
+    const traceSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    vm.runInNewContext(traceSrc, sandbox);
+
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'sess-ui-1',
+        executionTrace: {
+          totalSpanSec: 4,
+          nodes: [
+            {
+              id: 'node-0',
+              callId: 'ui-call-1',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now,
+              endMs: now + 1200,
+              durationSec: 1.2,
+              inputTokens: 1000,
+              outputTokens: 300,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            },
+            {
+              id: 'node-1',
+              callId: 'ui-call-2',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now + 1500,
+              endMs: now + 3500,
+              durationSec: 2.0,
+              inputTokens: 2000,
+              outputTokens: 500,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            },
+            {
+              id: 'node-2',
+              callId: 'ui-call-3',
+              cascadeId: 'sess-ui-1',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now + 3600,
+              endMs: now + 4000,
+              durationSec: 0.4,
+              inputTokens: 500,
+              outputTokens: 100,
+              status: 'ok',
+              turnIndex: 2,
+              stepIndex: 2
+            }
+          ]
+        }
+      },
+      {
+        lang: 'en',
+        active: true,
+        annotationsApi,
+        initialAnnotations: initialList
+      }
+    );
+
+    // Wait for initial async loadTraceAnnotationsFromBackend() to settle
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Open node-0 (unannotated ui-call-1 sharing stepIndex 1 with annotated ui-call-2)
+    traceCtrl.openEventDrawer('node-0');
+    const noteEl0 = traceMount.querySelector('.om-tl-ann-note');
+    const posBtn0 = traceMount.querySelector('[data-om-tl-ann-bool="true"]');
+    const negBtn0 = traceMount.querySelector('[data-om-tl-ann-bool="false"]');
+    assert.ok(noteEl0 && posBtn0 && negBtn0);
+    assert.equal(
+      noteEl0.value,
+      '',
+      'unannotated ui-call-1 drawer note must be empty and not inherit ui-call-2 note'
+    );
+    assert.equal(negBtn0.classList.contains('is-active'), false);
+
+    // Changing rating on node-0 must NOT write ui-call-2's note onto ui-call-1
+    posBtn0.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    const call1After = listRequestAnnotations({ callKey: 'ui-call-1' }, { ledgerJsonPath });
+    const call2After = listRequestAnnotations({ callKey: 'ui-call-2' }, { ledgerJsonPath });
+    assert.equal(call1After.count, 1);
+    assert.equal(call1After.byCallKey['ui-call-1'].booleanValue, true);
+    assert.equal(
+      call1After.byCallKey['ui-call-1'].note,
+      '',
+      'rating ui-call-1 must not copy ui-call-2 note onto ui-call-1'
+    );
+    assert.equal(call2After.count, 1);
+    assert.equal(call2After.byCallKey['ui-call-2'].booleanValue, false);
+    assert.equal(call2After.byCallKey['ui-call-2'].note, 'Picked grep instead of view_file');
+
+    // Clear ui-call-1 so it is unannotated again, then broadcast a bound update for ui-call-2 via ag:annotations-updated
+    const clearBtn0 = traceMount.querySelector('[data-om-tl-ann-delete="true"]');
+    assert.ok(clearBtn0);
+    clearBtn0.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    win.dispatchEvent(
+      new win.CustomEvent('ag:annotations-updated', {
+        detail: {
+          sourceId: 'external-panel',
+          callKey: 'ui-call-2',
+          cascadeId: 'sess-ui-1',
+          stepIndex: 1,
+          summary: {
+            count: 1,
+            booleanValue: false,
+            numericValue: 1,
+            labels: ['wrong_tool'],
+            note: 'Updated note on ui-call-2',
+            sentiment: 'negative',
+            updatedAtMs: Date.now()
+          }
+        }
+      })
+    );
+
+    // node-0 (still open, unannotated ui-call-1) must remain empty after ui-call-2's bound ag:annotations-updated
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      '',
+      'bound ag:annotations-updated for ui-call-2 must not leak into ui-call-1 drawer'
+    );
+    tableCtrl.setAnnotationFilter('annotated');
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-row').length,
+      1,
+      'bound ag:annotations-updated for ui-call-2 must not annotate ui-call-1 in Request Ledger'
+    );
+
+    // node-1 (ui-call-2) must show the updated exact callKey summary
+    traceCtrl.openEventDrawer('node-1');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      'Updated note on ui-call-2',
+      'ui-call-2 drawer must show its own updated annotation'
+    );
+
+    // Genuinely unbound step annotation via ag:annotations-updated (empty callKey) should still fall back on stepIndex 2
+    win.dispatchEvent(
+      new win.CustomEvent('ag:annotations-updated', {
+        detail: {
+          sourceId: 'external-panel',
+          callKey: '',
+          cascadeId: 'sess-ui-1',
+          stepIndex: 2,
+          summary: {
+            count: 1,
+            booleanValue: true,
+            numericValue: 4,
+            labels: ['helpful'],
+            note: 'Genuinely unbound step note',
+            sentiment: 'positive',
+            updatedAtMs: Date.now()
+          }
+        }
+      })
+    );
+    traceCtrl.openEventDrawer('node-2');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note').value,
+      'Genuinely unbound step note',
+      'event with no exact callKey annotation should fall back to genuinely unbound step annotation'
+    );
+
+    tableCtrl.destroy();
+    traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

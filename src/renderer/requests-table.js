@@ -1457,8 +1457,18 @@
 
     const annotationByCallKey = new Map();
     const annotationByStepKey = new Map();
+    const annotationByUnboundStepKey = new Map();
     let annotationVersion = 0;
     let rubricLabels = DEFAULT_RUBRIC_LABELS.slice();
+
+    function isUnboundOnlyStepSummary(sum) {
+      return Boolean(
+        sum &&
+        Array.isArray(sum.annotations) &&
+        sum.annotations.length > 0 &&
+        sum.annotations.every((a) => !String(a?.callKey || '').trim())
+      );
+    }
 
     function applyAnnotationsPayload(payload) {
       if (!payload || typeof payload !== 'object') return;
@@ -1474,6 +1484,19 @@
           if (k && v) annotationByStepKey.set(String(k).toLowerCase(), v);
         }
       }
+      if (payload.byUnboundCascadeStep && typeof payload.byUnboundCascadeStep === 'object') {
+        annotationByUnboundStepKey.clear();
+        for (const [k, v] of Object.entries(payload.byUnboundCascadeStep)) {
+          if (k && v) annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
+        }
+      } else if (payload.byCascadeStep && typeof payload.byCascadeStep === 'object') {
+        annotationByUnboundStepKey.clear();
+        for (const [k, v] of Object.entries(payload.byCascadeStep)) {
+          if (k && v && isUnboundOnlyStepSummary(v)) {
+            annotationByUnboundStepKey.set(String(k).toLowerCase(), v);
+          }
+        }
+      }
       annotationVersion += 1;
     }
 
@@ -1481,11 +1504,19 @@
       const ck = String(callKey || '').trim();
       const sk = makeAnnStepKey(cascadeId, stepIndex);
       if (summary && (summary.count > 0 || summary.booleanValue !== null || summary.numericValue !== null || (summary.labels && summary.labels.length) || summary.note)) {
-        if (ck) annotationByCallKey.set(ck, summary);
-        if (sk) annotationByStepKey.set(sk, summary);
+        if (ck) {
+          annotationByCallKey.set(ck, summary);
+        } else if (sk) {
+          annotationByUnboundStepKey.set(sk, summary);
+          annotationByStepKey.set(sk, summary);
+        }
       } else {
-        if (ck) annotationByCallKey.delete(ck);
-        if (sk) annotationByStepKey.delete(sk);
+        if (ck) {
+          annotationByCallKey.delete(ck);
+        } else if (sk) {
+          annotationByUnboundStepKey.delete(sk);
+          annotationByStepKey.delete(sk);
+        }
       }
       annotationVersion += 1;
     }
@@ -1497,15 +1528,12 @@
       if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
       if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
       const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
-      if (sk && annotationByStepKey.has(sk)) {
-        const stepSum = annotationByStepKey.get(sk);
-        if (
-          !ck ||
-          !Array.isArray(stepSum?.annotations) ||
-          stepSum.annotations.length === 0 ||
-          stepSum.annotations.some((a) => !a?.callKey || a.callKey === ck || a.callKey === rk)
-        ) {
-          return stepSum;
+      if (sk) {
+        if (annotationByUnboundStepKey.has(sk)) {
+          return annotationByUnboundStepKey.get(sk);
+        }
+        if (!ck && annotationByStepKey.has(sk)) {
+          return annotationByStepKey.get(sk);
         }
       }
       if (typeof options.getAnnotation === 'function') {
