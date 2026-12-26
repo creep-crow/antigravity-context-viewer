@@ -327,19 +327,20 @@ test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted di
     { cmd: 'Get-ChildItem C:\\', expectedArg: 'C:\\' },
     { cmd: 'Get-ChildItem C:\\Users\\Alice\\docs\\', expectedArg: 'C:\\Users\\Alice\\docs\\' },
     { cmd: 'Get-ChildItem \\\\server\\share\\docs\\', expectedArg: '\\\\server\\share\\docs\\' },
-    { cmd: 'Get-ChildItem ".\\My Docs\\"', expectedArg: '.\\My Docs\\' },
-    { cmd: 'Get-ChildItem "..\\My Docs\\sub\\"', expectedArg: '..\\My Docs\\sub\\' },
-    { cmd: 'Get-ChildItem "C:\\Program Files\\"', expectedArg: 'C:\\Program Files\\' },
+    { cmd: 'Get-ChildItem ".\\My Docs"', expectedArg: '.\\My Docs' },
+    { cmd: 'Get-ChildItem "..\\My Docs\\sub"', expectedArg: '..\\My Docs\\sub' },
+    { cmd: 'Get-ChildItem "C:\\Program Files"', expectedArg: 'C:\\Program Files' },
     {
-      cmd: 'Get-ChildItem "C:\\Users\\Alice Bob\\My Docs\\"',
-      expectedArg: 'C:\\Users\\Alice Bob\\My Docs\\'
+      cmd: 'Get-ChildItem "C:\\Users\\Alice Bob\\My Docs"',
+      expectedArg: 'C:\\Users\\Alice Bob\\My Docs'
     },
-    { cmd: 'Get-ChildItem "C:\\Program Files\\" -Recurse', expectedArg: 'C:\\Program Files\\' },
+    { cmd: 'Get-ChildItem "C:\\Program Files" -Recurse', expectedArg: 'C:\\Program Files' },
     {
-      cmd: 'Get-ChildItem "\\\\server\\share\\My Docs\\"',
-      expectedArg: '\\\\server\\share\\My Docs\\'
+      cmd: 'Get-ChildItem "\\\\server\\share\\My Docs"',
+      expectedArg: '\\\\server\\share\\My Docs'
     },
-    { cmd: "Get-ChildItem '.\\My Docs\\'", expectedArg: '.\\My Docs\\' }
+    { cmd: "Get-ChildItem '.\\My Docs\\'", expectedArg: '.\\My Docs\\' },
+    { cmd: 'git status "C:\\Users\\dev\\repo"', expectedArg: 'status' }
   ];
 
   for (const { cmd, expectedArg } of validWindowsDirCommands) {
@@ -386,11 +387,17 @@ test('auto_guard_hook handles ordinary Windows relative, absolute, and quoted di
     'allow_rule'
   );
 
-  // Ambiguous trailing backslashes and unclosed quotes remain conservative (force_ask / shell_parse_error)
+  // Ambiguous trailing backslashes, POSIX-ambiguous trailing \" endings, and unclosed quotes remain conservative (force_ask / shell_parse_error)
   for (const ambiguousCmd of [
     'git status \\',
     'git status foo\\',
     'git status "unclosed\\"',
+    'Get-ChildItem ".\\My Docs\\"',
+    'Get-ChildItem "..\\My Docs\\sub\\"',
+    'Get-ChildItem "C:\\Program Files\\"',
+    'Get-ChildItem "C:\\Users\\Alice Bob\\My Docs\\"',
+    'Get-ChildItem "C:\\Program Files\\" -Recurse',
+    'Get-ChildItem "\\\\server\\share\\My Docs\\"',
     'Get-ChildItem "C:\\Program Files\\unclosed',
     'Get-ChildItem .\\docs\\"unclosed'
   ]) {
@@ -1902,4 +1909,101 @@ test('auto_guard_hook CLI denies nested shell substitution probes in both guard_
       assert.equal(parsed.decision, 'deny', `expected CLI deny in ${mode} for: ${cmd}`);
     }
   }
+});
+
+test('auto_guard_hook enforces strict POSIX quote escapes against Windows-path quote desynchronization bypasses', () => {
+  const ws = path.join(os.tmpdir(), 'sample-ws');
+  const smartCfg = { enabled: true, mode: 'smart', protectOutsideWorkspace: true };
+  const strictCfg = { enabled: true, mode: 'strict_auto', protectOutsideWorkspace: true };
+  const guardOnlyCfg = { enabled: true, mode: 'guard_only', protectOutsideWorkspace: true };
+
+  // Inert command substitution hidden via double-quoted Windows-path trailing \" or unquoted C:\' / UNC \"
+  const inertBypassProbes = [
+    'git status "C:\\" \'$(t\\ouch canary)\' "C:\\"',
+    'git status "\\\\server\\share\\" \'$(t\\ouch canary)\' "\\\\server\\share\\"',
+    "git status C:\\' $(t\\ouch canary) C:\\'",
+    'git status C:\\" \'$(t\\ouch canary)\' "',
+    'git status \\\\server\\share\\" \'$(t\\ouch canary)\' "'
+  ];
+
+  for (const cmd of inertBypassProbes) {
+    for (const cfg of [smartCfg, strictCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'force_ask', `expected force_ask in ${cfg.mode} for: ${cmd}`);
+    }
+  }
+
+  // Denied command substitution hidden via Windows-path quote desync must return deny across all modes
+  // (including when the POSIX double quote is left unclosed so denyRules run before shell_parse_error)
+  const denyBypassProbes = [
+    'git status "C:\\" \'$(d\\d if=/dev/null)\' "C:\\"',
+    'git status "C:\\" \'$(d\\d if=/dev/null)\'',
+    'git status "\\\\server\\share\\" \'$(d\\d if=/dev/null)\' "\\\\server\\share\\"',
+    "git status C:\\' $(d\\d if=/dev/null) C:\\'",
+    'git status "C:\\" \'`d\\d if=/dev/null`\' "C:\\"'
+  ];
+
+  for (const cmd of denyBypassProbes) {
+    for (const cfg of [smartCfg, strictCfg, guardOnlyCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: cmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(r.decision, 'deny', `expected deny in ${cfg.mode} for: ${cmd}`);
+      assert.equal(r.source, 'deny_rule', `expected deny_rule in ${cfg.mode} for: ${cmd}`);
+    }
+  }
+
+  // Safe Windows paths without POSIX-ambiguous quote escapes continue to auto_approve
+  for (const safeCmd of ['Get-ChildItem C:\\', 'git status "C:\\Users\\dev\\repo"']) {
+    for (const cfg of [smartCfg, strictCfg]) {
+      const r = evaluateToolCallPure(
+        { toolCall: { name: 'run_command', args: { CommandLine: safeCmd } }, workspacePaths: [ws] },
+        cfg
+      );
+      assert.equal(
+        r.decision,
+        'auto_approve',
+        `expected auto_approve in ${cfg.mode} for: ${safeCmd}`
+      );
+    }
+  }
+});
+
+test('auto_guard_hook CLI blocks Windows-path POSIX quote-escape desync probes via stdin/stdout', (t) => {
+  const hookPath = path.join(__dirname, '..', 'autoguard', SCRIPT_FILENAME);
+  const inertCmd = 'git status "C:\\" \'$(t\\ouch canary)\' "C:\\"';
+  const denyCmd = 'git status "C:\\" \'$(d\\d if=/dev/null)\' "C:\\"';
+
+  const runInMode = (mode, cmd) => {
+    const env = makeTempEnv();
+    t.after(() => cleanupTempEnv(env.root));
+    fs.mkdirSync(env.stateDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(env.stateDir, 'modules.json'),
+      JSON.stringify({
+        schemaVersion: '0.8.8',
+        modules: { autoguard: { enabled: true, mode, protectOutsideWorkspace: true } }
+      }),
+      'utf8'
+    );
+    const out = execFileSync(process.execPath, [hookPath], {
+      input: JSON.stringify({
+        toolCall: { name: 'run_command', args: { CommandLine: cmd } },
+        workspacePaths: [env.root]
+      }),
+      env: { ...process.env, AG_METER_STATE_DIR: env.stateDir },
+      encoding: 'utf8'
+    });
+    return JSON.parse(out);
+  };
+
+  assert.equal(runInMode('smart', inertCmd).decision, 'force_ask');
+  assert.equal(runInMode('strict_auto', inertCmd).decision, 'force_ask');
+  assert.equal(runInMode('smart', denyCmd).decision, 'deny');
+  assert.equal(runInMode('strict_auto', denyCmd).decision, 'deny');
+  assert.equal(runInMode('guard_only', denyCmd).decision, 'deny');
 });
