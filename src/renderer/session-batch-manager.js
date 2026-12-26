@@ -1357,6 +1357,23 @@
           transform: none !important;
         }
       }
+
+      html[data-ag-lite-mode="true"] .ag-sbm-dock,
+      body[data-ag-lite-mode="true"] .ag-sbm-dock {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        transition: none !important;
+        animation: none !important;
+        background: var(--ag-panel-popover-bg, var(--ag-panel-card, var(--ag-host-card, var(--background, #18181c))));
+        color: var(--ag-panel-popover-fg, var(--ag-host-fg, var(--foreground, #f4f4f5)));
+        border-color: var(--ag-host-control-border, var(--ag-host-border, var(--border, rgba(255, 255, 255, 0.16))));
+      }
+      html[data-ag-lite-mode="true"] .ag-sbm-dock[data-theme="light"],
+      body[data-ag-lite-mode="true"] .ag-sbm-dock[data-theme="light"] {
+        background: var(--ag-panel-popover-bg, var(--ag-panel-card, var(--ag-host-card, var(--background, #ffffff))));
+        color: var(--ag-panel-popover-fg, var(--ag-host-fg, var(--foreground, #18181b)));
+        border-color: var(--ag-host-control-border, var(--ag-host-border, var(--border, rgba(15, 23, 42, 0.14))));
+      }
     `;
   }
 
@@ -1621,8 +1638,8 @@
     let historyToggleBtnEl = null;
     let historyDrawerEl = null;
 
-    const boundRows = new WeakSet();
     const rowClickHandlers = new Map();
+    const ownedCheckboxes = new WeakSet();
     const sweepState = {
       active: false,
       mode: '',
@@ -1847,16 +1864,101 @@
       syncUI();
     }
 
+    function findOwnedRowCheckbox(row) {
+      if (!row) return null;
+      if (typeof row.querySelectorAll === 'function') {
+        const list = Array.from(row.querySelectorAll(`[${CHECKBOX_ATTR}="true"]`) || []);
+        for (const node of list) {
+          if (ownedCheckboxes.has(node)) return node;
+        }
+        return null;
+      }
+      const single = typeof row.querySelector === 'function'
+        ? row.querySelector(`[${CHECKBOX_ATTR}="true"]`)
+        : null;
+      return single && ownedCheckboxes.has(single) ? single : null;
+    }
+
+    function cleanupRowBinding(row, handlerOverride = null) {
+      if (!row) return;
+      const handler = handlerOverride || rowClickHandlers.get(row) || null;
+      if (handler) {
+        try { row.removeEventListener?.('click', handler, true); } catch { }
+      }
+      const hadHandler = rowClickHandlers.delete(row) || Boolean(handler);
+      let removedCheckbox = false;
+      try {
+        const cbs = typeof row.querySelectorAll === 'function'
+          ? Array.from(row.querySelectorAll(`[${CHECKBOX_ATTR}="true"]`) || [])
+          : [row.querySelector?.(`[${CHECKBOX_ATTR}="true"]`)].filter(Boolean);
+        for (const cb of cbs) {
+          if (!cb || !ownedCheckboxes.has(cb)) continue;
+          try { cb.remove?.(); } catch { }
+          ownedCheckboxes.delete(cb);
+          removedCheckbox = true;
+        }
+      } catch { }
+      if (hadHandler || removedCheckbox || row.getAttribute?.(ROW_BOUND_ATTR) !== null) {
+        try { row.removeAttribute?.(ROW_BOUND_ATTR); } catch { }
+      }
+      if (hadHandler || removedCheckbox || row.getAttribute?.('data-ag-batch-selected') !== null) {
+        try { row.removeAttribute?.('data-ag-batch-selected'); } catch { }
+      }
+    }
+
+    function collectSidebarCleanupScopes() {
+      const scopes = [];
+      const addUnique = (el) => {
+        if (!el || typeof el.querySelectorAll !== 'function') return;
+        if (!scopes.includes(el)) scopes.push(el);
+      };
+      if (doc && typeof doc.querySelectorAll === 'function') {
+        for (const el of Array.from(doc.querySelectorAll(SIDEBAR_SWEEP_ZONE_SELECTOR) || [])) {
+          addUnique(el);
+        }
+      } else if (doc && typeof doc.querySelector === 'function') {
+        addUnique(doc.querySelector(SIDEBAR_LIST_SELECTOR));
+        addUnique(doc.querySelector(FILTER_RESULTS_SELECTOR));
+        addUnique(doc.querySelector(RECENT_SECTION_SELECTOR));
+        addUnique(doc.querySelector('[data-testid="left-sidebar"]'));
+      }
+      if (mountTarget && mountTarget !== doc?.body && mountTarget !== doc?.documentElement) {
+        addUnique(mountTarget);
+      }
+      return scopes;
+    }
+
+    function cleanupSidebarRowsBounded() {
+      const scopes = collectSidebarCleanupScopes();
+      if (scopes.length > 0) {
+        for (const scope of scopes) {
+          try {
+            for (const row of Array.from(scope.querySelectorAll(SWEEP_ROW_SELECTOR) || [])) {
+              cleanupRowBinding(row);
+            }
+          } catch { }
+        }
+        return;
+      }
+      for (const row of queryAllRows()) {
+        cleanupRowBinding(row);
+      }
+    }
+
     function ensureRowCheckbox(row) {
       if (!doc || !row) return;
       const sid = extractRowSessionId(row);
       if (!sid) return;
-      const rowSection = getRowSectionKind(row);
 
-      let cb = typeof row.querySelector === 'function'
-        ? row.querySelector(`[${CHECKBOX_ATTR}="true"]`)
-        : null;
+      const alreadyRegistered = rowClickHandlers.has(row);
+      const canRegister = alreadyRegistered || rowClickHandlers.size < MAX_ROW_CLICK_HANDLERS;
 
+      if (!alreadyRegistered && !canRegister && !selectionMode) {
+        cleanupRowBinding(row);
+        return;
+      }
+
+      let cb = findOwnedRowCheckbox(row);
       if (!cb) {
         const isButtonHost = String(row.tagName || '').toUpperCase() === 'BUTTON';
         cb = doc.createElement(isButtonHost ? 'span' : 'button');
@@ -1868,12 +1970,15 @@
         cb.setAttribute('data-session-id', sid);
         cb.setAttribute('role', 'checkbox');
         markPluginOwned(cb);
+        ownedCheckboxes.add(cb);
         cb.innerHTML = BATCH_ICONS_SVG.check;
         cb.addEventListener('click', (ev) => {
           ev?.preventDefault?.();
           ev?.stopPropagation?.();
           ev?.stopImmediatePropagation?.();
-          handleRowSelectionToggle(extractRowSessionId(row) || sid, ev, rowSection);
+          const liveSid = extractRowSessionId(row);
+          if (!liveSid) return;
+          handleRowSelectionToggle(liveSid, ev, getRowSectionKind(row));
         });
 
         const ins = resolveRowCheckboxInsertion(row);
@@ -1882,23 +1987,25 @@
         }
       }
 
-      if (!boundRows.has(row)) {
+      if (!alreadyRegistered && canRegister) {
         const onRowClick = (ev) => {
           if (!selectionMode) return;
-          const target = ev?.target;
+          const rawTarget = ev?.target;
+          const target = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
           if (target && typeof target.closest === 'function') {
             if (target.closest(`[${CHECKBOX_ATTR}="true"]`) || target.closest('.agy-row-actions')) {
               return;
             }
           }
+          const liveSid = extractRowSessionId(row);
+          if (!liveSid) return;
           ev?.preventDefault?.();
           ev?.stopPropagation?.();
           ev?.stopImmediatePropagation?.();
-          handleRowSelectionToggle(extractRowSessionId(row) || sid, ev, rowSection);
+          handleRowSelectionToggle(liveSid, ev, getRowSectionKind(row));
         };
         row.addEventListener?.('click', onRowClick, true);
         row.setAttribute?.(ROW_BOUND_ATTR, 'true');
-        boundRows.add(row);
         rowClickHandlers.set(row, onRowClick);
       }
 
@@ -2255,6 +2362,12 @@
         dockEl.appendChild(statusPanelEl);
         dockEl.appendChild(tagPanelEl);
         dockEl.appendChild(exportPanelEl);
+        if (!(selectionMode && selectedIds.size >= 1)) {
+          dockEl.setAttribute('data-open', 'false');
+          dockEl.inert = true;
+          dockEl.setAttribute('inert', '');
+          dockEl.setAttribute('aria-hidden', 'true');
+        }
         doc.body.appendChild(dockEl);
       }
 
@@ -2262,15 +2375,7 @@
       dockEl.setAttribute('aria-label', copy.dockAria);
 
       const shouldShowDock = selectionMode && selectedIds.size >= 1;
-      dockEl.setAttribute('data-open', shouldShowDock ? 'true' : 'false');
-      if (shouldShowDock) {
-        ensureDockResizeListener();
-        scheduleDockSafePositionSync();
-      } else {
-        cancelPendingDockPositionSync();
-        detachDockResizeListener();
-        activeSubpanel = '';
-      }
+      applyDockOpenState(shouldShowDock);
 
       const allRows = queryAllRows();
       const selectedRows = allRows.filter((r) => selectedIds.has(extractRowSessionId(r)));
@@ -2633,15 +2738,122 @@
       if (!disposed) syncUndoBannerUI();
     }
 
-    function restoreFocusSafely(el, fallbackEl = null) {
-      for (const node of [el, fallbackEl]) {
-        if (!node || typeof node.focus !== 'function' || node.isConnected === false || node.hidden) continue;
+    function isFocusInsideElement(container) {
+      if (!container || !doc) return false;
+      const active = doc.activeElement;
+      if (!active || active === doc.body || active === doc.documentElement) return false;
+      if (active === container) return true;
+      return typeof container.contains === 'function' && container.contains(active);
+    }
+
+    function canNodeReceiveFocus(node) {
+      if (!node || typeof node.focus !== 'function' || node.isConnected === false) return false;
+      if (node.disabled === true || node.inert === true) return false;
+      if (typeof node.getAttribute === 'function' && node.getAttribute('aria-disabled') === 'true') return false;
+      let cur = node;
+      let depth = 0;
+      while (cur && depth < 24) {
+        if (cur.hidden === true || cur.inert === true) return false;
+        if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('inert')) return false;
+        if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) return false;
+        if (win && typeof win.getComputedStyle === 'function') {
+          try {
+            const cs = win.getComputedStyle(cur);
+            if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+          } catch { }
+        }
+        cur = cur.parentElement || cur.parentNode;
+        depth += 1;
+      }
+      return true;
+    }
+
+    function findConnectedVisibleSidebarFocusFallback() {
+      const candidates = [];
+      const pushCandidate = (el) => {
+        if (!el || candidates.includes(el)) return;
+        if (dockEl && typeof dockEl.contains === 'function' && dockEl.contains(el)) return;
+        if (modalBackdropEl && typeof modalBackdropEl.contains === 'function' && modalBackdropEl.contains(el)) return;
+        candidates.push(el);
+      };
+      pushCandidate(toggleBtnEl);
+      if (headerBarEl && headerBarEl.isConnected !== false && typeof headerBarEl.querySelectorAll === 'function') {
+        for (const btn of Array.from(headerBarEl.querySelectorAll('button') || [])) {
+          pushCandidate(btn);
+        }
+      }
+      const scopes = collectSidebarCleanupScopes();
+      for (const scope of scopes) {
+        if (scope.isConnected === false || typeof scope.querySelectorAll !== 'function') continue;
+        for (const row of Array.from(scope.querySelectorAll(SWEEP_ROW_SELECTOR) || [])) {
+          if (!isRowVisibleInCurrentFilter(row)) continue;
+          const tag = String(row.tagName || '').toUpperCase();
+          const tabIdx = row.getAttribute?.('tabindex');
+          if (tag === 'BUTTON' || tag === 'A' || (tabIdx !== null && tabIdx !== '-1')) {
+            pushCandidate(row);
+          }
+        }
+        for (const ctrl of Array.from(scope.querySelectorAll('button, a[href], [tabindex]') || [])) {
+          if (ctrl.getAttribute?.('tabindex') === '-1') continue;
+          if (ctrl.getAttribute?.(CHECKBOX_ATTR) === 'true') continue;
+          pushCandidate(ctrl);
+        }
+      }
+      return candidates;
+    }
+
+    function restoreFocusSafely(...candidates) {
+      const flat = [];
+      for (const item of candidates) {
+        if (Array.isArray(item)) flat.push(...item);
+        else if (item) flat.push(item);
+      }
+      const tracksActive = Boolean(doc && ('activeElement' in doc));
+      for (const node of flat) {
+        if (!canNodeReceiveFocus(node)) continue;
+        if (tracksActive && doc.activeElement === node) return true;
         try {
           node.focus();
-          return true;
-        } catch { }
+        } catch {
+          continue;
+        }
+        if (!tracksActive) return true;
+        if (doc.activeElement === node) return true;
       }
       return false;
+    }
+
+    function applyDockOpenState(shouldShowDock) {
+      if (!dockEl) return;
+      if (shouldShowDock) {
+        dockEl.inert = false;
+        dockEl.removeAttribute?.('inert');
+        dockEl.removeAttribute?.('aria-hidden');
+        dockEl.setAttribute('data-open', 'true');
+        ensureDockResizeListener();
+        scheduleDockSafePositionSync();
+        return;
+      }
+      const focusInModal = Boolean(
+        activeConfirmSpec
+        && modalBackdropEl
+        && !modalBackdropEl.hidden
+        && isFocusInsideElement(modalBackdropEl)
+      );
+      if (!focusInModal && isFocusInsideElement(dockEl)) {
+        const restored = restoreFocusSafely(toggleBtnEl, findConnectedVisibleSidebarFocusFallback());
+        if (!restored && doc?.activeElement && typeof doc.activeElement.blur === 'function') {
+          try { doc.activeElement.blur(); } catch { }
+        }
+      }
+      dockEl.setAttribute('data-open', 'false');
+      dockEl.inert = true;
+      dockEl.setAttribute('inert', '');
+      dockEl.setAttribute('aria-hidden', 'true');
+      cancelPendingDockPositionSync();
+      detachDockResizeListener();
+      activeSubpanel = '';
+      tagInputComposing = false;
     }
 
     function isBatchWriteLocked() {
@@ -3152,7 +3364,7 @@
       confirmReturnFocusEl = null;
       if (wasOpen && !disposed && closeOpts?.restoreFocus !== false) {
         const fallbackBtn = prevAction === 'migrate' ? migrateBtnEl : deleteBtnEl;
-        restoreFocusSafely(focusTarget, fallbackBtn || toggleBtnEl);
+        restoreFocusSafely(focusTarget, fallbackBtn, toggleBtnEl, findConnectedVisibleSidebarFocusFallback());
       }
     }
 
@@ -3365,16 +3577,8 @@
     function pruneDisconnectedRowHandlers() {
       for (const [row, handler] of Array.from(rowClickHandlers.entries())) {
         if (!row || row.isConnected === false) {
-          try { row?.removeEventListener?.('click', handler, true); } catch { }
-          rowClickHandlers.delete(row);
+          cleanupRowBinding(row, handler);
         }
-      }
-      while (rowClickHandlers.size > MAX_ROW_CLICK_HANDLERS) {
-        const oldest = rowClickHandlers.entries().next().value;
-        if (!oldest) break;
-        const [oldRow, oldHandler] = oldest;
-        try { oldRow?.removeEventListener?.('click', oldHandler, true); } catch { }
-        rowClickHandlers.delete(oldRow);
       }
     }
 
@@ -3477,14 +3681,11 @@
 
     let isSyncingBatchDom = false;
     function unbindRowListenersAndCheckboxes() {
-      for (const [row, handler] of rowClickHandlers.entries()) {
-        try { row.removeEventListener?.('click', handler, true); } catch { }
-        try { row.removeAttribute?.(ROW_BOUND_ATTR); } catch { }
-        try { row.removeAttribute?.('data-ag-batch-selected'); } catch { }
-        try { row.querySelector?.(`[${CHECKBOX_ATTR}="true"]`)?.remove?.(); } catch { }
-        try { boundRows.delete(row); } catch { }
+      for (const [row, handler] of Array.from(rowClickHandlers.entries())) {
+        cleanupRowBinding(row, handler);
       }
       rowClickHandlers.clear();
+      cleanupSidebarRowsBounded();
       const rootContainer = doc?.querySelector?.(SIDEBAR_LIST_SELECTOR) || doc?.body;
       if (rootContainer && typeof rootContainer.removeAttribute === 'function') {
         try { rootContainer.removeAttribute('data-ag-batch-mode'); } catch { }
@@ -4169,7 +4370,9 @@
               ev.preventDefault?.();
               ev.stopPropagation?.();
               exitSelectionMode();
-              restoreFocusSafely(toggleBtnEl);
+              if (!doc || !('activeElement' in doc) || doc.activeElement !== toggleBtnEl) {
+                restoreFocusSafely(toggleBtnEl, findConnectedVisibleSidebarFocusFallback());
+              }
             }
             return;
           }
@@ -4324,27 +4527,42 @@
       if (!sweepClickSuppressHandler && typeof doc.addEventListener === 'function') {
         sweepClickSuppressHandler = (ev) => {
           if (disposed || !ev) return;
-          if (sweepState.suppressClickUntil <= 0) return;
-          if (Date.now() > sweepState.suppressClickUntil) {
-            sweepState.suppressClickUntil = 0;
-            sweepState.suppressClickIds.clear();
+          const rawTarget = ev.target;
+          const target = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
+          if (sweepState.suppressClickUntil > 0) {
+            if (Date.now() > sweepState.suppressClickUntil) {
+              sweepState.suppressClickUntil = 0;
+              sweepState.suppressClickIds.clear();
+            } else if (!isExcludedRowTarget(target)) {
+              const hit = findSweepRowFromNode(target);
+              const isCheckbox = Boolean(
+                target
+                && typeof target.closest === 'function'
+                && target.closest(`[${CHECKBOX_ATTR}="true"]`)
+              );
+              if ((hit && sweepState.suppressClickIds.has(hit.sessionId)) || (isCheckbox && sweepState.suppressClickIds.size > 0)) {
+                sweepState.suppressClickUntil = 0;
+                sweepState.suppressClickIds.clear();
+                ev.preventDefault?.();
+                ev.stopPropagation?.();
+                ev.stopImmediatePropagation?.();
+                return;
+              }
+            }
+          }
+          if (!selectionMode) return;
+          if (isExcludedRowTarget(target)) return;
+          if (target && typeof target.closest === 'function' && target.closest(`[${CHECKBOX_ATTR}="true"]`)) {
             return;
           }
-          const target = ev.target;
-          if (isExcludedRowTarget(target)) return;
-          const hit = findSweepRowFromNode(target);
-          const isCheckbox = Boolean(
-            target
-            && typeof target.closest === 'function'
-            && target.closest(`[${CHECKBOX_ATTR}="true"]`)
-          );
-          if ((hit && sweepState.suppressClickIds.has(hit.sessionId)) || (isCheckbox && sweepState.suppressClickIds.size > 0)) {
-            sweepState.suppressClickUntil = 0;
-            sweepState.suppressClickIds.clear();
-            ev.preventDefault?.();
-            ev.stopPropagation?.();
-            ev.stopImmediatePropagation?.();
-          }
+          const fallbackHit = findSweepRowFromNode(target);
+          if (!fallbackHit || !fallbackHit.row) return;
+          if (!isNodeInSidebarSweepZone(fallbackHit.row) || isNodeInNonSidebarContentZone(fallbackHit.row)) return;
+          if (rowClickHandlers.has(fallbackHit.row)) return;
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          ev.stopImmediatePropagation?.();
+          handleRowSelectionToggle(fallbackHit.sessionId, ev, getRowSectionKind(fallbackHit.row));
         };
         doc.addEventListener('click', sweepClickSuppressHandler, true);
       }
