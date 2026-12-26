@@ -8390,7 +8390,6 @@
 
     function syncMountedNativeSlots() {
       if (!mountedScrollEl || !rootEl || rootEl.parentElement !== mountedScrollEl) return;
-      // CSS orders the native slots. Other extensions may append siblings after our root.
       if (!isNativeSlotsSnapshotUnchanged(mountedScrollEl)) {
         syncOverviewNativeSlots(mountedScrollEl);
       }

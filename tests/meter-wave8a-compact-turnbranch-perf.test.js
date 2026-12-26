@@ -163,14 +163,25 @@ function createTrackedDom(opts = {}) {
         return child;
       }
       if (child === ref) return child;
-      if (child.parentElement) {
-        const idx = child.parentElement.children.indexOf(child);
-        if (idx >= 0) child.parentElement.children.splice(idx, 1);
+      const oldParent = child.parentElement;
+      if (oldParent) {
+        const oldIdx = oldParent.children.indexOf(child);
+        if (oldIdx >= 0) oldParent.children.splice(oldIdx, 1);
       }
       child.parentElement = this;
-      this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, child);
+      const refIdx = ref ? this.children.indexOf(ref) : -1;
+      const insertIdx = refIdx >= 0 ? refIdx : this.children.length;
+      this.children.splice(insertIdx, 0, child);
       if (opts.autoNotifyObservers) {
-        this._notifyDirectObservers({ type: 'childList', target: this, addedNodes: [child], removedNodes: [] });
+        if (oldParent && oldParent !== this) {
+          oldParent._notifyDirectObservers({ type: 'childList', target: oldParent, addedNodes: [], removedNodes: [child] });
+        }
+        this._notifyDirectObservers({
+          type: 'childList',
+          target: this,
+          addedNodes: [child],
+          removedNodes: oldParent === this ? [child] : []
+        });
       }
       return child;
     }
