@@ -79,14 +79,13 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            ~/.cargo/bin/
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             ${{ runner.temp }}/acv-native-target
-          key: ${{ runner.os }}-${{ matrix.key }}-cargo-${{ hashFiles('native/acv-native/Cargo.lock') }}
+          key: native-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.key }}-${{ hashFiles('native/acv-native/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-${{ matrix.key }}-cargo-
+            native-v2-${{ runner.os }}-${{ runner.arch }}-${{ matrix.key }}-
 
       - name: Run unit tests
         if: matrix.can_run == true

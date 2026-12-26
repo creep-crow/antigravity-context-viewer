@@ -736,9 +736,9 @@ test(
     };
     const mainCol = document.getElementById('main-col');
     // 仅在 260px 窄栏夹具中给胶囊按钮设定 65px 最小宽度，确保不同系统字体度量下必然产生真实溢出
-    for (const btn of tl.querySelectorAll('.om-st-tab')) {
-      btn.style.minWidth = '65px';
-    }
+    const tabs = Array.from(tl.querySelectorAll('.om-st-tab[data-om-tab]'));
+    const widths = tabs.map(tab => tab.style.minWidth);
+    for (const tab of tabs) tab.style.minWidth = '65px';
     mainCol.style.width = '260px';
     mainCol.style.flex = '0 0 260px';
     window.dispatchEvent(new Event('resize'));
@@ -751,6 +751,7 @@ test(
     const narrowScrollLeftAfterWheel = tl.scrollLeft;
 
     // 恢复 900px 宽屏后必须立即收回 overflow-x: hidden 且 scrollLeft 严格归零
+    tabs.forEach((tab, i) => { tab.style.minWidth = widths[i]; });
     mainCol.style.width = '900px';
     mainCol.style.flex = '0 0 900px';
     window.dispatchEvent(new Event('resize'));
@@ -798,6 +799,11 @@ test(
       foreignAndNarrowRes.scrollLeftWithForeign,
       0,
       '第三方外挂节点注入下宽屏 scrollLeft 仍须为 0'
+    );
+    const { narrowScrollWidth, narrowClientWidth } = foreignAndNarrowRes;
+    assert.ok(
+      narrowScrollWidth > narrowClientWidth + 1,
+      `260px 测试场景必须实际溢出 (scrollWidth=${narrowScrollWidth}, clientWidth=${narrowClientWidth})`
     );
     assert.equal(
       foreignAndNarrowRes.narrowOverflowAttr,

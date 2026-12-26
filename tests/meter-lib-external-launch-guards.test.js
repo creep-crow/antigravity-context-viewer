@@ -540,7 +540,12 @@ test('3. meter-file-reveal revealLocalFileInManager 与 openLocalFileSafe：测�
     prodCalls[1].cmd,
     hostPlatform === 'win32' ? 'explorer.exe' : hostPlatform === 'darwin' ? 'open' : 'xdg-open'
   );
-  assert.deepEqual(prodCalls[1].args, [fs.realpathSync(subDir)]);
+  // Finder reveals the verified target, including directories, without launching a bundle.
+  const verifiedDir = fs.realpathSync(subDir);
+  assert.deepEqual(
+    prodCalls[1].args,
+    hostPlatform === 'darwin' ? ['-R', verifiedDir] : [verifiedDir]
+  );
 
   const prodOpenUrl = await openLocalFileSafe('https://example.com/prod', {
     mode: 'browser_html',

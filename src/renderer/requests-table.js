@@ -1636,8 +1636,8 @@
       return '';
     }
     const parts = [];
-    if (sum.booleanValue === true) parts.push('👍');
-    else if (sum.booleanValue === false) parts.push('👎');
+    if (sum.booleanValue === true) parts.push(rtT('reqTable.annThumbsUp'));
+    else if (sum.booleanValue === false) parts.push(rtT('reqTable.annThumbsDown'));
     if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
       const is1to5 = sum.numericValue >= 1 && sum.numericValue <= 5 && Number.isInteger(sum.numericValue);
       parts.push(is1to5 ? `★${sum.numericValue}/5` : `★${sum.numericValue}`);
@@ -1645,10 +1645,8 @@
     if (Array.isArray(sum.labels) && sum.labels.length > 0) {
       parts.push(sum.labels[0] + (sum.labels.length > 1 ? ` +${sum.labels.length - 1}` : ''));
     }
-    if (sum.note && parts.length === 0) {
+    if (sum.note) {
       parts.push(rtT('reqTable.annBadgeNote'));
-    } else if (sum.note) {
-      parts.push('✎');
     }
     return parts.join(' ');
   }
@@ -3472,13 +3470,13 @@
       upBtn.type = 'button';
       upBtn.className = `rt-ann-btn is-pos${draft.booleanValue === true ? ' is-active' : ''}`;
       upBtn.setAttribute('data-rt-ann-bool', 'true');
-      upBtn.textContent = `👍 ${rtT('reqTable.annThumbsUp')}`;
+      upBtn.textContent = rtT('reqTable.annThumbsUp');
 
       const downBtn = doc.createElement('button');
       downBtn.type = 'button';
       downBtn.className = `rt-ann-btn is-neg${draft.booleanValue === false ? ' is-active' : ''}`;
       downBtn.setAttribute('data-rt-ann-bool', 'false');
-      downBtn.textContent = `👎 ${rtT('reqTable.annThumbsDown')}`;
+      downBtn.textContent = rtT('reqTable.annThumbsDown');
 
       scoreRow.appendChild(upBtn);
       scoreRow.appendChild(downBtn);

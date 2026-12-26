@@ -4045,7 +4045,14 @@ test('sidecar-ui compact redesign: zero purple isolation, full i18n coverage, to
     cdp = new verifyMod.CdpClient(pageTarget.webSocketDebuggerUrl);
     await cdp.connect();
     await cdp.send('Page.enable');
-    await new Promise((r) => setTimeout(r, 550));
+    const { waitForPageReady } = require('./host-settings-browser-fixture');
+    await waitForPageReady(
+      cdp,
+      `Boolean(document.getElementById('cv-save-btn') &&
+        document.getElementById('ag-sc-relaunch-btn') &&
+        document.querySelector('#cv-provider-tabs .cv-tab-pill[data-tab-target="deepseek"]'))`,
+      12000
+    );
 
     const uiReport = await cdp.evaluate(`(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));

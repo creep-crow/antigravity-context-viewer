@@ -520,7 +520,9 @@ const testConcurrency =
   Number.isFinite(requestedConcurrency) && requestedConcurrency >= 1 && requestedConcurrency <= 8
     ? requestedConcurrency
     : 1;
-const baseTempRoot = path.resolve(os.tmpdir());
+// Avoid comparing macOS symlink paths (/var vs /private/var) and Windows 8.3 aliases
+// against the canonical paths returned by the host guard and shortcut APIs.
+const baseTempRoot = fs.realpathSync.native(os.tmpdir());
 const testTempRoot = fs.mkdtempSync(path.join(baseTempRoot, 'acv-test-run-'));
 
 function buildTestChildEnv(baseEnv, tempRoot) {
@@ -566,6 +568,11 @@ process.once('SIGTERM', () => {
 });
 
 const SERIAL_PERF_TESTS = new Set([
+  'tests/meter-theme-switch-perf.test.js',
+  'tests/meter-theme-switch-browser.test.js',
+  'tests/meter-theme-sync.test.js',
+  'tests/meter-liquid-glass-pill-tabs.test.js',
+  'tests/meter-v1019-fsp-realtime-drag.test.js',
   'tests/meter-profile-7tabs-instant-switch.test.js',
   'tests/meter-theme-cache-perf.test.js',
   'tests/meter-full-session-panel.test.js',
@@ -584,30 +591,54 @@ const SERIAL_PERF_TESTS = new Set([
   'tests/meter-issue445-dynbg-webgl-loop.test.js'
 ]);
 
+function selectShard(files, spec) {
+  if (!spec) return files;
+  const match = /^(\d+)\/(\d+)$/.exec(spec);
+  const index = Number(match?.[1]);
+  const count = Number(match?.[2]);
+  if (!match || index < 1 || index > count || count > files.length) {
+    throw new Error('Expected AG_TEST_SHARD=i/n with 1 <= i <= n <= registered file count');
+  }
+  return files.filter((_, i) => i % count === index - 1);
+}
+
+const registered = new Set(TEST_FILES);
+if (
+  registered.size !== TEST_FILES.length ||
+  [...SERIAL_PERF_TESTS].some((f) => !registered.has(f))
+) {
+  throw new Error('Duplicate test registration or unregistered serial test');
+}
+const selectedFiles = selectShard(TEST_FILES, process.env.AG_TEST_SHARD);
+
 let result;
 try {
   const childEnv = buildTestChildEnv(process.env, testTempRoot);
   if (testConcurrency > 1 && extraArgs.length === 0) {
-    const parallelFiles = TEST_FILES.filter((f) => !SERIAL_PERF_TESTS.has(f));
-    const serialFiles = TEST_FILES.filter((f) => SERIAL_PERF_TESTS.has(f));
-    const parallelRes = spawnSync(
-      process.execPath,
-      ['--test', `--test-concurrency=${testConcurrency}`, ...parallelFiles],
-      {
-        cwd: ROOT_DIR,
-        stdio: 'inherit',
-        env: childEnv
-      }
+    const parallelFiles = selectedFiles.filter((f) => !SERIAL_PERF_TESTS.has(f));
+    const serialFiles = selectedFiles.filter((f) => SERIAL_PERF_TESTS.has(f));
+    console.log(
+      `Registered: ${registered.size}, shard: ${process.env.AG_TEST_SHARD || 'all'}, parallel: ${parallelFiles.length}, serial: ${serialFiles.length}`
     );
-    const serialRes = spawnSync(
-      process.execPath,
-      ['--test', '--test-concurrency=1', ...serialFiles],
-      {
-        cwd: ROOT_DIR,
-        stdio: 'inherit',
-        env: childEnv
-      }
-    );
+    // An empty file list would make node --test discover the whole repository.
+    const parallelRes = parallelFiles.length
+      ? spawnSync(
+          process.execPath,
+          ['--test', `--test-concurrency=${testConcurrency}`, ...parallelFiles],
+          {
+            cwd: ROOT_DIR,
+            stdio: 'inherit',
+            env: childEnv
+          }
+        )
+      : { status: 0 };
+    const serialRes = serialFiles.length
+      ? spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...serialFiles], {
+          cwd: ROOT_DIR,
+          stdio: 'inherit',
+          env: childEnv
+        })
+      : { status: 0 };
     const parallelExit = typeof parallelRes.status === 'number' ? parallelRes.status : 1;
     const serialExit = typeof serialRes.status === 'number' ? serialRes.status : 1;
     result = {
@@ -617,7 +648,7 @@ try {
   } else {
     result = spawnSync(
       process.execPath,
-      ['--test', `--test-concurrency=${testConcurrency}`, ...TEST_FILES, ...extraArgs],
+      ['--test', `--test-concurrency=${testConcurrency}`, ...selectedFiles, ...extraArgs],
       {
         cwd: ROOT_DIR,
         stdio: 'inherit',
