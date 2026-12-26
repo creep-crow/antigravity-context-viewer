@@ -1197,4 +1197,43 @@ test('10. mixed-provenance L5 and httpStatus 429 fallback keep measured and esti
   assert.equal(mixedL3ByCode.L3.sharePct, 100);
   assert.equal(mixedL3Snap.totalLayerMs, 900);
   assert.equal(mixedL3Snap.bottleneckLayerCode, 'L3');
+
+  const mixed429TtftElapsedSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900 }
+  );
+  const mixed429TtftElapsedByCode = Object.fromEntries(
+    mixed429TtftElapsedSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.estimatedRateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffMs, 2400);
+  assert.equal(mixed429TtftElapsedSnap.waitRateLimit.rateLimitBackoffSource, 'attributed');
+  assert.equal(mixed429TtftElapsedByCode.L3.durationMs, 3300);
+  assert.equal(mixed429TtftElapsedByCode.L3.measuredDurationMs, 900);
+  assert.equal(mixed429TtftElapsedByCode.L3.estimatedDurationMs, 2400);
+  assert.equal(mixed429TtftElapsedByCode.L3.durationSource, 'mixed');
+  assert.equal(mixed429TtftElapsedByCode.L3.estimated, true);
+  assert.equal(mixed429TtftElapsedByCode.L3.sharePct, 100);
+  assert.equal(mixed429TtftElapsedSnap.totalLayerMs, 900);
+  assert.equal(mixed429TtftElapsedSnap.bottleneckLayerCode, 'L3');
+
+  const explicitZeroBackoffSnap = kernelXray.buildKernelXraySnapshot(
+    { lang: 'en' },
+    { httpStatus: 429, ttftElapsedMs: 900, rateLimitBackoffMs: 0 }
+  );
+  const explicitZeroBackoffByCode = Object.fromEntries(
+    explicitZeroBackoffSnap.layers.map((l) => [l.code, l])
+  );
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.ttftMs, 900);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.measuredRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.estimatedRateLimitBackoffMs, 0);
+  assert.equal(explicitZeroBackoffSnap.waitRateLimit.rateLimitBackoffSource, 'none');
+  assert.equal(explicitZeroBackoffByCode.L3.durationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.measuredDurationMs, 900);
+  assert.equal(explicitZeroBackoffByCode.L3.estimatedDurationMs, 0);
+  assert.equal(explicitZeroBackoffByCode.L3.durationSource, 'measured');
+  assert.equal(explicitZeroBackoffByCode.L3.estimated, false);
+  assert.equal(explicitZeroBackoffSnap.totalLayerMs, 900);
 });

@@ -203,6 +203,13 @@
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
+  function toNonNegOrNull(v) {
+    if (v === null || v === undefined || typeof v === 'boolean') return null;
+    if (typeof v === 'string' && !v.trim()) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
   function secToPosMsOrNull(v) {
     const sec = toPosOrNull(v);
     return sec !== null ? sec * 1000 : null;
@@ -792,18 +799,14 @@
     const l2EstimatedMs = 0;
 
     const statusCode = Number(sig.httpStatus ?? activeCall?.httpStatus ?? activeCall?.statusCode ?? 0) || null;
-    const hasExplicitBackoff = (
-      (sig.rateLimitBackoffMs != null && Number.isFinite(Number(sig.rateLimitBackoffMs)) && Number(sig.rateLimitBackoffMs) >= 0)
-      || (activeCall?.rateLimitBackoffMs != null && Number.isFinite(Number(activeCall.rateLimitBackoffMs)) && Number(activeCall.rateLimitBackoffMs) >= 0)
-      || (activeCall?.backoffMs != null && Number.isFinite(Number(activeCall.backoffMs)) && Number(activeCall.backoffMs) >= 0)
-    );
-    const measuredRateLimitBackoffMs = Math.round(toPos(
-      toPosOrNull(sig.rateLimitBackoffMs)
-      ?? toPosOrNull(activeCall?.rateLimitBackoffMs)
-      ?? toPosOrNull(activeCall?.backoffMs)
-      ?? (!hasExplicitBackoff && statusCode === 429 ? toPosOrNull(sig.ttftElapsedMs) : null)
-    ));
-    const estimatedRateLimitBackoffMs = !hasExplicitBackoff && measuredRateLimitBackoffMs === 0 && statusCode === 429 ? 2400 : 0;
+    const explicitRateLimitBackoffMs =
+      toNonNegOrNull(sig.rateLimitBackoffMs)
+      ?? toNonNegOrNull(sig.backoffMs)
+      ?? toNonNegOrNull(activeCall?.rateLimitBackoffMs)
+      ?? toNonNegOrNull(activeCall?.backoffMs);
+    const hasExplicitBackoff = explicitRateLimitBackoffMs !== null;
+    const measuredRateLimitBackoffMs = Math.round(explicitRateLimitBackoffMs || 0);
+    const estimatedRateLimitBackoffMs = !hasExplicitBackoff && statusCode === 429 ? 2400 : 0;
     const rateLimitBackoffMs = measuredRateLimitBackoffMs + estimatedRateLimitBackoffMs;
     const rateLimitBackoffSource = measuredRateLimitBackoffMs > 0
       ? 'measured'
