@@ -649,6 +649,211 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   }
 
+  function qbSrgbRelativeLuminance(hex) {
+    const { r, g, b } = qbHexToRgb(hex);
+    const toLin = (ch) => {
+      const s = qbClamp(ch, 0, 255) / 255;
+      return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  }
+
+  function qbWcagContrastRatio(hexA, hexB) {
+    const l1 = qbSrgbRelativeLuminance(hexA);
+    const l2 = qbSrgbRelativeLuminance(hexB);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function qbParseColorRgba(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s || s === 'transparent' || s === 'none' || s === 'inherit') return null;
+    const hexMatch = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hexMatch) {
+      const rgb = qbHexToRgb(s);
+      return { r: rgb.r, g: rgb.g, b: rgb.b, a: 1 };
+    }
+    const rgbMatch = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+    if (rgbMatch) {
+      let a = 1;
+      if (rgbMatch[4] !== undefined) {
+        a = rgbMatch[4].endsWith('%') ? Number(rgbMatch[4].slice(0, -1)) / 100 : Number(rgbMatch[4]);
+        if (!Number.isFinite(a)) a = 1;
+      }
+      return {
+        r: qbClamp(Number(rgbMatch[1]), 0, 255),
+        g: qbClamp(Number(rgbMatch[2]), 0, 255),
+        b: qbClamp(Number(rgbMatch[3]), 0, 255),
+        a: qbClamp(a, 0, 1)
+      };
+    }
+    return null;
+  }
+
+  function qbCompositeColorOver(fgRaw, bgHex) {
+    const parsed = qbParseColorRgba(fgRaw);
+    const baseHex = qbRgbToHex(qbHexToRgb(bgHex).r, qbHexToRgb(bgHex).g, qbHexToRgb(bgHex).b);
+    if (!parsed || parsed.a <= 0.001) return baseHex;
+    const fgHex = qbRgbToHex(parsed.r, parsed.g, parsed.b);
+    if (parsed.a >= 0.999) return fgHex;
+    return qbMixHex(baseHex, fgHex, parsed.a);
+  }
+
+  const qbPillTextContrastCache = new Map();
+  const QB_PILL_CONTRAST_TARGET = 4.75;
+
+  function qbResolvePaceSurfaceCtx(boardEl, isLight, opts = {}) {
+    if (opts && opts.paceSurfaceCtx && opts.paceSurfaceCtx.isLight === isLight) {
+      return opts.paceSurfaceCtx;
+    }
+    const defaultRowBg = isLight ? '#FFFFFF' : '#181818';
+    const defaultFg = isLight ? '#18181B' : '#ECECEF';
+    let rowBgHex = '';
+    let hoverBgHex = '';
+    let readableFgHex = '';
+
+    try {
+      const ownerDoc = boardEl?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const ownerWin = ownerDoc?.defaultView || (typeof window !== 'undefined' ? window : null);
+      const getCS = typeof ownerWin?.getComputedStyle === 'function'
+        ? (el) => { try { return el ? ownerWin.getComputedStyle(el) : null; } catch { return null; } }
+        : () => null;
+      const panelEl = boardEl?.closest?.('#panel-quota') || null;
+      const quotaPanelEl = boardEl?.closest?.('.quota-panel') || null;
+      const rootHost = boardEl?.getRootNode?.()?.host || (typeof host !== 'undefined' ? host : null);
+      const docEl = ownerDoc?.documentElement || null;
+      const probeNodes = [panelEl, boardEl, quotaPanelEl, rootHost, docEl].filter(Boolean);
+      const csCache = new Map();
+      const getCachedCs = (node) => {
+        if (!node) return null;
+        if (!csCache.has(node)) csCache.set(node, getCS(node));
+        return csCache.get(node);
+      };
+      const readCssColor = (propNames) => {
+        for (const prop of propNames) {
+          for (const node of probeNodes) {
+            const inlineVal = node?.style?.getPropertyValue?.(prop)?.trim() || '';
+            const parsedInline = qbParseColorRgba(inlineVal);
+            if (parsedInline && parsedInline.a > 0.01) return parsedInline;
+          }
+        }
+        for (const prop of propNames) {
+          for (const node of probeNodes) {
+            const compVal = getCachedCs(node)?.getPropertyValue?.(prop)?.trim() || '';
+            const parsedComp = qbParseColorRgba(compVal);
+            if (parsedComp && parsedComp.a > 0.01) return parsedComp;
+          }
+        }
+        return null;
+      };
+
+      const isToneMatch = (rgb, wantLight) => {
+        if (!rgb) return false;
+        const hex = qbRgbToHex(rgb.r, rgb.g, rgb.b);
+        return (qbWcagContrastRatio('#000000', hex) >= qbWcagContrastRatio('#FFFFFF', hex)) === Boolean(wantLight);
+      };
+
+      const parsedRowVar = readCssColor(['--ag-custom-panel-bg', '--ag-unified-bg', '--qb-bg-row', '--qb-bg-canvas', '--ag-panel-popover-bg']);
+      if (parsedRowVar && isToneMatch(parsedRowVar, isLight)) {
+        rowBgHex = parsedRowVar.a >= 0.99
+          ? qbRgbToHex(parsedRowVar.r, parsedRowVar.g, parsedRowVar.b)
+          : qbMixHex(defaultRowBg, qbRgbToHex(parsedRowVar.r, parsedRowVar.g, parsedRowVar.b), parsedRowVar.a);
+      }
+      if (!rowBgHex) {
+        const rowEl = boardEl?.querySelector?.('.quota-row:not(:hover)') || null;
+        const rowCsBg = rowEl ? qbParseColorRgba(getCachedCs(rowEl)?.backgroundColor || '') : null;
+        if (rowCsBg && rowCsBg.a >= 0.98 && isToneMatch(rowCsBg, isLight)) {
+          rowBgHex = qbRgbToHex(rowCsBg.r, rowCsBg.g, rowCsBg.b);
+        }
+      }
+      if (!rowBgHex) {
+        const panelCsBg = quotaPanelEl ? qbParseColorRgba(getCachedCs(quotaPanelEl)?.backgroundColor || '') : null;
+        if (panelCsBg && panelCsBg.a >= 0.98 && isToneMatch(panelCsBg, isLight)) {
+          rowBgHex = qbRgbToHex(panelCsBg.r, panelCsBg.g, panelCsBg.b);
+        }
+      }
+      if (!rowBgHex) rowBgHex = defaultRowBg;
+
+      const parsedFg = readCssColor(['--qb-text-primary', '--ag-panel-popover-fg', '--ag-host-fg']);
+      if (parsedFg && parsedFg.a >= 0.9 && !isToneMatch(parsedFg, isLight)) {
+        readableFgHex = qbRgbToHex(parsedFg.r, parsedFg.g, parsedFg.b);
+      }
+      if (!readableFgHex || qbWcagContrastRatio(readableFgHex, rowBgHex) < 4.5) {
+        const fallbackPole = qbWcagContrastRatio(defaultFg, rowBgHex) >= 4.5
+          ? defaultFg
+          : (isLight ? '#000000' : '#FFFFFF');
+        readableFgHex = fallbackPole;
+      }
+
+      const parsedHoverVar = readCssColor(['--ag-panel-card', '--ag-host-card', '--qb-bg-row-hover']);
+      if (parsedHoverVar && isToneMatch(parsedHoverVar, isLight)) {
+        hoverBgHex = parsedHoverVar.a >= 0.99
+          ? qbRgbToHex(parsedHoverVar.r, parsedHoverVar.g, parsedHoverVar.b)
+          : qbMixHex(rowBgHex, qbRgbToHex(parsedHoverVar.r, parsedHoverVar.g, parsedHoverVar.b), parsedHoverVar.a);
+      } else {
+        hoverBgHex = qbMixHex(rowBgHex, readableFgHex, isLight ? 0.04 : 0.06);
+      }
+    } catch { }
+
+    if (!rowBgHex) rowBgHex = defaultRowBg;
+    if (!readableFgHex) readableFgHex = defaultFg;
+    if (!hoverBgHex) hoverBgHex = qbMixHex(rowBgHex, readableFgHex, isLight ? 0.04 : 0.06);
+
+    return {
+      isLight: Boolean(isLight),
+      rowBgHex,
+      hoverBgHex,
+      readableFgHex,
+      cacheKey: `${rowBgHex}|${hoverBgHex}|${readableFgHex}|${isLight ? 'L' : 'D'}`
+    };
+  }
+
+  function qbEnsureReadablePillText(rawPillText, pillBg, surfaceCtx) {
+    if (!rawPillText || !surfaceCtx) return rawPillText;
+    const key = `${rawPillText}|${pillBg || ''}|${surfaceCtx.cacheKey}`;
+    const cached = qbPillTextContrastCache.get(key);
+    if (cached) return cached;
+
+    const compNormal = qbCompositeColorOver(pillBg, surfaceCtx.rowBgHex);
+    const compHover = qbCompositeColorOver(pillBg, surfaceCtx.hoverBgHex);
+    const baseHex = qbCompositeColorOver(rawPillText, compNormal);
+    const minRatio = (hex) => Math.min(
+      qbWcagContrastRatio(hex, compNormal),
+      qbWcagContrastRatio(hex, compHover)
+    );
+
+    let solved = baseHex;
+    if (minRatio(baseHex) < QB_PILL_CONTRAST_TARGET) {
+      const darkBetter = minRatio('#000000') >= minRatio('#FFFFFF');
+      const extremePole = darkBetter ? '#000000' : '#FFFFFF';
+      const anchors = [surfaceCtx.readableFgHex, extremePole];
+      let found = false;
+      for (const anchor of anchors) {
+        if (!anchor) continue;
+        if (minRatio(anchor) < QB_PILL_CONTRAST_TARGET) continue;
+        let lo = 0;
+        let hi = 1;
+        for (let iter = 0; iter < 10; iter += 1) {
+          const mid = (lo + hi) / 2;
+          const candidate = qbMixHex(baseHex, anchor, mid);
+          if (minRatio(candidate) >= QB_PILL_CONTRAST_TARGET) hi = mid;
+          else lo = mid;
+        }
+        solved = qbMixHex(baseHex, anchor, hi);
+        if (minRatio(solved) < QB_PILL_CONTRAST_TARGET) solved = anchor;
+        found = true;
+        break;
+      }
+      if (!found) solved = extremePole;
+    }
+
+    if (qbPillTextContrastCache.size >= 512) qbPillTextContrastCache.clear();
+    qbPillTextContrastCache.set(key, solved);
+    return solved;
+  }
+
   function qbRgbToHsl(r, g, b) {
     const rn = qbClamp(r, 0, 255) / 255;
     const gn = qbClamp(g, 0, 255) / 255;
@@ -1170,24 +1375,30 @@
 
   function resolveDecileSpec(paletteId, pct, opts = {}) {
     const isLight = qbIsLightSurface(opts.boardEl || null, opts);
+    const surfaceCtx = qbResolvePaceSurfaceCtx(opts.boardEl || null, isLight, opts);
+    const finalizeSpec = (spec) => {
+      if (!spec || !spec.pillText) return spec;
+      const adjustedPillText = qbEnsureReadablePillText(spec.pillText, spec.pillBg, surfaceCtx);
+      return adjustedPillText === spec.pillText ? spec : { ...spec, pillText: adjustedPillText };
+    };
     if (opts.noPermission) {
       if (isLight) {
-        return { ...QB_NO_PERMISSION_SPEC, surfaceTone: 'light', digitColor: '#1D4ED8', pillText: '#1D4ED8', pillBg: 'rgba(37, 99, 235, 0.10)', pillBorder: 'rgba(37, 99, 235, 0.30)' };
+        return finalizeSpec({ ...QB_NO_PERMISSION_SPEC, surfaceTone: 'light', digitColor: '#1D4ED8', pillText: '#1D4ED8', pillBg: 'rgba(37, 99, 235, 0.10)', pillBorder: 'rgba(37, 99, 235, 0.30)' });
       }
-      return { ...QB_NO_PERMISSION_SPEC, surfaceTone: 'dark' };
+      return finalizeSpec({ ...QB_NO_PERMISSION_SPEC, surfaceTone: 'dark' });
     }
     const pctNum = qbFiniteNumOrNull(pct);
     if (opts.unknown || pctNum === null) {
       if (isLight) {
-        return { ...QB_UNKNOWN_SPEC, surfaceTone: 'light', digitColor: '#52525B', pillText: '#52525B', pillBg: 'rgba(82, 82, 91, 0.08)', pillBorder: 'rgba(82, 82, 91, 0.22)' };
+        return finalizeSpec({ ...QB_UNKNOWN_SPEC, surfaceTone: 'light', digitColor: '#52525B', pillText: '#52525B', pillBg: 'rgba(82, 82, 91, 0.08)', pillBorder: 'rgba(82, 82, 91, 0.22)' });
       }
-      return { ...QB_UNKNOWN_SPEC, surfaceTone: 'dark' };
+      return finalizeSpec({ ...QB_UNKNOWN_SPEC, surfaceTone: 'dark' });
     }
     const clamped = qbClamp(pctNum, 0, 100);
     const step = getDecileStep(clamped);
 
     if (step === 1) {
-      return {
+      return finalizeSpec({
         ...RED_ALERT_SPEC,
         surfaceTone: isLight ? 'light' : 'dark',
         isZero: clamped <= 0,
@@ -1202,7 +1413,7 @@
           pillBg: 'rgba(239, 68, 68, 0.10)',
           pillBorder: 'rgba(220, 38, 38, 0.36)'
         } : {})
-      };
+      });
     }
 
     const palette = getPoolPalette(paletteId);
@@ -1217,7 +1428,7 @@
     const darkPillText = lum < 0.52 ? qbMixHex(hex, '#FFFFFF', 0.30) : hex;
     const lightTextHex = isLight ? deriveLightReadableTextHex(rawHex) : '';
 
-    return {
+    return finalizeSpec({
       step,
       pctLabel: `${step * 10}%`,
       hex,
@@ -1236,7 +1447,7 @@
       pillBg: qbRgbaStr(isLight ? lightTextHex : hex, isLight ? 0.10 : 0.13),
       pillBorder: qbRgbaStr(isLight ? lightTextHex : hex, isLight ? 0.32 : 0.40),
       pillText: isLight ? lightTextHex : darkPillText
-    };
+    });
   }
 
   function resolveCellColor(paletteId, cellIndex, targetPct, colorMode, opts = {}) {
@@ -2151,9 +2362,11 @@
           isExpanded ? 1 : 0
         ].join('~'));
       }
+      const paceSurfaceCtx = qbResolvePaceSurfaceCtx(boardEl, ctrlState.surfaceTone === 'light');
       return [
         ctrlState.colorMode,
         ctrlState.surfaceTone,
+        paceSurfaceCtx.cacheKey,
         langTag,
         pendingLabelProbe,
         rowParts.join('@@')
@@ -2179,7 +2392,13 @@
     }
 
     function getSurfaceOpts() {
-      return { boardEl, surface: ctrlState.surfaceTone, isLight: ctrlState.surfaceTone === 'light' };
+      const isLight = ctrlState.surfaceTone === 'light';
+      return {
+        boardEl,
+        surface: ctrlState.surfaceTone,
+        isLight,
+        paceSurfaceCtx: qbResolvePaceSurfaceCtx(boardEl, isLight)
+      };
     }
 
     const nowPerf = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
@@ -2636,7 +2855,8 @@
         ctrlState.colorMode,
         pctNum === null ? 'null' : pctNum.toFixed(2),
         String(surfaceOpts?.surface || ''),
-        surfaceOpts?.isLight ? 'light' : 'dark'
+        surfaceOpts?.isLight ? 'light' : 'dark',
+        surfaceOpts?.paceSurfaceCtx?.cacheKey || ''
       ].join('|');
       const badgeSig = (safeData.badges || []).map(b => `${b.label}:${b.isCurrent ? 1 : 0}`).join('|');
       const autoSig = safeData.autoStartBadge
@@ -3675,11 +3895,15 @@
       ownerDocForVis.addEventListener('visibilitychange', onDocVisibilityChange);
     }
 
+    const onHostPaletteChange = () => {
+      syncSurfaceTone();
+    };
     const ownerWinForObs = ownerDocForVis?.defaultView || (typeof window !== 'undefined' ? window : null);
     if (ownerWinForObs && typeof ownerWinForObs.addEventListener === 'function') {
       for (const evtName of ['focus', 'resize']) {
         try { ownerWinForObs.addEventListener(evtName, onDocVisibilityChange, { passive: true }); } catch { ownerWinForObs.addEventListener(evtName, onDocVisibilityChange); }
       }
+      ownerWinForObs.addEventListener('ag-host-theme-palette-change', onHostPaletteChange);
     }
     const BoardRO = ownerWinForObs?.ResizeObserver || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
     let boardResizeObs = null;
@@ -3724,6 +3948,7 @@
         for (const evtName of ['focus', 'resize']) {
           try { ownerWinForObs.removeEventListener(evtName, onDocVisibilityChange); } catch { }
         }
+        try { ownerWinForObs.removeEventListener('ag-host-theme-palette-change', onHostPaletteChange); } catch { }
       }
       try { boardResizeObs?.disconnect?.(); } catch { }
       boardResizeObs = null;
