@@ -320,6 +320,13 @@ test('R24-10-A: installNativePlugin keeps plugin.json marker sha256 identical af
 
   fs.mkdirSync(path.join(sourceDir, 'lib'), { recursive: true });
   fs.mkdirSync(path.join(sourceDir, 'sidecars', 'panel'), { recursive: true });
+  for (const reqRel of nativeInstaller.REQUIRED_NATIVE_PLUGIN_FILES) {
+    const stubTarget = path.join(sourceDir, reqRel);
+    fs.mkdirSync(path.dirname(stubTarget), { recursive: true });
+    if (!fs.existsSync(stubTarget)) {
+      fs.writeFileSync(stubTarget, '"use strict";\n', 'utf8');
+    }
+  }
 
   fs.writeFileSync(path.join(sourceDir, 'plugin.json'), JSON.stringify({
     name: 'legacy-mismatched-name',
