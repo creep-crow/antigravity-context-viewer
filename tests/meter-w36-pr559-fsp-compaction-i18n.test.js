@@ -24,51 +24,120 @@ function findBrowser() {
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  return candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 function loadLocaleBundles() {
   const localesDir = path.join(ROOT, 'src', 'renderer', 'locales');
   const out = {};
-  for (const name of fs.readdirSync(localesDir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const name of fs
+    .readdirSync(localesDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     out[name.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(localesDir, name), 'utf8'));
   }
   return out;
 }
 
 test('PR #559 FSP compaction i18n: strict i18n audit passes with zero bare Chinese literals and restored CommonJS entry', () => {
-  const packASrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'), 'utf8');
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+  const packASrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'),
+    'utf8'
+  );
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
 
-  for (const [label, src] of [['proto-pack-a.js', packASrc], ['full-session-panel.js', fspSrc]]) {
-    assert.ok(src.includes('function layoutCompactionBandLabels('), `${label} must define layoutCompactionBandLabels`);
+  for (const [label, src] of [
+    ['proto-pack-a.js', packASrc],
+    ['full-session-panel.js', fspSrc]
+  ]) {
+    assert.ok(
+      src.includes('function layoutCompactionBandLabels('),
+      `${label} must define layoutCompactionBandLabels`
+    );
     assert.ok(src.includes('redrawTheme(th, sharedCss)'), `${label} must expose redrawTheme`);
     assert.ok(!src.includes('`压缩 R${'), `${label} must not leave bare Chinese compaction prefix`);
-    assert.ok(!src.includes('`压缩 ×${'), `${label} must not leave bare Chinese compaction summary badge`);
-    assert.ok(!src.includes('>本柱压缩<'), `${label} must not leave bare Chinese bar compaction tooltip row`);
-    assert.ok(!src.includes('>压缩明细<'), `${label} must not leave bare Chinese trend compaction tooltip row`);
-    assert.ok(!src.includes('"本柱压缩","Info"'), `${label} must not contain broken Info fallback for bar compactions`);
-    assert.ok(!src.includes('"压缩明细","Info"'), `${label} must not contain broken Info fallback for trend compactions`);
-    assert.ok(src.includes("'Compact R'"), `${label} must localize compaction marker prefix to Compact R`);
-    assert.ok(src.includes("'Compact \\u00d7'"), `${label} must localize compaction badge prefix to Compact ×`);
-    assert.ok(src.includes("'Compactions'"), `${label} must localize tooltip compaction detail label to Compactions`);
+    assert.ok(
+      !src.includes('`压缩 ×${'),
+      `${label} must not leave bare Chinese compaction summary badge`
+    );
+    assert.ok(
+      !src.includes('>本柱压缩<'),
+      `${label} must not leave bare Chinese bar compaction tooltip row`
+    );
+    assert.ok(
+      !src.includes('>压缩明细<'),
+      `${label} must not leave bare Chinese trend compaction tooltip row`
+    );
+    assert.ok(
+      !src.includes('"本柱压缩","Info"'),
+      `${label} must not contain broken Info fallback for bar compactions`
+    );
+    assert.ok(
+      !src.includes('"压缩明细","Info"'),
+      `${label} must not contain broken Info fallback for trend compactions`
+    );
+    assert.ok(
+      src.includes("'Compact R'"),
+      `${label} must localize compaction marker prefix to Compact R`
+    );
+    assert.ok(
+      src.includes("'Compact \\u00d7'"),
+      `${label} must localize compaction badge prefix to Compact ×`
+    );
+    assert.ok(
+      src.includes("'Compactions'"),
+      `${label} must localize tooltip compaction detail label to Compactions`
+    );
   }
 
-  assert.ok(fspSrc.includes('// === BEGIN FSP_PROTO_JS ==='), 'BEGIN FSP_PROTO_JS build marker must remain intact');
-  assert.ok(fspSrc.includes('// === END FSP_PROTO_JS ==='), 'END FSP_PROTO_JS build marker must remain intact');
-  assert.ok(!fspSrc.includes('Embedded proto-pack-'), 'ordinary embedded pack comments must be stripped');
-  assert.ok(!fspSrc.includes('Restore the panel entry point'), 'ordinary trailing comment must be stripped');
+  assert.ok(
+    fspSrc.includes('// === BEGIN FSP_PROTO_JS ==='),
+    'BEGIN FSP_PROTO_JS build marker must remain intact'
+  );
+  assert.ok(
+    fspSrc.includes('// === END FSP_PROTO_JS ==='),
+    'END FSP_PROTO_JS build marker must remain intact'
+  );
+  assert.ok(
+    !fspSrc.includes('Embedded proto-pack-'),
+    'ordinary embedded pack comments must be stripped'
+  );
+  assert.ok(
+    !fspSrc.includes('Restore the panel entry point'),
+    'ordinary trailing comment must be stripped'
+  );
 
   const fspExport = require('../src/renderer/full-session-panel.js');
-  assert.equal(typeof fspExport?.createFullSessionPanelController, 'function', 'full-session-panel.js CommonJS export must expose createFullSessionPanelController');
+  assert.equal(
+    typeof fspExport?.createFullSessionPanelController,
+    'function',
+    'full-session-panel.js CommonJS export must expose createFullSessionPanelController'
+  );
 
   const audit = runStrictI18nAudit({ rootDir: ROOT });
-  assert.equal(audit.ok, true, `check-i18n-strict must pass with 0 violations: ${JSON.stringify(audit)}`);
+  assert.equal(
+    audit.ok,
+    true,
+    `check-i18n-strict must pass with 0 violations: ${JSON.stringify(audit)}`
+  );
   assert.equal(audit.totalViolations, 0);
 });
 
 test('PR #559 FSP compaction i18n: layoutCompactionBandLabels aggregates dense markers into ×N badge and degrades cleanly on narrow width', () => {
-  const { layoutCompactionBandLabels: layoutFn } = require('../src/renderer/fsp-proto/proto-pack-a.js');
+  const {
+    layoutCompactionBandLabels: layoutFn
+  } = require('../src/renderer/fsp-proto/proto-pack-a.js');
   assert.equal(
     typeof layoutFn,
     'function',
@@ -89,13 +158,19 @@ test('PR #559 FSP compaction i18n: layoutCompactionBandLabels aggregates dense m
     summaryText: 'Compact \u00d719',
     compactSummaryText: '\u00d719'
   });
-  assert.ok(placedWide.some((p) => p.isSummary && p.text === 'Compact \u00d719'), 'wide dense band must keep localized Compact ×19 summary badge');
+  assert.ok(
+    placedWide.some((p) => p.isSummary && p.text === 'Compact \u00d719'),
+    'wide dense band must keep localized Compact ×19 summary badge'
+  );
   for (let i = 0; i < placedWide.length; i++) {
     assert.ok(placedWide[i].x1 >= 58 && placedWide[i].x2 <= 320);
     for (let j = i + 1; j < placedWide.length; j++) {
       const a = placedWide[i];
       const b = placedWide[j];
-      assert.ok(a.x2 + 6 <= b.x1 || b.x2 + 6 <= a.x1, `labels "${a.text}" and "${b.text}" must not overlap`);
+      assert.ok(
+        a.x2 + 6 <= b.x1 || b.x2 + 6 <= a.x1,
+        `labels "${a.text}" and "${b.text}" must not overlap`
+      );
     }
   }
 
@@ -108,7 +183,10 @@ test('PR #559 FSP compaction i18n: layoutCompactionBandLabels aggregates dense m
     summaryText: 'Compact \u00d719',
     compactSummaryText: '\u00d719'
   });
-  assert.ok(placedNarrow.some((p) => p.isSummary && p.text === '\u00d719'), 'ultra-narrow band must fall back to compact ×19 summary badge');
+  assert.ok(
+    placedNarrow.some((p) => p.isSummary && p.text === '\u00d719'),
+    'ultra-narrow band must fall back to compact ×19 summary badge'
+  );
 });
 
 test('PR #559 FSP compaction i18n: Card 02, Card 03 & Card 10 localize compaction bands, hover tooltips, empty states and theme redraw across languages', async (t) => {
@@ -120,10 +198,17 @@ test('PR #559 FSP compaction i18n: Card 02, Card 03 & Card 10 localize compactio
 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
   const localesMap = loadLocaleBundles();
-  const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8')
+  const i18nSrc = fs
+    .readFileSync(path.join(ROOT, 'src', 'renderer', 'i18n.js'), 'utf8')
     .replace('/* @INSERT_PANEL_LOCALES */ {}', () => JSON.stringify(localesMap));
-  const fspSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
-  const standalonePackASrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'), 'utf8');
+  const fspSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+    'utf8'
+  );
+  const standalonePackASrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'fsp-proto', 'proto-pack-a.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -348,25 +433,45 @@ window.runPr559Audit = function() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const httpPort = server.address().port;
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pr559-fsp-i18n-'));
-  const child = spawn(browserPath, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-extensions',
-    '--window-size=1280,900', '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${httpPort}/`
-  ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const child = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-extensions',
+      '--window-size=1280,900',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      `http://127.0.0.1:${httpPort}/`
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+  );
 
   let ws = null;
   const close = async () => {
-    try { ws?.close(); } catch { }
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      ws?.close();
+    } catch {}
+    try {
+      child.kill('SIGKILL');
+    } catch {}
     await new Promise((r) => setTimeout(r, 100));
-    try { server.close(); } catch { }
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      server.close();
+    } catch {}
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   };
 
   try {
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
-      const timer = setTimeout(() => reject(new Error('Timed out waiting for DevTools ws URL')), 15000);
+      const timer = setTimeout(
+        () => reject(new Error('Timed out waiting for DevTools ws URL')),
+        15000
+      );
       child.stderr.on('data', (d) => {
         buf += d.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
@@ -389,10 +494,12 @@ window.runPr559Audit = function() {
         const res = await fetch(`http://127.0.0.1:${dbgPort}/json/list`);
         if (res.ok) {
           const list = await res.json();
-          target = list.find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`));
+          target = list.find(
+            (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${httpPort}`)
+          );
           if (target?.webSocketDebuggerUrl) break;
         }
-      } catch { }
+      } catch {}
       await new Promise((r) => setTimeout(r, 80));
     }
     assert.ok(target?.webSocketDebuggerUrl, 'headless browser CDP page target must appear');
@@ -416,7 +523,13 @@ window.runPr559Audit = function() {
     const evalJs = async (expression) => {
       const id = ++seq;
       const p = new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+      ws.send(
+        JSON.stringify({
+          id,
+          method: 'Runtime.evaluate',
+          params: { expression, returnByValue: true, awaitPromise: true }
+        })
+      );
       const res = await p;
       if (res?.exceptionDetails) {
         throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
@@ -425,43 +538,118 @@ window.runPr559Audit = function() {
     };
 
     for (let i = 0; i < 60; i++) {
-      const ready = await evalJs('document.readyState === "complete" && typeof window.runPr559Audit === "function"').catch(() => false);
+      const ready = await evalJs(
+        'document.readyState === "complete" && typeof window.runPr559Audit === "function"'
+      ).catch(() => false);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 80));
     }
 
     const out = await evalJs('window.runPr559Audit()');
-    assert.equal(out.cmdSingleEmptyCount, 1, 'Card 10 empty state must render single clean empty view');
-    assert.equal(out.cmdCanvasWhenEmpty, 0, 'Card 10 empty state must omit redundant empty ticks canvas');
+    assert.equal(
+      out.cmdSingleEmptyCount,
+      1,
+      'Card 10 empty state must render single clean empty view'
+    );
+    assert.equal(
+      out.cmdCanvasWhenEmpty,
+      0,
+      'Card 10 empty state must omit redundant empty ticks canvas'
+    );
 
-    for (const [packName, rep] of [['embedded', out.embedded], ['standalone', out.standalone]]) {
-      assert.ok(rep.byLang['zh-CN'].c02Labels.some((s) => s.startsWith('\u538b\u7f29 R5')), `${packName} zh-CN Card 02 must render 压缩 R5 (got ${JSON.stringify(rep.byLang['zh-CN'].c02Labels)})`);
-      assert.ok(rep.byLang['zh-CN'].c03Labels.some((s) => s.startsWith('\u538b\u7f29 R5')), `${packName} zh-CN Card 03 must render 压缩 R5 (got ${JSON.stringify(rep.byLang['zh-CN'].c03Labels)})`);
-      assert.ok(rep.byLang['zh-CN'].tip02Html.includes('\u672c\u67f1\u538b\u7f29'), `${packName} zh-CN Card 02 tooltip must render 本柱压缩`);
-      assert.ok(rep.byLang['zh-CN'].tip03Html.includes('\u538b\u7f29\u660e\u7ec6'), `${packName} zh-CN Card 03 tooltip must render 压缩明细`);
+    for (const [packName, rep] of [
+      ['embedded', out.embedded],
+      ['standalone', out.standalone]
+    ]) {
+      assert.ok(
+        rep.byLang['zh-CN'].c02Labels.some((s) => s.startsWith('\u538b\u7f29 R5')),
+        `${packName} zh-CN Card 02 must render 压缩 R5 (got ${JSON.stringify(rep.byLang['zh-CN'].c02Labels)})`
+      );
+      assert.ok(
+        rep.byLang['zh-CN'].c03Labels.some((s) => s.startsWith('\u538b\u7f29 R5')),
+        `${packName} zh-CN Card 03 must render 压缩 R5 (got ${JSON.stringify(rep.byLang['zh-CN'].c03Labels)})`
+      );
+      assert.ok(
+        rep.byLang['zh-CN'].tip02Html.includes('\u672c\u67f1\u538b\u7f29'),
+        `${packName} zh-CN Card 02 tooltip must render 本柱压缩`
+      );
+      assert.ok(
+        rep.byLang['zh-CN'].tip03Html.includes('\u538b\u7f29\u660e\u7ec6'),
+        `${packName} zh-CN Card 03 tooltip must render 压缩明细`
+      );
 
-      assert.ok(rep.byLang['zh-TW'].c02Labels.some((s) => s.startsWith('\u58d3\u7e2e R5')), `${packName} zh-TW Card 02 must render 壓縮 R5`);
-      assert.ok(rep.byLang['zh-TW'].c03Labels.some((s) => s.startsWith('\u58d3\u7e2e R5')), `${packName} zh-TW Card 03 must render 壓縮 R5`);
-      assert.ok(rep.byLang['zh-TW'].tip02Html.includes('\u672c\u67f1\u58d3\u7e2e'), `${packName} zh-TW Card 02 tooltip must render 本柱壓縮`);
-      assert.ok(rep.byLang['zh-TW'].tip03Html.includes('\u58d3\u7e2e\u660e\u7d30'), `${packName} zh-TW Card 03 tooltip must render 壓縮明細`);
+      assert.ok(
+        rep.byLang['zh-TW'].c02Labels.some((s) => s.startsWith('\u58d3\u7e2e R5')),
+        `${packName} zh-TW Card 02 must render 壓縮 R5`
+      );
+      assert.ok(
+        rep.byLang['zh-TW'].c03Labels.some((s) => s.startsWith('\u58d3\u7e2e R5')),
+        `${packName} zh-TW Card 03 must render 壓縮 R5`
+      );
+      assert.ok(
+        rep.byLang['zh-TW'].tip02Html.includes('\u672c\u67f1\u58d3\u7e2e'),
+        `${packName} zh-TW Card 02 tooltip must render 本柱壓縮`
+      );
+      assert.ok(
+        rep.byLang['zh-TW'].tip03Html.includes('\u58d3\u7e2e\u660e\u7d30'),
+        `${packName} zh-TW Card 03 tooltip must render 壓縮明細`
+      );
 
       for (const nonZh of ['en', 'ja', 'de']) {
         const entry = rep.byLang[nonZh];
-        assert.ok(entry.c02Labels.some((s) => s.startsWith('Compact R5')), `${packName} ${nonZh} Card 02 must render Compact R5 (got ${JSON.stringify(entry.c02Labels)})`);
-        assert.ok(entry.c03Labels.some((s) => s.startsWith('Compact R5')), `${packName} ${nonZh} Card 03 must render Compact R5 (got ${JSON.stringify(entry.c03Labels)})`);
-        assert.ok(entry.c02Labels.every((s) => !/[\u4e00-\u9fff]/.test(s)), `${packName} ${nonZh} Card 02 labels must not leak Chinese`);
-        assert.ok(entry.c03Labels.every((s) => !/[\u4e00-\u9fff]/.test(s)), `${packName} ${nonZh} Card 03 labels must not leak Chinese`);
-        assert.ok(entry.tip02Html.includes('<div class="tp-r">Compactions<b>R5</b></div>'), `${packName} ${nonZh} Card 02 tooltip must localize Compactions row`);
-        assert.ok(entry.tip03Html.includes('<div class="tp-r">Compactions<b>R5 '), `${packName} ${nonZh} Card 03 tooltip must localize Compactions detail row`);
+        assert.ok(
+          entry.c02Labels.some((s) => s.startsWith('Compact R5')),
+          `${packName} ${nonZh} Card 02 must render Compact R5 (got ${JSON.stringify(entry.c02Labels)})`
+        );
+        assert.ok(
+          entry.c03Labels.some((s) => s.startsWith('Compact R5')),
+          `${packName} ${nonZh} Card 03 must render Compact R5 (got ${JSON.stringify(entry.c03Labels)})`
+        );
+        assert.ok(
+          entry.c02Labels.every((s) => !/[\u4e00-\u9fff]/.test(s)),
+          `${packName} ${nonZh} Card 02 labels must not leak Chinese`
+        );
+        assert.ok(
+          entry.c03Labels.every((s) => !/[\u4e00-\u9fff]/.test(s)),
+          `${packName} ${nonZh} Card 03 labels must not leak Chinese`
+        );
+        assert.ok(
+          entry.tip02Html.includes('<div class="tp-r">Compactions<b>R5</b></div>'),
+          `${packName} ${nonZh} Card 02 tooltip must localize Compactions row`
+        );
+        assert.ok(
+          entry.tip03Html.includes('<div class="tp-r">Compactions<b>R5 '),
+          `${packName} ${nonZh} Card 03 tooltip must localize Compactions detail row`
+        );
       }
 
-      assert.ok(rep.dense02Labels.some((l) => l.isSummary && l.text === 'Compact \u00d741'), `${packName} dense Card 02 must render Compact ×41 summary badge (got ${JSON.stringify(rep.dense02Labels)})`);
-      assert.ok(rep.dense03Labels.some((l) => l.isSummary && l.text === 'Compact \u00d741'), `${packName} dense Card 03 must render Compact ×41 summary badge (got ${JSON.stringify(rep.dense03Labels)})`);
-      assert.ok(rep.multiTip02.includes('R14 \u00b7 R15'), `${packName} dense multi-compaction bar tooltip must list aggregated R14 · R15 compactions (got ${rep.multiTip02})`);
+      assert.ok(
+        rep.dense02Labels.some((l) => l.isSummary && l.text === 'Compact \u00d741'),
+        `${packName} dense Card 02 must render Compact ×41 summary badge (got ${JSON.stringify(rep.dense02Labels)})`
+      );
+      assert.ok(
+        rep.dense03Labels.some((l) => l.isSummary && l.text === 'Compact \u00d741'),
+        `${packName} dense Card 03 must render Compact ×41 summary badge (got ${JSON.stringify(rep.dense03Labels)})`
+      );
+      assert.ok(
+        rep.multiTip02.includes('R14 \u00b7 R15'),
+        `${packName} dense multi-compaction bar tooltip must list aggregated R14 · R15 compactions (got ${rep.multiTip02})`
+      );
       assert.equal(rep.lightApplied, true, `${packName} redrawTheme('light') must toggle th-light`);
-      assert.equal(rep.empty02HasCanvas, false, `${packName} Card 02 empty state without range must omit pulse canvas`);
-      assert.ok(rep.singleSummary02.startsWith('R1 \u00b7 '), `${packName} Card 02 single request summary must render`);
-      assert.deepEqual(rep.singleAxis03, ['R1'], `${packName} Card 03 single request axis label must equal ['R1']`);
+      assert.equal(
+        rep.empty02HasCanvas,
+        false,
+        `${packName} Card 02 empty state without range must omit pulse canvas`
+      );
+      assert.ok(
+        rep.singleSummary02.startsWith('R1 \u00b7 '),
+        `${packName} Card 02 single request summary must render`
+      );
+      assert.deepEqual(
+        rep.singleAxis03,
+        ['R1'],
+        `${packName} Card 03 single request axis label must equal ['R1']`
+      );
     }
   } finally {
     await close();

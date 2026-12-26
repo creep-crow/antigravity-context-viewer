@@ -1378,8 +1378,10 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   const stageEl = makeEl('div', 'fsp-stage');
   stageEl._getWidth = () => simulatedPanelWidth - 20;
   stageEl._getHeight = () => 600;
+  const drawerEl = makeEl('aside', 'fsp-drawer');
   const gridEl = makeEl('div', 'fsp-grid');
-  gridEl._getWidth = () => simulatedPanelWidth - 20;
+  gridEl._getWidth = () =>
+    simulatedPanelWidth - 20 - (drawerEl.classList.contains('fsp-dock') ? 416 : 0);
   gridEl._getHeight = () => 600;
   const pbarEl = makeEl('div', 'fsp-pbar');
   const fbEl = makeEl('div', 'fsp-fb');
@@ -1396,6 +1398,7 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   rootEl.appendChild(fbEl);
   rootEl.appendChild(stageEl);
   stageEl.appendChild(gridEl);
+  stageEl.appendChild(drawerEl);
   gridEl.appendChild(timingCanvas);
   rootEl.appendChild(ftipEl);
 
@@ -1633,6 +1636,107 @@ test('reduced-motion 隔离控制器：96ms 连续轻排后 32ms 释放 full lay
   );
   assert.equal(getLayoutWidth(), 616);
   assert.equal(timingCanvas.width, 436);
+
+  // 8) Drawer transitions across 1079<->1080 (float<->dock, 416px docked width) and 719<->720 (sheet<->float)
+  //    through both wouldCrossDragBreakpoint drag guard and resumeVisible() reconciliation
+  const runGuardedDragStep = (prevW, nextW) => {
+    simulatedPanelWidth = nextW;
+    if (Math.abs(nextW - prevW) >= 4 || ctrl.wouldCrossDragBreakpoint(prevW, nextW)) {
+      ctrl.scheduleLightLayout(nextW, { source: 'panel', immediate: false });
+    }
+    flushFrames(2, 16);
+  };
+
+  advanceTime(200);
+  simulatedPanelWidth = 1079;
+  ctrl.applyAction('req:1');
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(drawerEl.classList.contains('fsp-on'), true, 'request drawer should be open');
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '1079px should start floating');
+  assert.equal(drawerEl.classList.contains('fsp-dock'), false);
+  assert.equal(ctrl.getState().tier, 'L');
+  assert.equal(getLayoutWidth(), 1059);
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1079, 1080),
+    true,
+    'wouldCrossDragBreakpoint must detect 1079->1080 drawer dock boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1080, 1079),
+    true,
+    'wouldCrossDragBreakpoint must detect 1080->1079 drawer undock boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(719, 720),
+    true,
+    'wouldCrossDragBreakpoint must detect 719->720 drawer sheet/float boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(720, 719),
+    true,
+    'wouldCrossDragBreakpoint must detect 720->719 drawer float/sheet boundary'
+  );
+  assert.equal(
+    ctrl.wouldCrossDragBreakpoint(1395, 1396),
+    true,
+    'wouldCrossDragBreakpoint must subtract 416px docked width (959->960 md->lg band)'
+  );
+
+  // 8a) Drag 1079 -> 1080 with hide-before-release, then show and call resumeVisible()
+  runGuardedDragStep(1079, 1079);
+  runGuardedDragStep(1079, 1080);
+  panelEl.hidden = true;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-dock'), true, '1079->1080 must dock on resume');
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
+  assert.equal(ctrl.getState().tier, 'M', '1080px docked drawer must reconcile to tier M');
+  assert.equal(getLayoutWidth(), 644, '1080px - 416px dock - 20px inset = 644px');
+
+  // 8b) Reverse transition 1080 -> 1079 while hidden, reconciled by resumeVisible()
+  panelEl.hidden = true;
+  simulatedPanelWidth = 1079;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '1080->1079 must undock to float');
+  assert.equal(drawerEl.classList.contains('fsp-dock'), false);
+  assert.equal(ctrl.getState().tier, 'L', '1079px floating drawer must reconcile to tier L');
+  assert.equal(getLayoutWidth(), 1059, '1079px - 20px inset = 1059px');
+
+  // 8c) 719 -> 720 and 720 -> 719 sheet <-> float transitions
+  simulatedPanelWidth = 719;
+  ctrl.layout(false);
+  flushFrames(2, 16);
+  assert.equal(drawerEl.classList.contains('fsp-sheet'), true, '719px must be sheet mode');
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
+
+  runGuardedDragStep(719, 720);
+  panelEl.hidden = true;
+  ctrl.setVisible(false);
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.setVisible(true);
+  flushFrames(50, 16);
+  assert.equal(drawerEl.classList.contains('fsp-float'), true, '719->720 must switch to float');
+  assert.equal(drawerEl.classList.contains('fsp-sheet'), false);
+
+  panelEl.hidden = true;
+  simulatedPanelWidth = 719;
+  flushFrames(30, 16);
+  panelEl.hidden = false;
+  ctrl.resumeVisible();
+  flushFrames(50, 16);
+  assert.equal(
+    drawerEl.classList.contains('fsp-sheet'),
+    true,
+    '720->719 must switch back to sheet'
+  );
+  assert.equal(drawerEl.classList.contains('fsp-float'), false);
 
   ctrl.dispose();
 });

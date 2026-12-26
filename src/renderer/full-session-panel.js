@@ -16895,6 +16895,21 @@
       const root = qs('#fsp-root');
       const grid = qs('#fsp-grid');
       const panelEl = getPanelEl();
+      let drawerDockChanged = false;
+      if (st.drawerOpen) {
+        const dr = qs('#fsp-drawer');
+        const wasDock = Boolean(dr?.classList?.contains('fsp-dock'));
+        const wasFloat = Boolean(dr?.classList?.contains('fsp-float'));
+        const wasSheet = Boolean(dr?.classList?.contains('fsp-sheet'));
+        syncDrawerGeometry();
+        const isDock = Boolean(dr?.classList?.contains('fsp-dock'));
+        const isFloat = Boolean(dr?.classList?.contains('fsp-float'));
+        const isSheet = Boolean(dr?.classList?.contains('fsp-sheet'));
+        drawerDockChanged = wasDock !== isDock;
+        if (drawerDockChanged || wasFloat !== isFloat || wasSheet !== isSheet) {
+          didWork = true;
+        }
+      }
       const measuredW = Math.round(
         (grid && grid.clientWidth)
         || (root && root.clientWidth)
@@ -16908,7 +16923,7 @@
         st.hasPendingDeferredMounts
         || Object.values(st.cardEls).some((elCard) => elCard && elCard.style.display !== 'none' && elCard._fspDeferredPaint)
       );
-      if (widthDrifted || tierDrifted || hasDeferredCards) {
+      if (widthDrifted || tierDrifted || drawerDockChanged || hasDeferredCards) {
         st.hasPendingDeferredMounts = false;
         layout(false, false, opts && opts.deferOffscreen ? { deferOffscreen: true } : null);
         didWork = true;
@@ -16942,11 +16957,22 @@
       return resumeVisible(opts);
     }
 
+    function resolveDrawerMode(hostW) {
+      if (hostW >= 1080) return 'dock';
+      if (hostW < 720) return 'sheet';
+      return 'float';
+    }
+
     function wouldCrossDragBreakpoint(prevPanelW, nextPanelW) {
       if (!Number.isFinite(prevPanelW) || !Number.isFinite(nextPanelW)) return true;
-      const inset = Number(st.lastPanelToGridInset) > 0 ? Number(st.lastPanelToGridInset) : 14;
-      const prevContentW = Math.max(0, Math.round(prevPanelW - inset));
-      const nextContentW = Math.max(0, Math.round(nextPanelW - inset));
+      if (st.drawerOpen && resolveDrawerMode(prevPanelW) !== resolveDrawerMode(nextPanelW)) {
+        return true;
+      }
+      const inset = Number.isFinite(st.lastPanelToGridInset) ? Number(st.lastPanelToGridInset) : 14;
+      const prevDocked = st.drawerOpen && prevPanelW >= 1080 ? 416 : 0;
+      const nextDocked = st.drawerOpen && nextPanelW >= 1080 ? 416 : 0;
+      const prevContentW = Math.max(0, Math.round(prevPanelW - prevDocked - inset));
+      const nextContentW = Math.max(0, Math.round(nextPanelW - nextDocked - inset));
       if (pickPanoramaTier(prevContentW, st.curTier) !== pickPanoramaTier(nextContentW, st.curTier)) {
         return true;
       }

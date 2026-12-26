@@ -794,6 +794,78 @@ test(
         );
         assert.equal(recoveredRes.index, 1);
       }
+
+      // Stdout read error during batch 2 (45 images -> 32 + 13) must fail closed, kill child, and recover on immediate retry
+      const { PassThrough } = require('node:stream');
+      const stdoutErrDir = path.join(dir, 'recovery-stdout-eio');
+      fs.mkdirSync(stdoutErrDir);
+      const batchImgNames = [];
+      for (let i = 1; i <= 45; i += 1) {
+        const name = `img_${String(i).padStart(2, '0')}.png`;
+        batchImgNames.push(name);
+        fs.writeFileSync(path.join(stdoutErrDir, name), Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'));
+      }
+      const firstBatchImg = path.join(stdoutErrDir, batchImgNames[0]);
+      const lastBatchImg = path.join(stdoutErrDir, batchImgNames[batchImgNames.length - 1]);
+
+      const realSpawnForStdout = childProcess.spawn;
+      let stdoutErrInjected = false;
+      let helperKilled = false;
+      childProcess.spawn = function stdoutErrorSpawn(...args) {
+        if (!stdoutErrInjected) {
+          stdoutErrInjected = true;
+          const spawnOpts = args[2] || {};
+          const sentinelPrefix = String(spawnOpts.env?.ACV_MEDIA_SENTINEL || '__ACV_BATCH_END_');
+          const fake = new EventEmitter();
+          fake.stdout = new PassThrough();
+          fake.stdin = new PassThrough();
+          fake.kill = () => {
+            helperKilled = true;
+          };
+          let inBuf = '';
+          let seenBatches = 0;
+          fake.stdin.on('data', (chunk) => {
+            inBuf += chunk.toString('utf8');
+            const lines = inBuf.split('\n');
+            inBuf = lines.pop();
+            for (const line of lines) {
+              const trimmed = line.replace(/\r$/, '');
+              if (trimmed.startsWith(sentinelPrefix)) {
+                seenBatches += 1;
+                if (seenBatches === 1) {
+                  fake.stdout.write(`${trimmed}\n`);
+                } else if (seenBatches === 2) {
+                  fake.stdout.destroy(Object.assign(new Error('read failed'), { code: 'EIO' }));
+                }
+              }
+            }
+          });
+          return fake;
+        }
+        return realSpawnForStdout.apply(this, args);
+      };
+      try {
+        const stdoutFailedRes = await listSiblingMedia(firstBatchImg);
+        assert.equal(stdoutFailedRes.ok, true);
+        assert.deepEqual(
+          stdoutFailedRes.items.map((x) => x.name),
+          [batchImgNames[0]],
+          'stdout EIO during batch 2 must fail closed and return only the selected image'
+        );
+        assert.equal(stdoutFailedRes.index, 0);
+        assert.equal(helperKilled, true, 'stdout EIO must clean up the helper child process');
+      } finally {
+        childProcess.spawn = realSpawnForStdout;
+      }
+
+      const stdoutRecoveredRes = await listSiblingMedia(lastBatchImg);
+      assert.equal(stdoutRecoveredRes.ok, true);
+      assert.deepEqual(
+        stdoutRecoveredRes.items.map((x) => x.name),
+        batchImgNames,
+        'immediate retry after stdout EIO must recover all 45 visible items'
+      );
+      assert.equal(stdoutRecoveredRes.index, 44);
     }
   }
 );

@@ -683,7 +683,17 @@ test('R14-04 P1: createVideoTicket closes superseded loopback servers for the sa
   await res2.arrayBuffer();
 });
 
-test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is unavailable and scans oversized dirs in a single pass', async (t) => {
+const hasWindowsMediaFfi = (() => {
+  if (process.platform !== 'win32') return false;
+  if (process.arch !== 'x64' && process.arch !== 'arm64') return false;
+  try {
+    return Boolean(process.getBuiltinModule?.('node:ffi'));
+  } catch {
+    return false;
+  }
+})();
+
+test('R14-04 P1: Windows directory scan fails closed to selected image when SystemRoot helper is unavailable and recovers immediately', async (t) => {
   const smallDir = makeTmpDir('ag-w14-win-fallback-');
   t.after(() => rmDirSafe(smallDir));
   const imgA = path.join(smallDir, 'a.png');
@@ -698,10 +708,18 @@ test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is un
     process.env.SYSTEMROOT = 'Z:\\NonExistentWindowsRootForTest';
     const fallbackRes = await listSiblingMedia(imgA);
     assert.equal(fallbackRes.ok, true);
-    assert.deepEqual(
-      fallbackRes.items.map((i) => i.name),
-      ['a.png', 'b.png']
-    );
+    if (process.platform === 'win32' && !hasWindowsMediaFfi) {
+      assert.deepEqual(
+        fallbackRes.items.map((i) => i.name),
+        ['a.png']
+      );
+      assert.equal(fallbackRes.index, 0);
+    } else {
+      assert.deepEqual(
+        fallbackRes.items.map((i) => i.name),
+        ['a.png', 'b.png']
+      );
+    }
   } finally {
     if (prevSystemRoot === undefined) delete process.env.SystemRoot;
     else process.env.SystemRoot = prevSystemRoot;
@@ -709,6 +727,17 @@ test('R14-04 P1: Windows directory scan falls back to opendir when cmd.exe is un
     else process.env.SYSTEMROOT = prevUpperSystemRoot;
   }
 
+  // Immediate recovery after restoring SystemRoot must return both files without waiting for cache TTL
+  const recoveredRes = await listSiblingMedia(imgB);
+  assert.equal(recoveredRes.ok, true);
+  assert.deepEqual(
+    recoveredRes.items.map((i) => i.name),
+    ['a.png', 'b.png']
+  );
+  assert.equal(recoveredRes.index, 1);
+});
+
+test('R14-04 P1: oversized 4,005-file directory scan runs in a single opendir pass', async (t) => {
   const bigDir = makeTmpDir('ag-w14-bigdir-');
   t.after(() => rmDirSafe(bigDir));
   for (let i = 0; i < 4005; i += 1) {
