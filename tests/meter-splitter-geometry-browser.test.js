@@ -3548,6 +3548,9 @@ test('回归 10（真实 Chromium）：侧栏展开 0ms 急通道 + 纯 GPU 合�
   });
   const { cdp } = session;
   try {
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+    });
     await cdp.evaluate(`(() => {
       history.replaceState(null, '', '/c/bbbb2222-2222-4222-8222-222222222222');
       const sr = document.getElementById('ag-context-meter')?.shadowRoot;
@@ -3687,6 +3690,54 @@ test('回归 10（真实 Chromium）：侧栏展开 0ms 急通道 + 纯 GPU 合�
       reopenMetrics.willChangeAfter,
       'auto',
       `动画结束后 will-change 必须回收为 auto: ${JSON.stringify(reopenMetrics)}`
+    );
+
+    // Verify prefers-reduced-motion: reduce omits both reveal animation classes while keeping panel visible
+    await cdp.evaluate(`document.getElementById('top-toggle-aux').click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+    const reducedReopenMetrics = await cdp.evaluate(`(async () => {
+      document.getElementById('top-toggle-aux').click();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const host = document.getElementById('ag-context-meter');
+      const sr = host?.shadowRoot;
+      const panel = sr?.getElementById('panel');
+      const brw = document.getElementById('native-brw-r8');
+      return {
+        panelVisibleAtMicro: Boolean(panel && !panel.hidden),
+        revealAtMicro: Boolean(panel?.classList?.contains('ag-aux-reveal-enter')),
+        brwRevealAtMicro: Boolean(brw?.classList?.contains('ag-ws-aux-reveal-enter')),
+        animName: panel ? getComputedStyle(panel).animationName : '',
+        willChange: panel ? getComputedStyle(panel).willChange : ''
+      };
+    })()`);
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    assert.equal(
+      reducedReopenMetrics.panelVisibleAtMicro,
+      true,
+      `prefers-reduced-motion: reduce 展开侧栏必须立即可见: ${JSON.stringify(reducedReopenMetrics)}`
+    );
+    assert.equal(
+      reducedReopenMetrics.revealAtMicro,
+      false,
+      `prefers-reduced-motion: reduce 时停靠面板不应施加 ag-aux-reveal-enter: ${JSON.stringify(reducedReopenMetrics)}`
+    );
+    assert.equal(
+      reducedReopenMetrics.brwRevealAtMicro,
+      false,
+      `prefers-reduced-motion: reduce 时原生浏览器容器不应施加 ag-ws-aux-reveal-enter: ${JSON.stringify(reducedReopenMetrics)}`
+    );
+    assert.equal(
+      reducedReopenMetrics.animName,
+      'none',
+      `prefers-reduced-motion: reduce 时停靠面板 animationName 必须为 none: ${JSON.stringify(reducedReopenMetrics)}`
+    );
+    assert.equal(
+      reducedReopenMetrics.willChange,
+      'auto',
+      `prefers-reduced-motion: reduce 时停靠面板 will-change 必须为 auto: ${JSON.stringify(reducedReopenMetrics)}`
     );
   } finally {
     await session.close();

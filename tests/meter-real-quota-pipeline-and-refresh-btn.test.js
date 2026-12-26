@@ -812,6 +812,9 @@ test(
           JSON.stringify(weekAudit)
       );
 
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+      });
       const refreshAudit = await cdp.evaluate(`(async () => {
       const btn = document.querySelector('#ag-profile-home-page [data-ag-ph-action="refresh"]');
       const svg = btn.querySelector('svg');
@@ -880,6 +883,52 @@ test(
         refreshAudit.bigVal,
         '72%',
         '刷新完成后计费页应实时更新为最新底层配额读数 (5H 72%)'
+      );
+
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+      });
+      const reducedRefreshAudit = await cdp.evaluate(`(async () => {
+      const btn = document.querySelector('#ag-profile-home-page [data-ag-ph-action="refresh"]');
+      const svg = btn.querySelector('svg');
+      const before = { ...window.__pro1129Metrics };
+
+      btn.click();
+      await new Promise(r => setTimeout(r, 40));
+
+      const during = {
+        svgAnimCount: svg.getAnimations ? svg.getAnimations().length : 0
+      };
+
+      await new Promise(r => setTimeout(r, 750));
+      const after = {
+        ...window.__pro1129Metrics,
+        isSpinOnce: btn.classList.contains('is-spin-once'),
+        svgAnimCount: svg.getAnimations ? svg.getAnimations().length : 0
+      };
+
+      return { before, during, after };
+    })()`);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+
+      assert.equal(
+        reducedRefreshAudit.during.svgAnimCount,
+        0,
+        'prefers-reduced-motion: reduce 时刷新按钮 <svg> 必须跳过旋转动画'
+      );
+      assert.equal(
+        reducedRefreshAudit.after.isSpinOnce,
+        false,
+        'prefers-reduced-motion: reduce 刷新结束后必须清理 .is-spin-once'
+      );
+      assert.equal(
+        reducedRefreshAudit.after.svgAnimCount,
+        0,
+        'prefers-reduced-motion: reduce 刷新结束后不应残留 <svg> 动画'
+      );
+      assert.ok(
+        reducedRefreshAudit.after.quotaRefreshCalls > reducedRefreshAudit.before.quotaRefreshCalls,
+        'prefers-reduced-motion: reduce 时刷新按钮仍必须触发底层实时配额拉取'
       );
     } finally {
       try {

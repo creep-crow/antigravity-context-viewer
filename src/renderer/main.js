@@ -61730,6 +61730,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function isTopbarAnchorNodeVisible(node, opts = null) {
     if (!node || node.hidden || node.isConnected === false) return false;
     const allowZeroSizeEmptyInHeader = opts && opts.allowZeroSizeEmptyInHeader ? opts.allowZeroSizeEmptyInHeader : null;
+    const headerContainsNode = Boolean(
+      allowZeroSizeEmptyInHeader
+      && (typeof allowZeroSizeEmptyInHeader.contains !== 'function' || allowZeroSizeEmptyInHeader.contains(node))
+    );
     try {
       if (isRealBrowserDomRuntime()) {
         const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
@@ -61738,7 +61742,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           const rect = node.getBoundingClientRect();
           if (rect && rect.width <= 0 && rect.height <= 0) {
             const canUseEmptyContainer = Boolean(
-              allowZeroSizeEmptyInHeader
+              headerContainsNode
               && (node.childElementCount || 0) === 0
               && isTopbarAnchorNodeVisible(allowZeroSizeEmptyInHeader)
             );
@@ -61748,7 +61752,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       let cur = node;
       let hops = 0;
-      while (cur && hops < 8 && cur !== document.body && cur !== document.documentElement) {
+      let insideHeaderWalk = headerContainsNode;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        if (!insideHeaderWalk && hops >= 8) break;
         if (cur.hidden) return false;
         const inlineDisp = String(cur.style?.display || '').toLowerCase();
         const inlineVis = String(cur.style?.visibility || '').toLowerCase();
@@ -61757,8 +61763,15 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           const curCs = getComputedStyle(cur);
           if (curCs && (curCs.display === 'none' || curCs.visibility === 'hidden')) return false;
         }
+        if (insideHeaderWalk) {
+          if (cur === allowZeroSizeEmptyInHeader) {
+            insideHeaderWalk = false;
+            hops = 0;
+          }
+        } else {
+          hops += 1;
+        }
         cur = cur.parentElement;
-        hops += 1;
       }
     } catch { }
     return true;

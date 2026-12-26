@@ -458,6 +458,9 @@ test(
       assert.notEqual(bhAudit.hoverC, bhAudit.idleC, '悬停单柱应原地更新月份日期时刻');
       assert.equal(bhAudit.backV, bhAudit.idleV, '移出画布应恢复默认剩余百分比');
 
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+      });
       const refreshAudit = await evaluate(`(async () => {
       const btn = q('[data-action="refresh"]');
       const svg = btn.querySelector('svg');
@@ -488,6 +491,59 @@ test(
         '全插件刷新委托应为任意刷新键启动 360° 旋转动画'
       );
       assert.ok(refreshAudit.refreshCount >= 1, '刷新按钮应真实触发数据刷新');
+
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+      });
+      const reducedRefreshAudit = await evaluate(`(async () => {
+      const btn = q('[data-action="refresh"]');
+      const svg = btn.querySelector('svg');
+      const beforeCount = window.__ubRefreshCount;
+      btn.click();
+      await new Promise(r => setTimeout(r, 40));
+      const animCount = svg.getAnimations ? svg.getAnimations().length : 0;
+      const extBtn = document.createElement('button');
+      extBtn.setAttribute('data-ag-refresh-spin', 'true');
+      extBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1-3"/></svg>';
+      document.body.appendChild(extBtn);
+      extBtn.click();
+      await new Promise(r => setTimeout(r, 30));
+      const delegateAnimCount = extBtn.querySelector('svg').getAnimations ? extBtn.querySelector('svg').getAnimations().length : 0;
+      extBtn.remove();
+      await new Promise(r => setTimeout(r, 700));
+      return {
+        animCount,
+        delegateAnimCount,
+        afterSpinningClass: btn.classList.contains('is-spin-once'),
+        afterAnimCount: svg.getAnimations ? svg.getAnimations().length : 0,
+        refreshDelta: window.__ubRefreshCount - beforeCount
+      };
+    })()`);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      assert.equal(
+        reducedRefreshAudit.animCount,
+        0,
+        'prefers-reduced-motion: reduce 时刷新图标 SVG 不应启动旋转动画'
+      );
+      assert.equal(
+        reducedRefreshAudit.delegateAnimCount,
+        0,
+        'prefers-reduced-motion: reduce 时全插件刷新委托不应启动旋转动画'
+      );
+      assert.equal(
+        reducedRefreshAudit.afterSpinningClass,
+        false,
+        'prefers-reduced-motion: reduce 刷新结束后应清理 is-spin-once'
+      );
+      assert.equal(
+        reducedRefreshAudit.afterAnimCount,
+        0,
+        'prefers-reduced-motion: reduce 刷新结束后不应残留动画'
+      );
+      assert.ok(
+        reducedRefreshAudit.refreshDelta >= 1,
+        'prefers-reduced-motion: reduce 时刷新按钮仍必须触发数据刷新'
+      );
 
       for (const k of ['low', 'full']) {
         await evaluate(`q('[data-pref="${k}"]').click()`);

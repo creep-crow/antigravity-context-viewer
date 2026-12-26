@@ -56,6 +56,9 @@ jobs:
           fi
           CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
           echo "Detected Chrome/Chromium: ${CHROME_BIN:-<platform default path>}"
+          if [ -n "${CHROME_BIN}" ]; then
+            echo "AG_TEST_BROWSER_PATH=${CHROME_BIN}" >> "$GITHUB_ENV"
+          fi
 
       - name: Build renderer bundle
         run: npm run build:renderer

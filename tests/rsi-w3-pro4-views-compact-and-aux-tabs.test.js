@@ -1023,10 +1023,16 @@ test('R3-12B (unit): aux-file-tabs persists scroll/selection across tabs, saves 
 test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab/Enter/Space accessibility and Ctrl+S focus/scroll preservation', (t) => {
   const browser = [
     process.env.AG_TEST_BROWSER_PATH,
+    process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
   ].find((p) => p && fs.existsSync(p));
   if (!browser) {
     t.skip('No Chromium/Edge executable available');
@@ -1152,6 +1158,7 @@ test('R3-12B (Chromium): real browser verifies sibling close button keyboard Tab
     browser,
     [
       '--headless=new',
+      '--no-sandbox',
       '--no-first-run',
       '--disable-gpu',
       '--no-proxy-server',
