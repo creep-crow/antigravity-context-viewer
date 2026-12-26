@@ -36,7 +36,7 @@ function buildAuthoritativeSnap({ accountScopeKey, email = 'u@example.com', fetc
     dataFreshness: 'host_default',
     snapshot: {
       fetchedAtMs,
-      pools: pools.map(p => ({
+      pools: pools.map((p) => ({
         poolKey: p.poolKey,
         title: p.poolKey,
         sourceType: 'quota_summary_and_configs',
@@ -68,7 +68,7 @@ test('R29-06A: 回退共享主池的并发主/子任务通过 effectivePoolKey �
   const mainOnlyStart = buildAuthoritativeSnap({
     accountScopeKey: scope,
     fetchedAtMs: t0,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.90, frac7d: 0.95 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
   });
   const mainOnlyEnd = buildAuthoritativeSnap({
     accountScopeKey: scope,
@@ -77,10 +77,19 @@ test('R29-06A: 回退共享主池的并发主/子任务通过 effectivePoolKey �
   });
 
   const normStart = taskQuota.normalizeHostQuotaSnapshot(mainOnlyStart, { nowMs: t0 });
-  assert.equal(taskQuota.resolveEffectivePoolKey(normStart, 'shared_gemini_helium'), 'shared_gemini_main');
-  assert.equal(taskQuota.resolveEffectivePoolKey(normStart, 'shared_gemini_argon'), 'shared_gemini_main');
+  assert.equal(
+    taskQuota.resolveEffectivePoolKey(normStart, 'shared_gemini_helium'),
+    'shared_gemini_main'
+  );
+  assert.equal(
+    taskQuota.resolveEffectivePoolKey(normStart, 'shared_gemini_argon'),
+    'shared_gemini_main'
+  );
   assert.equal(taskQuota.resolveEffectivePoolKey(normStart, 'shared_carbon'), 'shared_gemini_main');
-  assert.equal(taskQuota.resolvePoolFromSnapshot(normStart, 'shared_gemini_helium').effectivePoolKey, 'shared_gemini_main');
+  assert.equal(
+    taskQuota.resolvePoolFromSnapshot(normStart, 'shared_gemini_helium').effectivePoolKey,
+    'shared_gemini_main'
+  );
 
   const tracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   tracker.recordSnapshot(mainOnlyStart, { nowMs: t0 });
@@ -141,10 +150,27 @@ test('R29-06A: 回退共享主池的并发主/子任务通过 effectivePoolKey �
 
   const trackerMidCall = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   trackerMidCall.recordSnapshot(mainOnlyStart, { nowMs: t0 });
-  trackerMidCall.beginTask({ taskId: 't-main-mid', accountScopeKey: scope, modelId: 'gemini-4-neon', nowMs: t0 + 100 });
-  trackerMidCall.beginTask({ taskId: 't-3p-then-helium', accountScopeKey: scope, modelId: 'claude-sonnet-4', nowMs: t0 + 200 });
-  trackerMidCall.recordModelCall('t-3p-then-helium', { modelId: 'gemini-4-helium', nowMs: t0 + 1000 });
-  trackerMidCall.finishTask('t-main-mid', { taskStatus: 'completed', endSnapshot: mainOnlyEnd, nowMs: t0 + 8000 });
+  trackerMidCall.beginTask({
+    taskId: 't-main-mid',
+    accountScopeKey: scope,
+    modelId: 'gemini-4-neon',
+    nowMs: t0 + 100
+  });
+  trackerMidCall.beginTask({
+    taskId: 't-3p-then-helium',
+    accountScopeKey: scope,
+    modelId: 'claude-sonnet-4',
+    nowMs: t0 + 200
+  });
+  trackerMidCall.recordModelCall('t-3p-then-helium', {
+    modelId: 'gemini-4-helium',
+    nowMs: t0 + 1000
+  });
+  trackerMidCall.finishTask('t-main-mid', {
+    taskStatus: 'completed',
+    endSnapshot: mainOnlyEnd,
+    nowMs: t0 + 8000
+  });
   const obsMidMain = trackerMidCall.getTaskObservation('t-main-mid', t0 + 8000);
   assert.equal(obsMidMain.windows['5h'].status, 'concurrent_ambiguous');
   assert.ok(obsMidMain.windows['5h'].concurrentTaskIds.includes('t-3p-then-helium'));
@@ -153,8 +179,8 @@ test('R29-06A: 回退共享主池的并发主/子任务通过 effectivePoolKey �
     accountScopeKey: 'acct_indep_pools',
     fetchedAtMs: t0,
     pools: [
-      { poolKey: 'shared_gemini_main', frac5h: 0.90, frac7d: 0.95 },
-      { poolKey: 'shared_gemini_helium', frac5h: 0.80, frac7d: 0.88 }
+      { poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 },
+      { poolKey: 'shared_gemini_helium', frac5h: 0.8, frac7d: 0.88 }
     ]
   });
   const indepEnd = buildAuthoritativeSnap({
@@ -168,8 +194,18 @@ test('R29-06A: 回退共享主池的并发主/子任务通过 effectivePoolKey �
 
   const indepTracker = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   indepTracker.recordSnapshot(indepStart, { nowMs: t0 });
-  indepTracker.beginTask({ taskId: 'indep-main', accountScopeKey: 'acct_indep_pools', modelId: 'gemini-4-neon', nowMs: t0 + 100 });
-  indepTracker.beginTask({ taskId: 'indep-helium', accountScopeKey: 'acct_indep_pools', modelId: 'gemini-4-helium', nowMs: t0 + 200 });
+  indepTracker.beginTask({
+    taskId: 'indep-main',
+    accountScopeKey: 'acct_indep_pools',
+    modelId: 'gemini-4-neon',
+    nowMs: t0 + 100
+  });
+  indepTracker.beginTask({
+    taskId: 'indep-helium',
+    accountScopeKey: 'acct_indep_pools',
+    modelId: 'gemini-4-helium',
+    nowMs: t0 + 200
+  });
   indepTracker.finishTask('indep-main', { taskStatus: 'completed', nowMs: t0 + 5000 });
   indepTracker.finishTask('indep-helium', { taskStatus: 'completed', nowMs: t0 + 5200 });
   indepTracker.recordSnapshot(indepEnd, { nowMs: t0 + 8000 });
@@ -192,7 +228,7 @@ test('R29-06B: reconcileEstimatedTurnsWithRealSnapshot 合并回退池与主池�
   const prevSnap = buildAuthoritativeSnap({
     accountScopeKey: scope,
     fetchedAtMs: t0,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.90, frac7d: 0.95 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
   });
   const nextSnap = buildAuthoritativeSnap({
     accountScopeKey: scope,
@@ -235,9 +271,11 @@ test('R29-06B: reconcileEstimatedTurnsWithRealSnapshot 合并回退池与主池�
   assert.equal(rec.turns[1].windows['5h'].deltaPp, 6);
   assert.equal(rec.turns[1].effectivePoolKey, 'shared_gemini_main');
   assert.equal(rec.turns[1].windows['5h'].effectivePoolKey, 'shared_gemini_main');
-  const sum5h = Number((rec.turns[0].windows['5h'].deltaPp + rec.turns[1].windows['5h'].deltaPp).toFixed(2));
+  const sum5h = Number(
+    (rec.turns[0].windows['5h'].deltaPp + rec.turns[1].windows['5h'].deltaPp).toFixed(2)
+  );
   assert.equal(sum5h, 8);
-  const adj5h = rec.dailyAdjustments.filter(a => a.windowKey === '5h');
+  const adj5h = rec.dailyAdjustments.filter((a) => a.windowKey === '5h');
   assert.equal(adj5h.length, 1);
   assert.equal(adj5h[0].poolKey, 'shared_gemini_main');
   assert.equal(adj5h[0].realDeltaPp, 8);
@@ -251,7 +289,7 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
     accountScopeKey: 'acct_a',
     email: 'a@example.com',
     fetchedAtMs: t0,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.90, frac7d: 0.95 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
   });
   const aBeforeSwitch = buildAuthoritativeSnap({
     accountScopeKey: 'acct_a',
@@ -263,7 +301,7 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
     accountScopeKey: 'acct_b',
     email: 'b@example.com',
     fetchedAtMs: t0 + 3000,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.70, frac7d: 0.80 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.7, frac7d: 0.8 }]
   });
   const bEnd = buildAuthoritativeSnap({
     accountScopeKey: 'acct_b',
@@ -273,7 +311,12 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
   });
 
   tracker.recordSnapshot(aStart, { nowMs: t0 });
-  tracker.beginTask({ taskId: 't-switch-cached', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
+  tracker.beginTask({
+    taskId: 't-switch-cached',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 100
+  });
   tracker.recordSnapshot(aBeforeSwitch, { nowMs: t0 + 2000 });
   tracker.recordSnapshot(bStart, { nowMs: t0 + 3000 });
 
@@ -281,7 +324,11 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
     nextAccountScopeKey: 'acct_b',
     nowMs: t0 + 3000
   });
-  const obs = tracker.finishTask('t-switch-cached', { taskStatus: 'completed', endSnapshot: bEnd, nowMs: t0 + 7000 });
+  const obs = tracker.finishTask('t-switch-cached', {
+    taskStatus: 'completed',
+    endSnapshot: bEnd,
+    nowMs: t0 + 7000
+  });
   assert.equal(obs.accountSegments.length, 2);
   assert.equal(obs.accountSegments[0].windows['5h'].status, 'observed');
   assert.equal(obs.accountSegments[0].windows['5h'].deltaPp, 6);
@@ -291,12 +338,17 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
 
   const trackerFuture = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   trackerFuture.recordSnapshot(aStart, { nowMs: t0 });
-  trackerFuture.beginTask({ taskId: 't-switch-future', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
+  trackerFuture.beginTask({
+    taskId: 't-switch-future',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 100
+  });
   const aFuture = buildAuthoritativeSnap({
     accountScopeKey: 'acct_a',
     email: 'a@example.com',
     fetchedAtMs: t0 + 5000,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.80, frac7d: 0.90 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.8, frac7d: 0.9 }]
   });
   trackerFuture.recordSnapshot(aFuture, { nowMs: t0 + 5000 });
   trackerFuture.recordAccountSwitch('t-switch-future', {
@@ -304,7 +356,11 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
     nextAccountStartSnapshot: bStart,
     nowMs: t0 + 3000
   });
-  const futureObs = trackerFuture.finishTask('t-switch-future', { taskStatus: 'completed', endSnapshot: bEnd, nowMs: t0 + 7000 });
+  const futureObs = trackerFuture.finishTask('t-switch-future', {
+    taskStatus: 'completed',
+    endSnapshot: bEnd,
+    nowMs: t0 + 7000
+  });
   assert.equal(futureObs.accountSegments[0].windows['5h'].after, null);
   assert.equal(futureObs.accountSegments[0].windows['5h'].deltaPp, null);
   const futureObsSettled = trackerFuture.getTaskObservation('t-switch-future', t0 + 45000);
@@ -314,13 +370,22 @@ test('R29-06C: recordAccountSwitch 未传旧终点快照时使用校验通过的
   const trackerNoUpdate = taskQuota.createTaskQuotaTracker({ syncWindowMs: 30000 });
   trackerNoUpdate.recordSnapshot(aStart, { nowMs: t0 });
   trackerNoUpdate.recordSnapshot(bStart, { nowMs: t0 + 2500 });
-  trackerNoUpdate.beginTask({ taskId: 't-switch-noupdate', accountScopeKey: 'acct_a', poolKey: 'shared_gemini_main', nowMs: t0 + 100 });
+  trackerNoUpdate.beginTask({
+    taskId: 't-switch-noupdate',
+    accountScopeKey: 'acct_a',
+    poolKey: 'shared_gemini_main',
+    nowMs: t0 + 100
+  });
   trackerNoUpdate.recordAccountSwitch('t-switch-noupdate', {
     nextAccountScopeKey: 'acct_b',
     nextAccountStartSnapshot: bStart,
     nowMs: t0 + 3000
   });
-  const noUpdateObs = trackerNoUpdate.finishTask('t-switch-noupdate', { taskStatus: 'completed', endSnapshot: bEnd, nowMs: t0 + 7000 });
+  const noUpdateObs = trackerNoUpdate.finishTask('t-switch-noupdate', {
+    taskStatus: 'completed',
+    endSnapshot: bEnd,
+    nowMs: t0 + 7000
+  });
   assert.equal(noUpdateObs.accountSegments[0].windows['5h'].after, null);
   assert.equal(noUpdateObs.accountSegments[0].windows['5h'].deltaPp, null);
   const noUpdateSettled = trackerNoUpdate.getTaskObservation('t-switch-noupdate', t0 + 45000);
@@ -375,7 +440,7 @@ test('R29-06D: 切号前遗留的无 accountScopeKey 估算轮次不被切号后
     accountScopeKey: 'acct_b',
     email: 'b@example.com',
     fetchedAtMs: t0,
-    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.80, frac7d: 0.90 }]
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.8, frac7d: 0.9 }]
   });
   const snapB2 = buildAuthoritativeSnap({
     accountScopeKey: 'acct_b',
@@ -443,16 +508,20 @@ test('R29-07A: resolveAsarTarget 在显式隔离 stateDir 存在有效 installat
 
   fs.writeFileSync(
     path.join(isolatedStateDir, 'installation.json'),
-    JSON.stringify({
-      version: '2.43.1',
-      targets: {
-        secondary: {
-          installed: secondClientAsar,
-          version: '2.43.1',
-          updatedAt: '2026-12-25T10:00:00.000Z'
+    JSON.stringify(
+      {
+        version: '2.43.1',
+        targets: {
+          secondary: {
+            installed: secondClientAsar,
+            version: '2.43.1',
+            updatedAt: '2026-12-25T10:00:00.000Z'
+          }
         }
-      }
-    }, null, 2),
+      },
+      null,
+      2
+    ),
     'utf8'
   );
   const resTargetEntry = asarEngine.resolveAsarTarget(null, {
@@ -502,7 +571,11 @@ test('R29-07B: 解包异地历史备份归档严禁跨目录嫁接线上客户�
   const oldPayload = Buffer.from('BACKUP_240_UNPACKED_BINARY_PAYLOAD', 'utf8');
   fs.writeFileSync(path.join(liveSrc, 'package.json'), '{"name":"ag","version":"2.43.1"}', 'utf8');
   fs.writeFileSync(path.join(liveSrc, 'native', 'addon.node'), livePayload);
-  fs.writeFileSync(path.join(backupSrc, 'package.json'), '{"name":"ag","version":"2.40.0"}', 'utf8');
+  fs.writeFileSync(
+    path.join(backupSrc, 'package.json'),
+    '{"name":"ag","version":"2.40.0"}',
+    'utf8'
+  );
   fs.writeFileSync(path.join(backupSrc, 'native', 'addon.node'), oldPayload);
 
   const liveResDir = path.join(root, 'live-client', 'resources');
@@ -523,29 +596,45 @@ test('R29-07B: 解包异地历史备份归档严禁跨目录嫁接线上客户�
     customPath: liveAsar,
     disableSystemProbe: true
   };
-  const resolvedCandidate = asarEngine.resolveUnpackedSource(backupAsar, path.join('native', 'addon.node'), fs, probeOpts);
-  assert.equal(path.resolve(resolvedCandidate), path.resolve(path.join(backupAsar + '.unpacked', 'native', 'addon.node')));
+  const resolvedCandidate = asarEngine.resolveUnpackedSource(
+    backupAsar,
+    path.join('native', 'addon.node'),
+    fs,
+    probeOpts
+  );
+  assert.equal(
+    path.resolve(resolvedCandidate),
+    path.resolve(path.join(backupAsar + '.unpacked', 'native', 'addon.node'))
+  );
   assert.equal(fs.existsSync(resolvedCandidate), false);
 
   assert.throws(
     () => asarEngine.builtinAsar.extractFile(backupAsar, 'native/addon.node', probeOpts),
-    err => err && err.code === 'ENOENT' && /Missing unpacked ASAR entry source/i.test(err.message)
+    (err) => err && err.code === 'ENOENT' && /Missing unpacked ASAR entry source/i.test(err.message)
   );
 
   const crossExtractDir = path.join(root, 'extract-cross-blocked');
   assert.throws(
     () => asarEngine.builtinAsar.extractAll(backupAsar, crossExtractDir, probeOpts),
-    err => err && err.code === 'ENOENT' && /Missing unpacked ASAR entry source/i.test(err.message)
+    (err) => err && err.code === 'ENOENT' && /Missing unpacked ASAR entry source/i.test(err.message)
   );
   assert.equal(fs.existsSync(path.join(crossExtractDir, 'native', 'addon.node')), false);
 
-  const liveExtracted = asarEngine.builtinAsar.extractFile(liveAsar, 'native/addon.node', probeOpts);
+  const liveExtracted = asarEngine.builtinAsar.extractFile(
+    liveAsar,
+    'native/addon.node',
+    probeOpts
+  );
   assert.deepEqual(liveExtracted, livePayload);
 
   const backupOwnUnpacked = path.join(backupAsar + '.unpacked', 'native', 'addon.node');
   fs.mkdirSync(path.dirname(backupOwnUnpacked), { recursive: true });
   fs.writeFileSync(backupOwnUnpacked, oldPayload);
-  const backupExtracted = asarEngine.builtinAsar.extractFile(backupAsar, 'native/addon.node', probeOpts);
+  const backupExtracted = asarEngine.builtinAsar.extractFile(
+    backupAsar,
+    'native/addon.node',
+    probeOpts
+  );
   assert.deepEqual(backupExtracted, oldPayload);
 });
 
@@ -553,7 +642,11 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
   const root = makeTempDir(t, 'ag-r2907-retry-probe-');
   const srcDir = path.join(root, 'src');
   fs.mkdirSync(srcDir, { recursive: true });
-  fs.writeFileSync(path.join(srcDir, 'package.json'), '{"name":"retry-test","version":"2.43.1"}', 'utf8');
+  fs.writeFileSync(
+    path.join(srcDir, 'package.json'),
+    '{"name":"retry-test","version":"2.43.1"}',
+    'utf8'
+  );
   fs.writeFileSync(path.join(srcDir, 'index.js'), 'module.exports = 42;\n', 'utf8');
 
   const destAsar = path.join(root, 'out', 'app.asar');
@@ -589,8 +682,14 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
     renameRetryDelaysMs: [1, 1, 1]
   });
   assert.equal(transientAttempts, 3);
-  assert.equal(asarEngine.builtinAsar.extractFile(destAsar, 'index.js').toString('utf8'), 'module.exports = 42;\n');
-  assert.equal(fs.readdirSync(path.dirname(destAsar)).filter(f => f.includes('.ag-pack-')).length, 0);
+  assert.equal(
+    asarEngine.builtinAsar.extractFile(destAsar, 'index.js').toString('utf8'),
+    'module.exports = 42;\n'
+  );
+  assert.equal(
+    fs.readdirSync(path.dirname(destAsar)).filter((f) => f.includes('.ag-pack-')).length,
+    0
+  );
 
   const prevSha = sha256File(destAsar);
   let alwaysBusyAttempts = 0;
@@ -609,16 +708,20 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
     }
   });
   await assert.rejects(
-    () => asarEngine.builtinAsar.createPackageWithOptions(srcDir, destAsar, {
-      _rawFs: alwaysBusyFs,
-      platform: 'win32',
-      renameRetryDelaysMs: [1, 1]
-    }),
-    err => err && err.code === 'EBUSY'
+    () =>
+      asarEngine.builtinAsar.createPackageWithOptions(srcDir, destAsar, {
+        _rawFs: alwaysBusyFs,
+        platform: 'win32',
+        renameRetryDelaysMs: [1, 1]
+      }),
+    (err) => err && err.code === 'EBUSY'
   );
   assert.equal(alwaysBusyAttempts, 3);
   assert.equal(sha256File(destAsar), prevSha);
-  assert.equal(fs.readdirSync(path.dirname(destAsar)).filter(f => f.includes('.ag-pack-')).length, 0);
+  assert.equal(
+    fs.readdirSync(path.dirname(destAsar)).filter((f) => f.includes('.ag-pack-')).length,
+    0
+  );
 
   let nonTransientAttempts = 0;
   const nonTransientFs = new Proxy(fs, {
@@ -636,12 +739,13 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
     }
   });
   await assert.rejects(
-    () => asarEngine.builtinAsar.createPackageWithOptions(srcDir, destAsar, {
-      _rawFs: nonTransientFs,
-      platform: 'win32',
-      renameRetryDelaysMs: [1, 1, 1]
-    }),
-    err => err && err.code === 'EXDEV'
+    () =>
+      asarEngine.builtinAsar.createPackageWithOptions(srcDir, destAsar, {
+        _rawFs: nonTransientFs,
+        platform: 'win32',
+        renameRetryDelaysMs: [1, 1, 1]
+      }),
+    (err) => err && err.code === 'EXDEV'
   );
   assert.equal(nonTransientAttempts, 1);
 
@@ -696,4 +800,265 @@ test('R29-07C: createPackageWithOptions 对 Windows EPERM/EBUSY 退避重试且 
   });
   assert.equal(path.resolve(hitB1), path.resolve(asarB));
   assert.equal(execCalls, 2);
+});
+
+test('R29-06E: evaluateTaskQuotaDelta 拦截独立池与回退主池跨池差值（双向切换）且不覆写 effectivePoolKey', () => {
+  const scope = 'acct_paired_pool_delta_guard';
+  const t0 = Date.UTC(2026, 11, 25, 14, 0, 0);
+
+  const snapWithDedicated = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0,
+      pools: [
+        { poolKey: 'shared_gemini_main', frac5h: 0.5, frac7d: 0.7 },
+        { poolKey: 'shared_gemini_helium', frac5h: 0.9, frac7d: 0.95 }
+      ]
+    }),
+    { nowMs: t0 }
+  );
+  const snapFallbackOnly = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0 + 10000,
+      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.5, frac7d: 0.7 }]
+    }),
+    { nowMs: t0 + 10000 }
+  );
+  const snapFallbackEarly = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0,
+      pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
+    }),
+    { nowMs: t0 }
+  );
+  const snapDedicatedLate = taskQuota.normalizeHostQuotaSnapshot(
+    buildAuthoritativeSnap({
+      accountScopeKey: scope,
+      fetchedAtMs: t0 + 10000,
+      pools: [
+        { poolKey: 'shared_gemini_main', frac5h: 0.88, frac7d: 0.94 },
+        { poolKey: 'shared_gemini_helium', frac5h: 0.5, frac7d: 0.7 }
+      ]
+    }),
+    { nowMs: t0 + 10000 }
+  );
+
+  const pairedMismatch1 = taskQuota.resolvePairedPools(
+    snapWithDedicated,
+    snapFallbackOnly,
+    'shared_gemini_helium'
+  );
+  assert.equal(pairedMismatch1.startEffectivePoolKey, 'shared_gemini_helium');
+  assert.equal(pairedMismatch1.endEffectivePoolKey, 'shared_gemini_main');
+  assert.equal(pairedMismatch1.effectivePoolsMatch, false);
+
+  const pairedMismatch2 = taskQuota.resolvePairedPools(
+    snapFallbackEarly,
+    snapDedicatedLate,
+    'shared_gemini_helium'
+  );
+  assert.equal(pairedMismatch2.startEffectivePoolKey, 'shared_gemini_main');
+  assert.equal(pairedMismatch2.endEffectivePoolKey, 'shared_gemini_helium');
+  assert.equal(pairedMismatch2.effectivePoolsMatch, false);
+
+  const pairedSameMain = taskQuota.resolvePairedPools(
+    snapWithDedicated,
+    snapFallbackOnly,
+    'shared_gemini_main'
+  );
+  assert.equal(pairedSameMain.effectivePoolsMatch, true);
+
+  const dedToFallback = taskQuota.evaluateTaskQuotaDelta({
+    startSnapshot: snapWithDedicated,
+    endSnapshot: snapFallbackOnly,
+    taskMeta: {
+      taskId: 't-ded-to-fallback',
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      taskStatus: 'completed'
+    },
+    nowMs: t0 + 10000
+  });
+  for (const wk of ['5h', 'weekly']) {
+    const win = dedToFallback.windows[wk];
+    assert.equal(win.status, 'source_mismatch');
+    assert.equal(win.reasonCode, 'effective_pool_mismatch');
+    assert.equal(win.deltaPp, null);
+    assert.equal(win.settled, true);
+    assert.ok(win.before);
+    assert.ok(win.after);
+    assert.equal(win.effectivePoolKey, 'shared_gemini_helium');
+  }
+  assert.equal(dedToFallback.effectivePoolKey, 'shared_gemini_helium');
+
+  const fallbackToDed = taskQuota.evaluateTaskQuotaDelta({
+    startSnapshot: snapFallbackEarly,
+    endSnapshot: snapDedicatedLate,
+    taskMeta: {
+      taskId: 't-fallback-to-ded',
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      taskStatus: 'completed'
+    },
+    nowMs: t0 + 10000
+  });
+  for (const wk of ['5h', 'weekly']) {
+    const win = fallbackToDed.windows[wk];
+    assert.equal(win.status, 'source_mismatch');
+    assert.equal(win.reasonCode, 'effective_pool_mismatch');
+    assert.equal(win.deltaPp, null);
+    assert.equal(win.settled, true);
+    assert.ok(win.before);
+    assert.ok(win.after);
+    assert.equal(win.effectivePoolKey, 'shared_gemini_main');
+  }
+  assert.equal(fallbackToDed.effectivePoolKey, 'shared_gemini_main');
+});
+
+test('R29-06F: reconcileEstimatedTurnsWithRealSnapshot 拦截跨池对账、支持三语提示且不干扰同池正常对账', () => {
+  const scope = 'acct_reconcile_pool_mismatch';
+  const t0 = Date.UTC(2026, 11, 25, 15, 0, 0);
+
+  const prevDedSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.96 },
+      { poolKey: 'shared_gemini_helium', frac5h: 0.9, frac7d: 0.95 }
+    ]
+  });
+  const nextFallbackSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0 + 60000,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.85, frac7d: 0.95 }]
+  });
+
+  for (const [lang, expectedSubstr] of [
+    ['zh-CN', '独立额度池与回退主池'],
+    ['zh-TW', '獨立額度池與回退主池'],
+    ['en', 'dedicated quota pool and a fallback pool']
+  ]) {
+    const calStore = new Map();
+    const heliumTurn = taskQuota.createEstimatedTurnQuotaObservation({
+      taskId: `est-helium-${lang}`,
+      accountScopeKey: scope,
+      poolKey: 'shared_gemini_helium',
+      turnTokens: 200000,
+      startedAtMs: t0 + 5000,
+      endedAtMs: t0 + 15000,
+      nowMs: t0 + 15000
+    });
+    const recOnlyMismatch = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+      prevRealSnap: prevDedSnap,
+      nextRealSnap: nextFallbackSnap,
+      estimatedTurns: [heliumTurn],
+      calibrationStore: calStore,
+      nowMs: t0 + 60000,
+      lang
+    });
+    assert.equal(recOnlyMismatch.ok, true);
+    assert.equal(recOnlyMismatch.dailyAdjustments.length, 0);
+    assert.equal(recOnlyMismatch.calibrationUpdates.length, 0);
+    assert.equal(calStore.size, 0);
+    for (const wk of ['5h', 'weekly']) {
+      const win = recOnlyMismatch.turns[0].windows[wk];
+      assert.equal(win.status, 'estimated');
+      assert.equal(win.pendingRealReconcile, false);
+      assert.equal(win.settled, true);
+      assert.equal(win.reconcileBlockedReason, 'effective_pool_mismatch');
+      assert.ok(String(win.reconcileBlockedHint || '').includes(expectedSubstr));
+      const report = recOnlyMismatch.windowReports[`shared_gemini_helium:${wk}`];
+      assert.ok(report);
+      assert.equal(report.poolMismatchSkippedCount, 1);
+      assert.equal(report.reconciledCount, 0);
+      assert.equal(report.calibrationUpdated, false);
+    }
+    assert.equal(recOnlyMismatch.turns[0].isEstimated, true);
+    assert.equal(recOnlyMismatch.turns[0].pendingRealReconcile, false);
+  }
+
+  const mixedCalStore = new Map();
+  const mainTurn = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-main-same-pool',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_main',
+    turnTokens: 200000,
+    startedAtMs: t0 + 5000,
+    endedAtMs: t0 + 15000,
+    nowMs: t0 + 15000
+  });
+  const heliumTurnMixed = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-helium-mismatched',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_helium',
+    turnTokens: 200000,
+    startedAtMs: t0 + 20000,
+    endedAtMs: t0 + 30000,
+    nowMs: t0 + 30000
+  });
+  const recMixed = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+    prevRealSnap: prevDedSnap,
+    nextRealSnap: nextFallbackSnap,
+    estimatedTurns: [mainTurn, heliumTurnMixed],
+    calibrationStore: mixedCalStore,
+    nowMs: t0 + 60000,
+    lang: 'en'
+  });
+  assert.equal(recMixed.ok, true);
+  assert.equal(recMixed.turns[0].windows['5h'].status, 'reconciled_real');
+  assert.equal(recMixed.turns[0].windows['5h'].deltaPp, 5);
+  assert.equal(recMixed.turns[1].windows['5h'].status, 'estimated');
+  assert.equal(recMixed.turns[1].windows['5h'].reconcileBlockedReason, 'effective_pool_mismatch');
+  assert.equal(recMixed.turns[1].windows['5h'].pendingRealReconcile, false);
+  assert.equal(recMixed.turns[1].windows['5h'].settled, true);
+  assert.deepEqual(
+    recMixed.dailyAdjustments.map((a) => `${a.poolKey}:${a.windowKey}:${a.realDeltaPp}`),
+    ['shared_gemini_main:5h:5', 'shared_gemini_main:weekly:1']
+  );
+  assert.equal(
+    recMixed.calibrationUpdates.every((u) => u.poolKey === 'shared_gemini_main'),
+    true
+  );
+  assert.equal(recMixed.windowReports['shared_gemini_helium:5h'].poolMismatchSkippedCount, 1);
+  assert.equal(recMixed.windowReports['shared_gemini_main:5h'].reconciledCount, 1);
+
+  const prevFallbackSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0,
+    pools: [{ poolKey: 'shared_gemini_main', frac5h: 0.9, frac7d: 0.95 }]
+  });
+  const nextDedSnap = buildAuthoritativeSnap({
+    accountScopeKey: scope,
+    fetchedAtMs: t0 + 60000,
+    pools: [
+      { poolKey: 'shared_gemini_main', frac5h: 0.87, frac7d: 0.94 },
+      { poolKey: 'shared_gemini_helium', frac5h: 0.5, frac7d: 0.7 }
+    ]
+  });
+  const reverseCalStore = new Map();
+  const reverseHeliumTurn = taskQuota.createEstimatedTurnQuotaObservation({
+    taskId: 'est-helium-reverse',
+    accountScopeKey: scope,
+    poolKey: 'shared_gemini_helium',
+    turnTokens: 150000,
+    startedAtMs: t0 + 10000,
+    endedAtMs: t0 + 25000,
+    nowMs: t0 + 25000
+  });
+  const recReverse = taskQuota.reconcileEstimatedTurnsWithRealSnapshot({
+    prevRealSnap: prevFallbackSnap,
+    nextRealSnap: nextDedSnap,
+    estimatedTurns: [reverseHeliumTurn],
+    calibrationStore: reverseCalStore,
+    nowMs: t0 + 60000,
+    lang: 'en'
+  });
+  assert.equal(recReverse.ok, true);
+  assert.equal(recReverse.turns[0].windows['5h'].status, 'estimated');
+  assert.equal(recReverse.turns[0].windows['5h'].reconcileBlockedReason, 'effective_pool_mismatch');
+  assert.equal(recReverse.dailyAdjustments.length, 0);
+  assert.equal(reverseCalStore.size, 0);
+  assert.equal(recReverse.windowReports['shared_gemini_helium:5h'].poolMismatchSkippedCount, 1);
 });

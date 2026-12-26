@@ -316,6 +316,7 @@ function isPathInsideWorkspaces(filePath, workspacePaths, homeDir = os.homedir()
 }
 
 const COMMAND_WRAPPERS = new Set(['sudo', 'env', 'command', 'builtin', 'exec', 'nohup', 'time']);
+const HAS_QUOTE_OR_METACHAR_RE = /["'|&;<>()$`\r\n]/;
 
 function isWindowsPathLike(rawToken) {
   const s = String(rawToken || '');
@@ -365,10 +366,11 @@ function scanBacktickGroup(raw, openTickIdx, inDouble = false, scanDepth = 0) {
   return { ok: false, endIdx: raw.length, body: '' };
 }
 
-function scanParenGroup(raw, openParenIdx, scanDepth = 0) {
+function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
   if (scanDepth > MAX_SCAN_DEPTH) {
     return { ok: false, endIdx: raw.length };
   }
+  const windowsPathCompat = options.windowsPathCompat !== false;
   let parenDepth = 1;
   let j = openParenIdx + 1;
   let innerSingle = false;
@@ -384,19 +386,24 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0) {
     }
     if (innerDouble) {
       if (c === '\\') {
-        const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, j, /["\r\n]/);
-        if (isWindowsPathLike(quotedPreview)) {
-          doubleQuoteContent += c;
-          j += 1;
-          continue;
+        if (windowsPathCompat) {
+          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, j, /["\r\n]/);
+          if (isWindowsPathLike(quotedPreview)) {
+            doubleQuoteContent += c;
+            j += 1;
+            continue;
+          }
         }
-        if (j + 1 < raw.length) {
+        if (j + 1 < raw.length && '"\\$`\n'.includes(next)) {
           doubleQuoteContent += c + next;
           j += 2;
           continue;
         }
+        doubleQuoteContent += c;
+        j += 1;
+        continue;
       } else if (c === '$' && next === '(') {
-        const sub = scanParenGroup(raw, j + 1, scanDepth + 1);
+        const sub = scanParenGroup(raw, j + 1, scanDepth + 1, options);
         if (!sub.ok) return { ok: false, endIdx: raw.length };
         doubleQuoteContent += raw.slice(j, sub.endIdx + 1);
         j = sub.endIdx + 1;
@@ -444,6 +451,7 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0) {
 
 function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
   const treatBacktickAsEscape = options.treatBacktickAsEscape !== false;
+  const windowsPathCompat = options.windowsPathCompat !== false;
   const s = String(rawSegment || '');
   const tokens = [];
   let i = 0;
@@ -464,7 +472,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
     const remaining = s.slice(start);
     const firstWs = remaining.search(/[ \t]/);
     const rawPreview = firstWs === -1 ? remaining : remaining.slice(0, firstWs);
-    const preserveBackslash = isWindowsPathLike(rawPreview);
+    const preserveBackslash = windowsPathCompat && isWindowsPathLike(rawPreview);
 
     while (i < s.length) {
       const ch = s[i];
@@ -486,12 +494,16 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
           doubleQuoteContent = '';
           i += 1;
         } else if (ch === '\\') {
-          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(s, i, /["\r\n]/);
-          if (isWindowsPathLike(quotedPreview)) {
-            value += ch;
-            doubleQuoteContent += ch;
-            i += 1;
-          } else if (i + 1 < s.length && '"\\$`\n'.includes(s[i + 1])) {
+          if (windowsPathCompat) {
+            const quotedPreview = doubleQuoteContent + peekUntilDelimiter(s, i, /["\r\n]/);
+            if (isWindowsPathLike(quotedPreview)) {
+              value += ch;
+              doubleQuoteContent += ch;
+              i += 1;
+              continue;
+            }
+          }
+          if (i + 1 < s.length && '"\\$`\n'.includes(s[i + 1])) {
             hadQuotesOrEscapes = true;
             value += s[i + 1];
             doubleQuoteContent += ch + s[i + 1];
@@ -502,7 +514,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
             i += 1;
           }
         } else if (ch === '$' && i + 1 < s.length && s[i + 1] === '(') {
-          const sub = scanParenGroup(s, i + 1);
+          const sub = scanParenGroup(s, i + 1, 0, { windowsPathCompat });
           if (sub.ok) {
             const span = s.slice(i, sub.endIdx + 1);
             value += span;
@@ -579,7 +591,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
       }
 
       if ((ch === '$' || ch === '<' || ch === '>') && i + 1 < s.length && s[i + 1] === '(') {
-        const sub = scanParenGroup(s, i + 1);
+        const sub = scanParenGroup(s, i + 1, 0, { windowsPathCompat });
         if (sub.ok) {
           value += s.slice(i, sub.endIdx + 1);
           i = sub.endIdx + 1;
@@ -747,10 +759,12 @@ function computeSegmentViews(tokens) {
   };
 }
 
-function buildNormalizedSegment(rawSegment) {
+function buildNormalizedSegment(rawSegment, options = {}) {
+  const windowsPathCompat = options.windowsPathCompat !== false;
   const trimmed = String(rawSegment || '').trim();
   const { tokens, unparseable } = tokenizeAndNormalizeSegment(trimmed, {
-    treatBacktickAsEscape: false
+    treatBacktickAsEscape: false,
+    windowsPathCompat
   });
   const posixView = computeSegmentViews(tokens);
 
@@ -758,7 +772,8 @@ function buildNormalizedSegment(rawSegment) {
   const extraCandidates = [];
   if (trimmed.includes('`')) {
     const psRes = tokenizeAndNormalizeSegment(trimmed, {
-      treatBacktickAsEscape: true
+      treatBacktickAsEscape: true,
+      windowsPathCompat
     });
     const psView = computeSegmentViews(psRes.tokens);
     if (psView.hasCommandObfuscation) hasCommandObfuscation = true;
@@ -779,8 +794,23 @@ function buildNormalizedSegment(rawSegment) {
   };
 }
 
-function parseShellCommand(rawCommand, depth = 0) {
-  const raw = String(rawCommand || '');
+function collectSegmentCandidates(parsedPass, targetList) {
+  if (!parsedPass) return;
+  if (parsedPass.fullNormalized) targetList.push(parsedPass.fullNormalized);
+  for (const seg of parsedPass.segments) {
+    if (seg.normalized) targetList.push(seg.normalized);
+    if (seg.flagNormalized) targetList.push(seg.flagNormalized);
+    if (seg.binaryBasenameNormalized) targetList.push(seg.binaryBasenameNormalized);
+    if (seg.extraCandidates) {
+      for (const extra of seg.extraCandidates) {
+        targetList.push(extra);
+      }
+    }
+  }
+}
+
+function parseShellCommandSinglePass(raw, options = {}) {
+  const windowsPathCompat = options.windowsPathCompat !== false;
   const rawSegments = [];
   const operators = [];
   const nestedBodies = [];
@@ -818,11 +848,13 @@ function parseShellCommand(rawCommand, depth = 0) {
 
     if (inDouble) {
       if (ch === '\\') {
-        const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, i, /["\r\n]/);
-        if (isWindowsPathLike(quotedPreview)) {
-          current += ch;
-          doubleQuoteContent += ch;
-          continue;
+        if (windowsPathCompat) {
+          const quotedPreview = doubleQuoteContent + peekUntilDelimiter(raw, i, /["\r\n]/);
+          if (isWindowsPathLike(quotedPreview)) {
+            current += ch;
+            doubleQuoteContent += ch;
+            continue;
+          }
         }
         if (i + 1 < raw.length && '"\\$`\n'.includes(next)) {
           current += ch + next;
@@ -833,7 +865,7 @@ function parseShellCommand(rawCommand, depth = 0) {
       }
       if (ch === '$' && next === '(') {
         hasSubstitution = true;
-        const sub = scanParenGroup(raw, i + 1);
+        const sub = scanParenGroup(raw, i + 1, 0, { windowsPathCompat });
         if (!sub.ok) {
           unparseable = true;
           const span = raw.slice(i, sub.endIdx);
@@ -899,11 +931,15 @@ function parseShellCommand(rawCommand, depth = 0) {
     }
 
     if (ch === '\\') {
-      const tokenPreview = unquotedToken + peekUntilDelimiter(raw, i, /[\s"'|&;<>()\r\n]/);
-      if (isWindowsPathLike(tokenPreview)) {
-        current += ch;
-        unquotedToken += ch;
-      } else if (i + 1 < raw.length) {
+      if (windowsPathCompat) {
+        const tokenPreview = unquotedToken + peekUntilDelimiter(raw, i, /[\s"'|&;<>()\r\n]/);
+        if (isWindowsPathLike(tokenPreview)) {
+          current += ch;
+          unquotedToken += ch;
+          continue;
+        }
+      }
+      if (i + 1 < raw.length) {
         current += ch + next;
         unquotedToken += ch + next;
         i += 1;
@@ -940,7 +976,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     if ((ch === '$' || ch === '<' || ch === '>') && next === '(') {
       hasSubstitution = true;
       // Extract inner body up to matching ')' for nested deny/ask inspection
-      const sub = scanParenGroup(raw, i + 1);
+      const sub = scanParenGroup(raw, i + 1, 0, { windowsPathCompat });
       if (!sub.ok) {
         unparseable = true;
         current += raw.slice(i, sub.endIdx);
@@ -958,7 +994,7 @@ function parseShellCommand(rawCommand, depth = 0) {
       hasSubshell = true;
       if (ch === '(') {
         // Also inspect inner subshell body
-        const sub = scanParenGroup(raw, i);
+        const sub = scanParenGroup(raw, i, 0, { windowsPathCompat });
         if (sub.ok) {
           const innerBody = raw.slice(i + 1, sub.endIdx).trim();
           if (innerBody) nestedBodies.push(innerBody);
@@ -1061,7 +1097,7 @@ function parseShellCommand(rawCommand, depth = 0) {
   for (let idx = 0; idx < rawSegments.length; idx += 1) {
     const trimmed = rawSegments[idx].trim();
     if (trimmed) {
-      const seg = buildNormalizedSegment(trimmed);
+      const seg = buildNormalizedSegment(trimmed, { windowsPathCompat });
       segments.push(seg);
       if (seg.hasCommandObfuscation) hasCommandObfuscation = true;
       if (seg.unparseable) unparseable = true;
@@ -1069,34 +1105,6 @@ function parseShellCommand(rawCommand, depth = 0) {
     }
     if (idx < operators.length) {
       fullParts.push(operators[idx]);
-    }
-  }
-
-  // Also parse nested bodies (from $(...) / `...` / (...) / <(...) / >(...)) for rule matching
-  const nestedCandidates = [];
-  if (nestedBodies.length > 0) {
-    if (depth >= MAX_NESTED_DEPTH) {
-      unparseable = true;
-    } else {
-      for (const body of nestedBodies) {
-        const inner = parseShellCommand(body, depth + 1);
-        if (inner.unparseable) unparseable = true;
-        if (inner.hasCommandObfuscation) hasCommandObfuscation = true;
-        if (inner.fullNormalized) nestedCandidates.push(inner.fullNormalized);
-        for (const seg of inner.segments) {
-          if (seg.normalized) nestedCandidates.push(seg.normalized);
-          if (seg.flagNormalized) nestedCandidates.push(seg.flagNormalized);
-          if (seg.binaryBasenameNormalized) nestedCandidates.push(seg.binaryBasenameNormalized);
-          if (seg.extraCandidates) {
-            for (const extra of seg.extraCandidates) {
-              nestedCandidates.push(extra);
-            }
-          }
-        }
-        for (const deeper of inner.nestedCandidates) {
-          nestedCandidates.push(deeper);
-        }
-      }
     }
   }
 
@@ -1113,10 +1121,103 @@ function parseShellCommand(rawCommand, depth = 0) {
     unparseable;
 
   return {
-    raw,
     segments,
     operators,
+    nestedBodies,
     fullNormalized,
+    hasChaining,
+    hasPipe,
+    hasBackground,
+    hasNewline,
+    hasSubstitution,
+    hasSubshell,
+    hasRedirection,
+    hasCommandObfuscation,
+    unparseable,
+    hasUnsafeShellSyntax
+  };
+}
+
+function parseShellCommand(rawCommand, depth = 0) {
+  const raw = String(rawCommand || '');
+  const winParsed = parseShellCommandSinglePass(raw, { windowsPathCompat: true });
+  const runStrictPosixPass = raw.includes('\\') && HAS_QUOTE_OR_METACHAR_RE.test(raw);
+  const posixParsed = runStrictPosixPass
+    ? parseShellCommandSinglePass(raw, { windowsPathCompat: false })
+    : null;
+
+  let hasChaining = winParsed.hasChaining || Boolean(posixParsed && posixParsed.hasChaining);
+  let hasPipe = winParsed.hasPipe || Boolean(posixParsed && posixParsed.hasPipe);
+  let hasBackground = winParsed.hasBackground || Boolean(posixParsed && posixParsed.hasBackground);
+  let hasNewline = winParsed.hasNewline || Boolean(posixParsed && posixParsed.hasNewline);
+  let hasSubstitution =
+    winParsed.hasSubstitution || Boolean(posixParsed && posixParsed.hasSubstitution);
+  let hasSubshell = winParsed.hasSubshell || Boolean(posixParsed && posixParsed.hasSubshell);
+  let hasRedirection =
+    winParsed.hasRedirection || Boolean(posixParsed && posixParsed.hasRedirection);
+  let hasCommandObfuscation =
+    winParsed.hasCommandObfuscation || Boolean(posixParsed && posixParsed.hasCommandObfuscation);
+  let unparseable = winParsed.unparseable || Boolean(posixParsed && posixParsed.unparseable);
+
+  const alternateCandidates = [];
+  if (posixParsed) {
+    collectSegmentCandidates(posixParsed, alternateCandidates);
+  }
+
+  // Union nested bodies across both passes (deduplicated) before recursive parsing
+  const nestedBodies = [];
+  const seenBodies = new Set();
+  const addBody = (body) => {
+    if (!body || seenBodies.has(body)) return;
+    seenBodies.add(body);
+    nestedBodies.push(body);
+  };
+  for (const body of winParsed.nestedBodies) addBody(body);
+  if (posixParsed) {
+    for (const body of posixParsed.nestedBodies) addBody(body);
+  }
+
+  // Also parse nested bodies (from $(...) / `...` / (...) / <(...) / >(...)) for rule matching
+  const nestedCandidates = [];
+  if (nestedBodies.length > 0) {
+    if (depth >= MAX_NESTED_DEPTH) {
+      unparseable = true;
+    } else {
+      for (const body of nestedBodies) {
+        const inner = parseShellCommand(body, depth + 1);
+        if (inner.unparseable) unparseable = true;
+        if (inner.hasCommandObfuscation) hasCommandObfuscation = true;
+        collectSegmentCandidates(inner, nestedCandidates);
+        if (inner.alternateCandidates) {
+          for (const alt of inner.alternateCandidates) {
+            nestedCandidates.push(alt);
+          }
+        }
+        for (const deeper of inner.nestedCandidates) {
+          nestedCandidates.push(deeper);
+        }
+      }
+    }
+  }
+
+  const hasUnsafeShellSyntax =
+    winParsed.segments.length > 1 ||
+    Boolean(posixParsed && posixParsed.segments.length > 1) ||
+    hasChaining ||
+    hasPipe ||
+    hasBackground ||
+    hasNewline ||
+    hasSubstitution ||
+    hasSubshell ||
+    hasRedirection ||
+    unparseable;
+
+  return {
+    raw,
+    segments: winParsed.segments,
+    operators: winParsed.operators,
+    fullNormalized: winParsed.fullNormalized,
+    alternateCandidates,
     nestedCandidates,
     hasChaining,
     hasPipe,
@@ -1156,6 +1257,11 @@ function buildRuleMatchCandidates(kind, target, parsedCmd, canonicalTarget = '')
         for (const extra of seg.extraCandidates) {
           add(extra);
         }
+      }
+    }
+    if (parsedCmd.alternateCandidates) {
+      for (const alt of parsedCmd.alternateCandidates) {
+        add(alt);
       }
     }
     for (const nested of parsedCmd.nestedCandidates) {
