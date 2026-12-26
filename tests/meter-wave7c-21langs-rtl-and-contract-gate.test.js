@@ -883,9 +883,15 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
       63,
       '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js 应全部纳入安装清单'
     );
-    assert.ok(installAdditions.includes('runtime-utils.js'), 'installAdditions 应包含 runtime-utils.js');
+    assert.ok(
+      installAdditions.includes('runtime-utils.js'),
+      'installAdditions 应包含 runtime-utils.js'
+    );
     assert.ok(releaseCommon.includes('runtime-utils.js'), 'COMMON_FILES 应包含 runtime-utils.js');
-    assert.ok(liveRuntime.includes('runtime-utils.js'), 'LIVE_RUNTIME_FILES 应包含 runtime-utils.js');
+    assert.ok(
+      liveRuntime.includes('runtime-utils.js'),
+      'LIVE_RUNTIME_FILES 应包含 runtime-utils.js'
+    );
     assert.ok(
       nativePluginFiles.includes('runtime-utils.js'),
       'NATIVE_PLUGIN_FILES 应包含 runtime-utils.js'
