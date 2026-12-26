@@ -29,7 +29,7 @@
 <p align="center">Inspect individual requests in Antigravity. Track token usage, quota and model speed in a local ledger.</p>
 
 <!-- BEGIN_LATEST_RELEASE_MID -->
-<p align="center"><b>Latest v1.1.89 (2026-12-26)</b> · V2 anchored delta rehydration with /boost &amp; /swarm delegated turn parity across Python &amp; Rust (#586, #587); workspace-scoped Sidebar PR badge persistence &amp; Storage GC (#585); submenu theme-engine wiring &amp; check:ui-theme gate (#588), plus star guide collision avoidance &amp; 8s auto-dismiss (#583, #584) · <a href="../../docs/RELEASE_NOTES.md">Release Notes</a></p>
+<p align="center"><b>Latest v1.1.90 (2026-12-26)</b> · Batch-row reattachment bleed guard, closed-dock inert focus isolation, 14px Lite blur unload &amp; 10.84:1 cross-polarity contrast; CloudCode proxy stop-epoch guard, instant Claude message_stop finalization &amp; monotonic host quota timestamps; exact incremental JSONL reads, loopback abort settlement &amp; hot-first SQLite cold-archive batch locking · <a href="../../docs/RELEASE_NOTES.md">Release Notes</a></p>
 <!-- END_LATEST_RELEASE_MID -->
 
 <p align="center"><b><a href="#install">Install</a> &nbsp; · &nbsp; <a href="#tour">Explore</a> &nbsp; · &nbsp; <a href="#configure">Configure</a> &nbsp; · &nbsp; <a href="#agents">Agent setup</a> &nbsp; · &nbsp; <a href="#contributing">Contributing</a> &nbsp; · &nbsp; <a href="https://github.com/elvisc06/antigravity-context-viewer/releases">Releases</a></b></p>
