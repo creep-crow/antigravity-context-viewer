@@ -713,6 +713,7 @@ function buildRenderer(options = {}) {
   const hostSettingsNavAlign = readOptionalRendererModule('host-settings-nav-align.js');
   const reqSortDropdown = readOptionalRendererModule('req-sort-dropdown.js');
   const ledgerExportController = readOptionalRendererModule('ledger-export-controller.js');
+  const annotationStateController = readOptionalRendererModule('annotation-state-controller.js');
   const requestsTable = readOptionalRendererModule('requests-table.js');
   const requestReplayDrawer = readOptionalRendererModule('request-replay-drawer.js');
   const presetBoardUpgrades = readOptionalRendererModule('preset-board-upgrades.js');
@@ -854,6 +855,7 @@ function buildRenderer(options = {}) {
       hasExplicitHstripSlot ? uiFeedback : [uiFeedback, hstripNav].filter(Boolean).join('\n\n')
     )
     .replace('  /* @INSERT_LEDGER_EXPORT_CONTROLLER_MODULE */', () => ledgerExportController)
+    .replace('  /* @INSERT_ANNOTATION_STATE_CONTROLLER_MODULE */', () => annotationStateController)
     .replace('  /* @INSERT_HSTRIP_NAV_MODULE */', () => hstripNav)
     .replace('  /* @INSERT_PLUGIN_GATE_MODULE */', () => pluginGate)
     .replace('  /* @INSERT_HOST_TRANSPORT_MODULE */', () => hostTransport)

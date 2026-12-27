@@ -183,9 +183,12 @@
     'reqTable.annNotePlaceholder': { 'zh-CN': '添加评审备注（最多 4000 字）…', 'zh-TW': '新增評審備註（最多 4000 字）…', en: 'Add review note (up to 4000 chars)…' },
     'reqTable.annSave': { 'zh-CN': '保存标注', 'zh-TW': '儲存標註', en: 'Save' },
     'reqTable.annDelete': { 'zh-CN': '清除标注', 'zh-TW': '清除標註', en: 'Clear' },
+    'reqTable.annSaving': { 'zh-CN': '保存中…', 'zh-TW': '儲存中…', en: 'Saving…' },
+    'reqTable.annDeleting': { 'zh-CN': '清除中…', 'zh-TW': '清除中…', en: 'Clearing…' },
     'reqTable.annSaved': { 'zh-CN': '标注已保存', 'zh-TW': '標註已儲存', en: 'Annotation saved' },
     'reqTable.annDeleted': { 'zh-CN': '标注已清除', 'zh-TW': '標註已清除', en: 'Annotation cleared' },
     'reqTable.annSaveFail': { 'zh-CN': '保存标注失败：{err}', 'zh-TW': '儲存標註失敗：{err}', en: 'Failed to save annotation: {err}' },
+    'reqTable.annDeleteFail': { 'zh-CN': '清除标注失败：{err}', 'zh-TW': '清除標註失敗：{err}', en: 'Failed to clear annotation: {err}' },
     'reqTable.annBadgeNote': { 'zh-CN': '含备注', 'zh-TW': '含備註', en: 'Has note' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
@@ -596,6 +599,16 @@
     return String(rec.callKey || rec.callId || '').trim();
   }
 
+  function hasAnnSummaryContent(summary) {
+    if (!summary || typeof summary !== 'object') return false;
+    return Boolean(
+      Number(summary.count || 0) > 0
+      || typeof summary.booleanValue === 'boolean'
+      || (typeof summary.numericValue === 'number' && Number.isFinite(summary.numericValue))
+      || (Array.isArray(summary.labels) && summary.labels.length > 0)
+      || Boolean(summary.note)
+    );
+  }
   const REQUESTS_TABLE_CSS = `
     :host {
       display: block !important;
@@ -1534,6 +1547,13 @@
     .rt-ann-btn:hover {
       background: var(--rt-btn-hover);
     }
+    .rt-ann-btn:disabled,
+    .rt-ann-chip:disabled,
+    .rt-ann-input:disabled,
+    .rt-ann-note:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .rt-ann-btn.is-active {
       border-color: var(--rt-accent);
       background: color-mix(in srgb, var(--rt-accent) 18%, transparent);
@@ -1820,12 +1840,13 @@
       const ck = String(callKey || '').trim();
       const sk = makeAnnStepKey(cascadeId, stepIndex);
       const isClearStep = Boolean(clearOpts && clearOpts.clearStep === true);
-      if (summary && (summary.count > 0 || summary.booleanValue !== null || summary.numericValue !== null || (summary.labels && summary.labels.length) || summary.note)) {
+      const effectiveSummary = hasAnnSummaryContent(summary) ? summary : null;
+      if (effectiveSummary) {
         if (ck) {
-          annotationByCallKey.set(ck, summary);
+          annotationByCallKey.set(ck, effectiveSummary);
         } else if (sk) {
-          annotationByUnboundStepKey.set(sk, summary);
-          annotationByStepKey.set(sk, summary);
+          annotationByUnboundStepKey.set(sk, effectiveSummary);
+          annotationByStepKey.set(sk, effectiveSummary);
         }
       } else {
         if (ck) {
@@ -1901,8 +1922,16 @@
 
     let annFetchSeq = 0;
     let annConfigsLoaded = false;
+    let activeDetailAnnCtrl = null;
     const hydratedAnnotationCallKeys = new Set();
     const hydratedAnnotationStepKeys = new Set();
+
+    function disposeActiveDetailAnnCtrl() {
+      if (activeDetailAnnCtrl) {
+        try { activeDetailAnnCtrl.dispose(); } catch { }
+        activeDetailAnnCtrl = null;
+      }
+    }
 
     function collectAnnotationTargetsForRecords(recs) {
       const callKeySet = new Set();
@@ -1952,7 +1981,9 @@
           } else {
             applyAnnotationsPayload(res, { merge: false });
           }
-          render({ force: true, preserveScroll: true });
+          if (!activeDetailAnnCtrl || !activeDetailAnnCtrl.isBusy()) {
+            render({ force: true, preserveScroll: true });
+          }
         }
       } catch { }
       if (!annConfigsLoaded && !state.disposed && typeof api.listConfigs === 'function') {
@@ -3479,26 +3510,22 @@
       const annPanel = doc.createElement('div');
       annPanel.className = 'rt-ann-panel';
       annPanel.setAttribute('data-rt-ann-panel', 'true');
+      annPanel.setAttribute('aria-busy', 'false');
       annPanel.addEventListener('click', (ev) => ev.stopPropagation());
 
+      disposeActiveDetailAnnCtrl();
+      const detailRecKey = getRecordKey(rec);
       const targetCallKey = getAnnotationCallKey(rec);
       const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
       const targetStepIndex = rec?.stepIndex ?? null;
       const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
       const currentSummary = getRecordAnnotationSummary(rec);
-      let recordHydrated = Boolean(currentSummary)
+      const recordHydrated = Boolean(currentSummary)
         || (targetCallKey
           ? hydratedAnnotationCallKeys.has(targetCallKey)
           : Boolean(targetStepMapKey && hydratedAnnotationStepKeys.has(targetStepMapKey)));
-      const dirty = {
-        booleanValue: false,
-        numericValue: false,
-        labels: false,
-        note: false
-      };
       let detailFetchSeq = 0;
-      let detailCommitSeq = 0;
-      const draft = {
+      const initialDraft = {
         booleanValue: typeof currentSummary?.booleanValue === 'boolean' ? currentSummary.booleanValue : null,
         numericValue: typeof currentSummary?.numericValue === 'number' && Number.isFinite(currentSummary.numericValue)
           ? currentSummary.numericValue
@@ -3524,13 +3551,13 @@
 
       const upBtn = doc.createElement('button');
       upBtn.type = 'button';
-      upBtn.className = `rt-ann-btn is-pos${draft.booleanValue === true ? ' is-active' : ''}`;
+      upBtn.className = `rt-ann-btn is-pos${initialDraft.booleanValue === true ? ' is-active' : ''}`;
       upBtn.setAttribute('data-rt-ann-bool', 'true');
       upBtn.textContent = rtT('reqTable.annThumbsUp');
 
       const downBtn = doc.createElement('button');
       downBtn.type = 'button';
-      downBtn.className = `rt-ann-btn is-neg${draft.booleanValue === false ? ' is-active' : ''}`;
+      downBtn.className = `rt-ann-btn is-neg${initialDraft.booleanValue === false ? ' is-active' : ''}`;
       downBtn.setAttribute('data-rt-ann-bool', 'false');
       downBtn.textContent = rtT('reqTable.annThumbsDown');
 
@@ -3541,7 +3568,7 @@
       for (let n = 1; n <= 5; n++) {
         const nb = doc.createElement('button');
         nb.type = 'button';
-        nb.className = `rt-ann-btn${draft.numericValue === n ? ' is-active' : ''}`;
+        nb.className = `rt-ann-btn${initialDraft.numericValue === n ? ' is-active' : ''}`;
         nb.setAttribute('data-rt-ann-num', String(n));
         nb.textContent = String(n);
         numBtns.push({ n, btn: nb });
@@ -3557,34 +3584,9 @@
       labelRow.appendChild(labelsLbl);
 
       const allPresetSet = new Set(rubricLabels);
-      for (const lbl of draft.labels) allPresetSet.add(lbl);
+      for (const lbl of initialDraft.labels) allPresetSet.add(lbl);
       const chipBtns = new Map();
-      const renderChips = () => {
-        for (const [lbl, cbtn] of chipBtns.entries()) {
-          const active = draft.labels.some((x) => x.toLowerCase() === lbl.toLowerCase());
-          cbtn.classList.toggle('is-active', active);
-          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        }
-      };
-      const addChipEl = (lbl) => {
-        if (chipBtns.has(lbl)) return;
-        const cb = doc.createElement('button');
-        cb.type = 'button';
-        cb.className = 'rt-ann-chip';
-        cb.setAttribute('data-rt-ann-chip', lbl);
-        cb.textContent = lbl;
-        cb.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const idx = draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
-          if (idx >= 0) draft.labels.splice(idx, 1);
-          else draft.labels.push(lbl);
-          dirty.labels = true;
-          renderChips();
-          void commitAnnotation({ mode: 'labels' });
-        });
-        chipBtns.set(lbl, cb);
-        labelRow.insertBefore(cb, customInput);
-      };
+      let annCtrl = null;
 
       const customInput = doc.createElement('input');
       customInput.type = 'text';
@@ -3598,22 +3600,32 @@
       addLblBtn.setAttribute('data-rt-ann-add-label', 'true');
       addLblBtn.textContent = rtT('reqTable.annAddLabel');
 
+      const addChipEl = (lbl) => {
+        if (chipBtns.has(lbl)) return;
+        const cb = doc.createElement('button');
+        cb.type = 'button';
+        cb.className = 'rt-ann-chip';
+        cb.setAttribute('data-rt-ann-chip', lbl);
+        cb.textContent = lbl;
+        cb.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (annCtrl) void annCtrl.toggleLabel(lbl);
+        });
+        chipBtns.set(lbl, cb);
+        labelRow.insertBefore(cb, customInput);
+      };
+
       labelRow.appendChild(customInput);
       labelRow.appendChild(addLblBtn);
       for (const lbl of allPresetSet) addChipEl(lbl);
-      renderChips();
 
       const handleAddCustomLabel = () => {
+        if (!annCtrl || annCtrl.isBusy()) return;
         const val = String(customInput.value || '').trim().slice(0, 64);
         if (!val) return;
-        if (!draft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
-          draft.labels.push(val);
-        }
-        dirty.labels = true;
         addChipEl(val);
         customInput.value = '';
-        renderChips();
-        void commitAnnotation({ mode: 'labels' });
+        void annCtrl.addCustomLabel(val);
       };
       addLblBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -3633,10 +3645,9 @@
       noteArea.maxLength = MAX_ANN_NOTE_LEN;
       noteArea.setAttribute('data-rt-ann-note', 'true');
       noteArea.placeholder = rtT('reqTable.annNotePlaceholder');
-      noteArea.value = draft.note;
+      noteArea.value = initialDraft.note;
       noteArea.addEventListener('input', () => {
-        dirty.note = true;
-        draft.note = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN);
+        if (annCtrl) annCtrl.setNoteDraft(noteArea.value);
       });
       annPanel.appendChild(noteArea);
 
@@ -3656,159 +3667,144 @@
       annActions.appendChild(saveBtn);
       annPanel.appendChild(annActions);
 
-      const syncScoreButtons = () => {
-        upBtn.classList.toggle('is-active', draft.booleanValue === true);
-        downBtn.classList.toggle('is-active', draft.booleanValue === false);
+      const syncAnnUi = (snap) => {
+        const d = snap && snap.draft ? snap.draft : initialDraft;
+        const busy = Boolean(snap && snap.busy);
+        const busyStr = busy ? 'true' : 'false';
+        upBtn.classList.toggle('is-active', d.booleanValue === true);
+        downBtn.classList.toggle('is-active', d.booleanValue === false);
         for (const item of numBtns) {
-          item.btn.classList.toggle('is-active', draft.numericValue === item.n);
+          item.btn.classList.toggle('is-active', d.numericValue === item.n);
         }
+        const activeLabels = Array.isArray(d.labels) ? d.labels : [];
+        for (const lbl of activeLabels) addChipEl(lbl);
+        for (const [lbl, cbtn] of chipBtns.entries()) {
+          const active = activeLabels.some((x) => x.toLowerCase() === lbl.toLowerCase());
+          cbtn.classList.toggle('is-active', active);
+          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          cbtn.disabled = busy;
+          cbtn.setAttribute('aria-busy', busyStr);
+        }
+        const nextNote = String(d.note || '');
+        if (noteArea.value !== nextNote) {
+          noteArea.value = nextNote;
+        }
+        annPanel.setAttribute('aria-busy', busyStr);
+        const controls = [
+          upBtn,
+          downBtn,
+          ...numBtns.map((item) => item.btn),
+          customInput,
+          addLblBtn,
+          noteArea,
+          delBtn,
+          saveBtn
+        ];
+        for (const ctrlEl of controls) {
+          ctrlEl.disabled = busy;
+          ctrlEl.setAttribute('aria-busy', busyStr);
+        }
+        saveBtn.textContent = busy && snap.busyAction === 'save'
+          ? rtT('reqTable.annSaving')
+          : rtT('reqTable.annSave');
+        delBtn.textContent = busy && snap.busyAction === 'delete'
+          ? rtT('reqTable.annDeleting')
+          : rtT('reqTable.annDelete');
       };
 
-      const applyFetchedSummaryToDraft = (fetchedSummary) => {
-        if (!fetchedSummary || typeof fetchedSummary !== 'object') return;
-        if (!dirty.booleanValue && typeof fetchedSummary.booleanValue === 'boolean') {
-          draft.booleanValue = fetchedSummary.booleanValue;
-        }
-        if (!dirty.numericValue && typeof fetchedSummary.numericValue === 'number' && Number.isFinite(fetchedSummary.numericValue)) {
-          draft.numericValue = fetchedSummary.numericValue;
-        }
-        if (!dirty.labels && Array.isArray(fetchedSummary.labels)) {
-          draft.labels = fetchedSummary.labels.slice();
-          for (const lbl of draft.labels) addChipEl(lbl);
-          renderChips();
-        }
-        if (!dirty.note && typeof fetchedSummary.note === 'string') {
-          draft.note = fetchedSummary.note;
-          noteArea.value = fetchedSummary.note;
-        }
-        syncScoreButtons();
-      };
+      const annCtrlMod = options.annotationControllerMod
+        || (typeof globalThis !== 'undefined' && globalThis.AGAnnotationStateController)
+        || (typeof win !== 'undefined' && win && win.AGAnnotationStateController)
+        || (typeof window !== 'undefined' && window.AGAnnotationStateController)
+        || (typeof require === 'function' ? (() => { try { return require('./annotation-state-controller'); } catch { return null; } })() : null);
 
-      async function fetchExistingRecordAnnotation() {
-        const api = options.annotationsApi;
-        if (!api || typeof api.list !== 'function') return null;
-        if (!targetCallKey && !(targetCascadeId && targetStepIndex !== null)) return null;
-        const myDetailSeq = ++detailFetchSeq;
-        const query = { limit: 50 };
-        if (targetCallKey) query.callKey = targetCallKey;
-        if (targetCascadeId && targetStepIndex !== null) {
-          query.cascadeId = targetCascadeId;
-          query.stepIndex = targetStepIndex;
-        }
-        try {
-          const res = await api.list(query);
-          if (state.disposed || myDetailSeq !== detailFetchSeq || state.expandedCallId !== recKey) {
-            return null;
-          }
-          if (!res || res.ok === false) return null;
-          const fetchedSummary = (targetCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, targetCallKey)
-            ? res.byCallKey[targetCallKey]
-            : null)
-            || (targetStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, targetStepMapKey)
-              ? res.byUnboundCascadeStep[targetStepMapKey]
-              : null)
-            || (!targetCallKey && targetStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, targetStepMapKey)
-              ? res.byCascadeStep[targetStepMapKey]
-              : null);
-          recordHydrated = true;
-          if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
-          if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
-          if (fetchedSummary) {
-            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, fetchedSummary);
-            applyFetchedSummaryToDraft(fetchedSummary);
-          }
-          return fetchedSummary || null;
-        } catch {
-          return null;
-        }
-      }
-
-      if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
-        void fetchExistingRecordAnnotation();
-      }
-
-      async function commitAnnotation(editOpts = {}) {
-        const myCommitSeq = ++detailCommitSeq;
-        const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
-        if (!recordHydrated && typeof options.annotationsApi?.list === 'function') {
-          await fetchExistingRecordAnnotation();
-          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
-        }
-        const cleanNote = String(noteArea.value || '').slice(0, MAX_ANN_NOTE_LEN).trim();
-        if (mode === 'full' || dirty.note) {
-          draft.note = cleanNote;
-        }
-        const payload = {
-          action: 'upsert',
+      annCtrl = annCtrlMod && typeof annCtrlMod.createAnnotationStateController === 'function'
+        ? annCtrlMod.createAnnotationStateController({
           callKey: targetCallKey,
           cascadeId: targetCascadeId,
           stepIndex: targetStepIndex,
-          configKey: 'user_feedback',
-          scoreName: 'user_feedback',
-          source: 'ui'
-        };
-        if (mode === 'full') {
-          payload.booleanValue = draft.booleanValue;
-          payload.numericValue = draft.numericValue;
-          payload.labels = draft.labels.slice();
-          payload.note = cleanNote;
-        } else {
-          if (mode === 'boolean' || dirty.booleanValue) payload.booleanValue = draft.booleanValue;
-          if (mode === 'numeric' || dirty.numericValue) payload.numericValue = draft.numericValue;
-          if (mode === 'labels' || dirty.labels) payload.labels = draft.labels.slice();
-          if (dirty.note) payload.note = cleanNote;
-        }
-        try {
-          let res = null;
-          if (typeof options.onSaveAnnotation === 'function') {
-            res = await options.onSaveAnnotation(payload);
-          } else if (typeof options.annotationsApi?.upsert === 'function') {
-            res = await options.annotationsApi.upsert(payload);
-          } else {
-            const hasLocalContent =
-              draft.booleanValue !== null ||
-              draft.numericValue !== null ||
-              draft.labels.length > 0 ||
-              Boolean(draft.note);
+          source: 'ui',
+          maxNoteLength: MAX_ANN_NOTE_LEN,
+          initialSummary: currentSummary,
+          hydrated: recordHydrated,
+          isActive: () => !state.disposed && state.expandedCallId === detailRecKey,
+          getNoteText: () => noteArea.value,
+          hydrate: async () => {
+            const api = options.annotationsApi;
+            if (!api || typeof api.list !== 'function') return null;
+            if (!targetCallKey && !(targetCascadeId && targetStepIndex !== null)) return null;
+            const myDetailSeq = ++detailFetchSeq;
+            const query = { limit: 50 };
+            if (targetCallKey) query.callKey = targetCallKey;
+            if (targetCascadeId && targetStepIndex !== null) {
+              query.cascadeId = targetCascadeId;
+              query.stepIndex = targetStepIndex;
+            }
+            const res = await api.list(query);
+            if (state.disposed || myDetailSeq !== detailFetchSeq || state.expandedCallId !== detailRecKey) {
+              return { ok: false };
+            }
+            if (!res || res.ok === false) return { ok: false };
+            const fetchedSummary = (targetCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, targetCallKey)
+              ? res.byCallKey[targetCallKey]
+              : null)
+              || (targetStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, targetStepMapKey)
+                ? res.byUnboundCascadeStep[targetStepMapKey]
+                : null)
+              || (!targetCallKey && targetStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, targetStepMapKey)
+                ? res.byCascadeStep[targetStepMapKey]
+                : null);
+            return { summary: fetchedSummary || null };
+          },
+          onHydrated: (hydratedSummary) => {
+            if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
+            if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
+            if (hydratedSummary) {
+              setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, hydratedSummary);
+            }
+          },
+          save: async (payload) => {
+            if (typeof options.onSaveAnnotation === 'function') {
+              return options.onSaveAnnotation(payload);
+            }
+            if (typeof options.annotationsApi?.upsert === 'function') {
+              return options.annotationsApi.upsert(payload);
+            }
+            const boolVal = typeof payload.booleanValue === 'boolean' ? payload.booleanValue : null;
+            const numVal = typeof payload.numericValue === 'number' && Number.isFinite(payload.numericValue)
+              ? payload.numericValue
+              : null;
+            const lbls = Array.isArray(payload.labels) ? payload.labels.slice() : [];
+            const noteVal = String(payload.note || '');
+            const hasLocalContent = boolVal !== null || numVal !== null || lbls.length > 0 || Boolean(noteVal);
             const localSummary = {
               count: hasLocalContent ? 1 : 0,
-              booleanValue: draft.booleanValue,
-              numericValue: draft.numericValue,
-              labels: draft.labels.slice(),
-              note: draft.note,
+              booleanValue: boolVal,
+              numericValue: numVal,
+              labels: lbls,
+              note: noteVal,
               updatedAtMs: hasLocalContent ? Date.now() : 0
             };
             localSummary.sentiment = classifyAnnSummarySentiment(localSummary);
-            res = { ok: true, summary: localSummary };
-          }
-          if (state.disposed || myCommitSeq !== detailCommitSeq) return;
-          if (res && res.ok !== false) {
-            recordHydrated = true;
+            return { ok: true, summary: localSummary };
+          },
+          delete: async (delPayload) => {
+            if (typeof options.onDeleteAnnotation === 'function') {
+              return options.onDeleteAnnotation(delPayload);
+            }
+            if (typeof options.annotationsApi?.delete === 'function') {
+              return options.annotationsApi.delete(delPayload);
+            }
+            return { ok: true, deleted: 1 };
+          },
+          onStateChange: syncAnnUi,
+          onSaveSuccess: (_res, summary) => {
             if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
             if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
-            const hasDraftContent =
-              draft.booleanValue !== null ||
-              draft.numericValue !== null ||
-              draft.labels.length > 0 ||
-              Boolean(draft.note);
-            const summary = res.summary || {
-              count: hasDraftContent ? 1 : 0,
-              booleanValue: draft.booleanValue,
-              numericValue: draft.numericValue,
-              labels: draft.labels.slice(),
-              note: draft.note,
-              updatedAtMs: hasDraftContent ? Date.now() : 0
-            };
-            if (!summary.sentiment) summary.sentiment = classifyAnnSummarySentiment(summary);
-            const hasSummaryContent = Boolean(
-              summary &&
-                (summary.count > 0 ||
-                  summary.booleanValue !== null ||
-                  summary.numericValue !== null ||
-                  (summary.labels && summary.labels.length) ||
-                  summary.note)
-            );
-            const effectiveSummary = hasSummaryContent ? summary : null;
+            const effectiveSummary = hasAnnSummaryContent(summary) ? summary : null;
+            if (effectiveSummary && !effectiveSummary.sentiment) {
+              effectiveSummary.sentiment = classifyAnnSummarySentiment(effectiveSummary);
+            }
             setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, effectiveSummary);
             broadcastAnnotationsUpdated({
               sourceId: hostEl,
@@ -3823,74 +3819,12 @@
             } else {
               render({ force: true, preserveScroll: true });
             }
-          } else {
-            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
-          }
-        } catch (err) {
-          if (!state.disposed && myCommitSeq === detailCommitSeq) {
-            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
-          }
-        }
-      }
-
-      upBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        draft.booleanValue = draft.booleanValue === true ? null : true;
-        dirty.booleanValue = true;
-        syncScoreButtons();
-        void commitAnnotation({ mode: 'boolean' });
-      });
-      downBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        draft.booleanValue = draft.booleanValue === false ? null : false;
-        dirty.booleanValue = true;
-        syncScoreButtons();
-        void commitAnnotation({ mode: 'boolean' });
-      });
-      for (const item of numBtns) {
-        item.btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          draft.numericValue = draft.numericValue === item.n ? null : item.n;
-          dirty.numericValue = true;
-          syncScoreButtons();
-          void commitAnnotation({ mode: 'numeric' });
-        });
-      }
-      saveBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        void commitAnnotation({ mode: 'full' });
-      });
-      delBtn.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        const isStepWideClear = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
-        const delPayload = {
-          action: 'delete',
-          callKey: targetCallKey,
-          cascadeId: targetCascadeId,
-          stepIndex: targetStepIndex
-        };
-        if (isStepWideClear) {
-          delPayload.clearStep = true;
-          delPayload.scope = 'step';
-        }
-        try {
-          let res = null;
-          if (typeof options.onDeleteAnnotation === 'function') {
-            res = await options.onDeleteAnnotation(delPayload);
-          } else if (typeof options.annotationsApi?.delete === 'function') {
-            res = await options.annotationsApi.delete(delPayload);
-          } else {
-            res = { ok: true, deleted: 1 };
-          }
-          if (state.disposed) return;
-          if (res && res.ok !== false) {
-            draft.booleanValue = null;
-            draft.numericValue = null;
-            draft.labels = [];
-            draft.note = '';
-            noteArea.value = '';
-            syncScoreButtons();
-            renderChips();
+          },
+          onSaveError: (errMsg) => {
+            showToast('err', rtT('reqTable.annSaveFail', { err: errMsg || rtT('common.unknownError') }));
+          },
+          onDeleteSuccess: () => {
+            const isStepWideClear = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
             setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null, {
               clearStep: isStepWideClear
             });
@@ -3908,14 +3842,40 @@
             } else {
               render({ force: true, preserveScroll: true });
             }
-          } else {
-            showToast('err', rtT('reqTable.annSaveFail', { err: res?.error || rtT('common.unknownError') }));
+          },
+          onDeleteError: (errMsg) => {
+            showToast('err', rtT('reqTable.annDeleteFail', { err: errMsg || rtT('common.unknownError') }));
           }
-        } catch (err) {
-          if (!state.disposed) {
-            showToast('err', rtT('reqTable.annSaveFail', { err: err?.message || rtT('common.unknownError') }));
-          }
-        }
+        })
+        : null;
+      activeDetailAnnCtrl = annCtrl;
+
+      syncAnnUi({ draft: initialDraft, busy: false, busyAction: null });
+      if (annCtrl && !recordHydrated && typeof options.annotationsApi?.list === 'function') {
+        void annCtrl.hydrate();
+      }
+
+      upBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (annCtrl) void annCtrl.toggleBoolean(true);
+      });
+      downBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (annCtrl) void annCtrl.toggleBoolean(false);
+      });
+      for (const item of numBtns) {
+        item.btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (annCtrl) void annCtrl.toggleNumeric(item.n);
+        });
+      }
+      saveBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (annCtrl) void annCtrl.save({ mode: 'full' });
+      });
+      delBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (annCtrl) void annCtrl.remove();
       });
 
       td.appendChild(annPanel);
@@ -3987,6 +3947,7 @@
       const targetKey = nextRowKey || null;
       const savedScrollTop = scrollWrap.scrollTop;
       state.expandedCallId = targetKey;
+      disposeActiveDetailAnnCtrl();
 
       const oldDetails = tbodyEl.querySelectorAll ? Array.from(tbodyEl.querySelectorAll('tr.rt-detail-row')) : [];
       for (const oldDet of oldDetails) oldDet.remove();
@@ -4434,6 +4395,7 @@
       updateFooter(shownCount, rows.length, pricingMeta, totalMatchCount);
 
       if (!visible.length) {
+        disposeActiveDetailAnnCtrl();
         tbodyEl.replaceChildren();
         emptyEl.style.display = 'block';
         latestVisibleKeys = [];
@@ -4460,6 +4422,7 @@
           perfStats.renderSkipCount += 1;
           return;
         }
+        disposeActiveDetailAnnCtrl();
         const frag = doc.createDocumentFragment ? doc.createDocumentFragment() : null;
         const targetParent = frag || tbodyEl;
         if (!frag) tbodyEl.replaceChildren();
@@ -4602,6 +4565,7 @@
         }
       }
 
+      disposeActiveDetailAnnCtrl();
       const frag = doc.createDocumentFragment ? doc.createDocumentFragment() : null;
       const targetParent = frag || tbodyEl;
       if (!frag) tbodyEl.replaceChildren();
@@ -5014,6 +4978,7 @@
         clearTimeout(filterDebounceTimer);
         filterDebounceTimer = null;
       }
+      disposeActiveDetailAnnCtrl();
       exportCtrl?.dispose?.();
       if (toastTimer) {
         clearTimeout(toastTimer);
