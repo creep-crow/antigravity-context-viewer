@@ -1917,3 +1917,308 @@ test('pre-render fingerprint guard skips ledger/overview/analytics on unchanged 
     globalThis.ResizeObserver = prevRO;
   }
 });
+
+test('pre-render fingerprint invalidates on peer account quota/plan updates, middle interval bucketDeltas edits, and revisionless raw mutations', () => {
+  const prevRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const day = 24 * hour;
+    const baseNow = new Date(2026, 11, 20, 14, 0, 0).getTime();
+    const scopeA = 'acct_revfix_0000000001';
+    const scopeB = 'acct_revfix_0000000002';
+
+    const snapA = {
+      fetchedAtMs: baseNow - 30000,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: 1,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 1, resetAtMs: baseNow + 5 * hour },
+            { windowKey: 'weekly', remainingFraction: 1, resetAtMs: baseNow + 7 * day }
+          ]
+        }
+      ]
+    };
+
+    let peerEstTotal = 20000000;
+    let peerRemaining = 0.6;
+    let peerFetchedAt = baseNow - 30000;
+    let peerPlan = { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' };
+    const makePeerSnap = () => ({
+      fetchedAtMs: peerFetchedAt,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: peerRemaining,
+          buckets: [
+            {
+              windowKey: '5h',
+              remainingFraction: peerRemaining,
+              resetAtMs: baseNow + 3 * hour,
+              tokenEstimate: { estSource: 'observed', estTotalTokens: peerEstTotal }
+            },
+            {
+              windowKey: 'weekly',
+              remainingFraction: 0.8,
+              resetAtMs: baseNow + 5 * day,
+              tokenEstimate: { estSource: 'observed', estTotalTokens: peerEstTotal * 4 }
+            }
+          ]
+        }
+      ]
+    });
+
+    const labels = [scopeA, 'sess1', 'Gemini 2.5 Pro', 'High', 'shared_gemini_main', 'chat'];
+    const makeCalls = (row2InputTokens) =>
+      Array.from({ length: 10 }, (_, idx) => [
+        baseNow - (10 - idx) * 60000,
+        0,
+        1,
+        2,
+        3,
+        4,
+        1,
+        0,
+        idx === 2 ? row2InputTokens : 400000,
+        100000,
+        0.02,
+        0,
+        2,
+        [1, 0, 0, 0],
+        95,
+        5
+      ]);
+
+    let currentRaw = {
+      accountScopeKey: scopeA,
+      usageBilling: {
+        labels,
+        calls: makeCalls(1000),
+        titles: { sess1: 'Initial Session Title' }
+      },
+      crossSessionInsights: { sessionArchives: [] }
+    };
+
+    let curIntervals = [];
+    const makeThreeIntervals = () => [
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 12 * hour,
+        endAtMs: baseNow - 10 * hour,
+        totalTokens: 500000,
+        bucketDeltas: { '5h': { startRemainingPct: 95, endRemainingPct: 85, resetDetected: false } }
+      },
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 8 * hour,
+        endAtMs: baseNow - 6 * hour,
+        totalTokens: 800000,
+        bucketDeltas: {
+          '5h': {
+            startRemainingPct: 85,
+            endRemainingPct: 65,
+            resetDetected: false,
+            resetAtMs: baseNow - 5 * hour
+          }
+        }
+      },
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 4 * hour,
+        endAtMs: baseNow - 2 * hour,
+        totalTokens: 400000,
+        bucketDeltas: {
+          '5h': { startRemainingPct: 100, endRemainingPct: 90, resetDetected: false }
+        }
+      }
+    ];
+
+    let domWrites = 0;
+    let html = '';
+    const root = {
+      classList: { toggle() {}, add() {}, remove() {} },
+      get firstElementChild() {
+        return html ? {} : null;
+      },
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        domWrites++;
+        html = String(v || '');
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    const shadowRoot = {
+      activeElement: null,
+      set innerHTML(_) {},
+      querySelector(sel) {
+        return sel === '.ub' ? root : null;
+      }
+    };
+    const host = {
+      shadowRoot: null,
+      attachShadow() {
+        this.shadowRoot = shadowRoot;
+        return shadowRoot;
+      },
+      ownerDocument: { addEventListener() {}, removeEventListener() {} },
+      closest() {
+        return null;
+      },
+      isConnected: true,
+      clientWidth: 1000,
+      clientHeight: 800
+    };
+
+    const api = create({
+      t: (k) => k,
+      now: () => baseNow,
+      storage: { getItem: () => null, setItem() {} },
+      preferences: () => ({}),
+      read: () => ({
+        raw: currentRaw,
+        scope: scopeA,
+        plan: { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' },
+        snapshot: snapA,
+        intervals: curIntervals,
+        accounts: [
+          {
+            isActive: true,
+            accountScopeKey: scopeA,
+            email: 'alpha@example.com',
+            quotaSnapshot: snapA,
+            lastQuotaUpdatedAtMs: snapA.fetchedAtMs,
+            planStatus: { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' }
+          },
+          {
+            isActive: false,
+            accountScopeKey: scopeB,
+            email: 'peer@example.com',
+            quotaSnapshot: makePeerSnap(),
+            lastQuotaUpdatedAtMs: peerFetchedAt,
+            planStatus: peerPlan
+          }
+        ]
+      })
+    });
+
+    const inst = api.mount(host);
+    try {
+      assert.equal(domWrites, 1, 'initial mount should render once');
+      inst.state.tab = 'analytics';
+      inst.render();
+      assert.equal(domWrites, 2, 'switching to analytics should render');
+
+      // Unchanged refresh with same revisionless raw reference stays a noop
+      domWrites = 0;
+      inst.render();
+      assert.equal(domWrites, 0, 'unchanged same-ref refresh should skip DOM write');
+
+      // 1. Peer account quotaSnapshot update (active account unchanged) must invalidate fingerprint
+      const htmlBeforePeerQuota = html;
+      peerEstTotal = 45000000;
+      peerRemaining = 0.35;
+      peerFetchedAt = baseNow - 10000;
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'peer account quotaSnapshot update must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(
+        html,
+        htmlBeforePeerQuota,
+        'analytics HTML must reflect updated peer estimate'
+      );
+
+      // 2. Peer account planStatus tier change (active account unchanged) must invalidate fingerprint
+      domWrites = 0;
+      const htmlBeforePeerPlan = html;
+      peerPlan = { tierName: 'Ultra', officialPriceMonthly: 200, currency: 'USD' };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'peer account planStatus change must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(html, htmlBeforePeerPlan, 'analytics HTML must reflect updated peer tier');
+
+      // 3. Middle interval bucketDeltas in-place update (length & first/last unchanged) must invalidate fingerprint
+      curIntervals = makeThreeIntervals();
+      inst.render();
+      domWrites = 0;
+      const htmlBeforeMidIv = html;
+      curIntervals[1].bucketDeltas['5h'].endRemainingPct = 40;
+      curIntervals[1].bucketDeltas['5h'].resetDetected = true;
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'middle interval bucketDeltas change must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(html, htmlBeforeMidIv, 'analytics HTML must reflect middle interval update');
+
+      // 4. Revisionless new raw object modifying only an unsampled interior row (index 2 of 10)
+      domWrites = 0;
+      const htmlBeforeRowEdit = html;
+      currentRaw = {
+        accountScopeKey: scopeA,
+        usageBilling: {
+          labels,
+          calls: makeCalls(1950000),
+          titles: { sess1: 'Initial Session Title' }
+        },
+        crossSessionInsights: { sessionArchives: [] }
+      };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'revisionless raw with interior row change (index 2) must invalidate fingerprint & ledger cache'
+      );
+      assert.notEqual(html, htmlBeforeRowEdit, 'analytics HTML must reflect updated interior row');
+
+      // 5. Revisionless new raw object modifying only titles[id] value (same key count & calls)
+      domWrites = 0;
+      currentRaw = {
+        accountScopeKey: scopeA,
+        usageBilling: {
+          labels,
+          calls: makeCalls(1950000),
+          titles: { sess1: 'Renamed Session Title' }
+        },
+        crossSessionInsights: { sessionArchives: [] }
+      };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'revisionless raw with titles[id] value change must invalidate fingerprint & ledger cache'
+      );
+      assert.match(
+        html,
+        /Renamed Session Title/,
+        'rendered HTML must reflect updated session title without revision'
+      );
+    } finally {
+      inst.destroy();
+    }
+  } finally {
+    globalThis.ResizeObserver = prevRO;
+  }
+});

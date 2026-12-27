@@ -1651,6 +1651,8 @@ function createUsageBillingCenter(deps) {
     const more = (key, count, n) => count > n ? button(key, tr(s[key] ? 'less' : 'more'), `class="pill more" aria-expanded="${!!s[key]}"`) : '';
     const spanSeg = key => seg(key, [7, 30], k => tr('days' + k));
     let cachedLedgerKey = '', cachedScope;
+    const rawRefIds = new WeakMap();
+    let nextRawRefId = 1;
     let rowsByPool = new Map();
     const cycleItemsByKey = new Map();
     const quotaLedgerCache = new Map();
@@ -2824,6 +2826,15 @@ function createUsageBillingCenter(deps) {
       if (open && focus) (el.querySelector('.dd-opt[aria-selected=true]') || el.querySelector('.dd-opt'))?.focus({ preventScroll: true });
     }
 
+    function getRawRefId(raw) {
+      let id = rawRefIds.get(raw);
+      if (!id) {
+        id = nextRawRefId++;
+        rawRefIds.set(raw, id);
+      }
+      return id;
+    }
+
     function callSampleKey(c) {
       if (!Array.isArray(c)) return '';
       return `${c[0] ?? ''},${c[1] ?? ''},${c[3] ?? ''},${c[5] ?? ''},${c[7] ?? ''},${c[8] ?? ''},${c[9] ?? ''},${c[10] ?? ''},${c[11] ?? ''}`;
@@ -2831,6 +2842,7 @@ function createUsageBillingCenter(deps) {
 
     function buildLedgerStructKey(raw) {
       if (!raw || typeof raw !== 'object') return '';
+      const rev = typeof raw.revision === 'string' ? raw.revision.trim() : '';
       const ub = raw.usageBilling;
       const calls = Array.isArray(ub?.calls) ? ub.calls : null;
       const callLen = calls ? calls.length : 0;
@@ -2842,7 +2854,8 @@ function createUsageBillingCenter(deps) {
       const titlesCount = titlesObj && typeof titlesObj === 'object' ? Object.keys(titlesObj).length : 0;
       const archives = raw.crossSessionInsights?.sessionArchives;
       const archivesLen = Array.isArray(archives) ? archives.length : 0;
-      return [raw.revision ?? '', callLen, first, mid, last, labelsLen, titlesCount, archivesLen].join('|');
+      const head = rev ? `rev:${rev}` : `ref:${getRawRefId(raw)}`;
+      return [head, callLen, first, mid, last, labelsLen, titlesCount, archivesLen].join('|');
     }
 
     function buildPriceKey(p, act) {
@@ -2922,11 +2935,77 @@ function createUsageBillingCenter(deps) {
       return parts.join(';');
     }
 
+    function buildAccountsKey(list, keyFn) {
+      if (!Array.isArray(list) || !list.length) return '';
+      const parts = [];
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a || typeof a !== 'object') {
+          parts.push('');
+          continue;
+        }
+        const acctPlan = a.planStatus || a.quotaSnapshot?.planStatus || deps.planFor?.(a) || a;
+        const snap = a.quotaSnapshot;
+        const snapPools = Array.isArray(snap?.pools) ? snap.pools : null;
+        let poolSig = '';
+        if (snapPools && snapPools.length) {
+          const pParts = [];
+          for (let j = 0; j < snapPools.length; j++) {
+            const pl = snapPools[j];
+            if (!pl || typeof pl !== 'object') continue;
+            const buckets = Array.isArray(pl.buckets) ? pl.buckets : null;
+            let bSig = '';
+            if (buckets && buckets.length) {
+              const bParts = [];
+              for (let k = 0; k < buckets.length; k++) {
+                const b = buckets[k];
+                if (!b || typeof b !== 'object') continue;
+                const te = b.tokenEstimate;
+                bParts.push(
+                  `${b.windowKey || b.windowShort || ''}:${b.remainingFraction ?? ''}:${b.resetAtMs ?? b.resetTimeIso ?? b.resetTime ?? ''}:${te?.estSource ?? ''}:${te?.estTotalTokens ?? ''}`
+                );
+              }
+              bSig = bParts.join(',');
+            }
+            pParts.push(`${pl.poolKey || ''}:${pl.remainingFraction ?? ''}[${bSig}]`);
+          }
+          poolSig = pParts.join(';');
+        }
+        parts.push(
+          `${keyFn(a)}=${a.email || a.name || ''}:${a.isActive ? 1 : 0}:${a.lastQuotaUpdatedAtMs || 0}:${snap?.fetchedAtMs || 0}:${buildPriceKey(acctPlan, a)}:{${poolSig}}`
+        );
+      }
+      return parts.join(',');
+    }
+
     function buildIntervalsKey(list) {
       if (!Array.isArray(list) || !list.length) return '0';
-      const first = list[0];
-      const last = list[list.length - 1];
-      return `${list.length}:${first?.endAtMs ?? first?.startAtMs ?? ''}:${last?.endAtMs ?? last?.startAtMs ?? ''}`;
+      const parts = [String(list.length)];
+      for (let i = 0; i < list.length; i++) {
+        const iv = list[i];
+        if (!iv || typeof iv !== 'object') {
+          parts.push('');
+          continue;
+        }
+        let bdSig = '';
+        if (iv.bucketDeltas && typeof iv.bucketDeltas === 'object') {
+          const bParts = [];
+          for (const wk of Object.keys(iv.bucketDeltas).sort()) {
+            const d = iv.bucketDeltas[wk];
+            if (!d || typeof d !== 'object') continue;
+            bParts.push(
+              `${wk}=${d.resetDetected ? 1 : 0}:${d.startRemainingPct ?? ''}:${d.endRemainingPct ?? ''}:${d.startRemainingFraction ?? ''}:${d.endRemainingFraction ?? ''}:${d.deltaPp ?? ''}:${d.resetAtMs ?? d.resetTimeIso ?? d.resetTime ?? ''}`
+            );
+          }
+          bdSig = bParts.join(',');
+        } else {
+          bdSig = `${iv.windowKey || iv.windowShort || ''}:${iv.resetDetected ? 1 : 0}:${iv.startRemainingPct ?? ''}:${iv.endRemainingPct ?? ''}:${iv.deltaPp ?? ''}`;
+        }
+        parts.push(
+          `${iv.accountScopeKey || iv.email || iv.accountId || ''}:${iv.poolKey || ''}:${iv.startAtMs ?? ''}:${iv.endAtMs ?? ''}:${iv.totalTokens ?? ''}:${iv.isReliableContinuous === false ? 0 : 1}:${iv.hasSamplingGap ? 1 : 0}:${iv.splitReason || ''}:${bdSig}`
+        );
+      }
+      return parts.join(';');
     }
 
     function render(opts = {}) {
@@ -2993,7 +3072,7 @@ function createUsageBillingCenter(deps) {
         [...s.msgHidden].sort().join(','),
         [...s.cycleToggled].sort().join(','),
         locale(),
-        accounts.map(a => `${key(a)}=${a?.email || a?.name || ''}`).join(','),
+        buildAccountsKey(accounts, key),
         synced || 0,
         limits.map(w => (w.shared
           ? `${w.pool}:s:${w.estimate?.cycleTokensUsed || 0}:${w.estimate?.cycleCostUsd ?? ''}`
