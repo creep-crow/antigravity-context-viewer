@@ -27,7 +27,7 @@ function sha256Hex(bufOrStr) {
 async function createTempDir(t, prefix) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), prefix));
   t.after(async () => {
-    await fsp.rm(dir, { recursive: true, force: true }).catch(() => { });
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
   });
   return dir;
 }
@@ -67,15 +67,31 @@ function loadFreshMediaPreviewWithBuiltinMock(getBuiltinModuleImpl) {
 function createNavSplitterEnv() {
   const storageMap = new Map();
   const localStorage = {
-    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
-    setItem(k, v) { storageMap.set(String(k), String(v)); },
-    removeItem(k) { storageMap.delete(String(k)); }
+    getItem(k) {
+      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(String(k));
+    }
   };
 
   class ClassList {
-    constructor(el) { this.el = el; }
-    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
-    contains(tok) { return this._set().has(tok); }
+    constructor(el) {
+      this.el = el;
+    }
+    _set() {
+      return new Set(
+        String(this.el.className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
+    contains(tok) {
+      return this._set().has(tok);
+    }
   }
 
   class El {
@@ -101,12 +117,15 @@ function createNavSplitterEnv() {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -119,8 +138,12 @@ function createNavSplitterEnv() {
       if (key === 'class') this.className = val;
       this.ownerDocument?._notifyAttrMutation?.(this, key);
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    hasAttribute(k) { return this.attributes.has(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(String(k));
+    }
     removeAttribute(k) {
       const key = String(k);
       this.attributes.delete(key);
@@ -145,7 +168,9 @@ function createNavSplitterEnv() {
       }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -158,21 +183,33 @@ function createNavSplitterEnv() {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
-        if (set) { for (const fn of Array.from(set)) fn(e); }
+        if (set) {
+          for (const fn of Array.from(set)) fn(e);
+        }
         cur = cur.parentElement || cur.parentNode;
       }
       if (!e.stopped) {
         const docSet = this.ownerDocument?.listeners?.get?.(e.type);
-        if (docSet) { for (const fn of Array.from(docSet)) fn(e); }
+        if (docSet) {
+          for (const fn of Array.from(docSet)) fn(e);
+        }
       }
       return !e.defaultPrevented;
     }
@@ -181,26 +218,36 @@ function createNavSplitterEnv() {
       return this._rect;
     }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        const simpleTokens = part.match(/#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g);
-        if (!simpleTokens || simpleTokens.join('') !== part) return false;
-        for (const tok of simpleTokens) {
-          if (tok.startsWith('#')) {
-            if (this.id !== tok.slice(1)) return false;
-          } else if (tok.startsWith('.')) {
-            if (!String(this.className || '').split(/\s+/).includes(tok.slice(1))) return false;
-          } else if (tok.startsWith('[')) {
-            const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-            if (!attrM) return false;
-            const val = this.getAttribute(attrM[1]);
-            if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
-          } else if (this.tagName !== tok.toUpperCase()) {
-            return false;
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          const simpleTokens = part.match(
+            /#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g
+          );
+          if (!simpleTokens || simpleTokens.join('') !== part) return false;
+          for (const tok of simpleTokens) {
+            if (tok.startsWith('#')) {
+              if (this.id !== tok.slice(1)) return false;
+            } else if (tok.startsWith('.')) {
+              if (
+                !String(this.className || '')
+                  .split(/\s+/)
+                  .includes(tok.slice(1))
+              )
+                return false;
+            } else if (tok.startsWith('[')) {
+              const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+              if (!attrM) return false;
+              const val = this.getAttribute(attrM[1]);
+              if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
+            } else if (this.tagName !== tok.toUpperCase()) {
+              return false;
+            }
           }
-        }
-        return true;
-      });
+          return true;
+        });
     }
     closest(sel) {
       let cur = this;
@@ -221,7 +268,9 @@ function createNavSplitterEnv() {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   const mutationObservers = [];
@@ -263,17 +312,25 @@ function createNavSplitterEnv() {
     body: null,
     documentElement: null,
     listeners: new Map(),
-    createElement(tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = this.listeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     },
-    elementsFromPoint() { return pointHits; },
+    elementsFromPoint() {
+      return pointHits;
+    },
     _notifyAttrMutation(target, attrName) {
       for (const obs of mutationObservers) {
         for (const entry of obs.entries) {
@@ -297,8 +354,12 @@ function createNavSplitterEnv() {
       };
       return walk(this.documentElement);
     },
-    querySelectorAll(sel) { return this.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return this.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return this.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return this.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -314,15 +375,21 @@ function createNavSplitterEnv() {
     localStorage,
     MutationObserver: FakeMutationObserver,
     location: { pathname: '/c/sess-w36-splitter', hash: '' },
-    matchMedia() { return { matches: false }; },
+    matchMedia() {
+      return { matches: false };
+    },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const set = winListeners.get(ev.type);
-      if (set) { for (const fn of Array.from(set)) fn(ev); }
+      if (set) {
+        for (const fn of Array.from(set)) fn(ev);
+      }
     }
   };
   doc.defaultView = win;
@@ -336,7 +403,9 @@ function createNavSplitterEnv() {
     requestAnimationFrameFn,
     cancelAnimationFrameFn,
     flushRaf,
-    setPointHits(hits) { pointHits = hits; }
+    setPointHits(hits) {
+      pointHits = hits;
+    }
   };
 }
 
@@ -346,19 +415,37 @@ function createTraceDomShim() {
     ownerDocument: doc,
     nodeType: 1,
     children: [],
-    get childNodes() { return this.children; },
-    get firstChild() { return this.children[0] || null; },
-    style: { setProperty() { }, removeProperty() { }, getPropertyValue() { return ''; } },
+    get childNodes() {
+      return this.children;
+    },
+    get firstChild() {
+      return this.children[0] || null;
+    },
+    style: {
+      setProperty() {},
+      removeProperty() {},
+      getPropertyValue() {
+        return '';
+      }
+    },
     classList: {
       _s: new Set(),
-      add(c) { this._s.add(c); },
-      remove(c) { this._s.delete(c); },
+      add(c) {
+        this._s.add(c);
+      },
+      remove(c) {
+        this._s.delete(c);
+      },
       toggle(c, force) {
-        if (force === undefined) return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
-        if (force) this._s.add(c); else this._s.delete(c);
+        if (force === undefined)
+          return this._s.has(c) ? (this._s.delete(c), false) : (this._s.add(c), true);
+        if (force) this._s.add(c);
+        else this._s.delete(c);
         return Boolean(force);
       },
-      contains(c) { return this._s.has(c); }
+      contains(c) {
+        return this._s.has(c);
+      }
     },
     _attrs: new Map(),
     _listeners: new Map(),
@@ -373,9 +460,15 @@ function createTraceDomShim() {
     scrollHeight: 0,
     clientHeight: 240,
     clientWidth: 640,
-    setAttribute(k, v) { this._attrs.set(k, String(v)); },
-    getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; },
-    removeAttribute(k) { this._attrs.delete(k); },
+    setAttribute(k, v) {
+      this._attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    },
+    removeAttribute(k) {
+      this._attrs.delete(k);
+    },
     appendChild(child) {
       if (!child) return child;
       if (child.nodeType === 11) {
@@ -387,47 +480,64 @@ function createTraceDomShim() {
       child.parentNode = this;
       return child;
     },
-    append(...kids) { for (const k of kids) this.appendChild(k); },
-    replaceChildren(...kids) { this.children = []; for (const k of kids) this.appendChild(k); },
-    remove() { },
+    append(...kids) {
+      for (const k of kids) this.appendChild(k);
+    },
+    replaceChildren(...kids) {
+      this.children = [];
+      for (const k of kids) this.appendChild(k);
+    },
+    remove() {},
     addEventListener(type, cb) {
       const arr = this._listeners.get(type) || [];
       arr.push(cb);
       this._listeners.set(type, arr);
     },
-    removeEventListener() { },
+    removeEventListener() {},
     dispatch(type, ev = {}) {
-      for (const cb of (this._listeners.get(type) || [])) {
-        cb({ target: this, preventDefault() { }, stopPropagation() { }, ...ev });
+      for (const cb of this._listeners.get(type) || []) {
+        cb({ target: this, preventDefault() {}, stopPropagation() {}, ...ev });
       }
     },
-    getBoundingClientRect() { return { left: 0, top: 0, right: 640, bottom: 240, width: 640, height: 240 }; },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, right: 640, bottom: 240, width: 640, height: 240 };
+    },
     getContext() {
       return {
-        scale() { },
-        clearRect() { },
-        fillRect() { },
-        strokeRect() { },
-        beginPath() { },
-        moveTo() { },
-        lineTo() { },
-        stroke() { },
-        fill() { },
-        arc() { },
-        rect() { },
-        clip() { },
-        save() { },
-        restore() { },
-        setLineDash() { },
-        fillText() { },
-        measureText(txt) { return { width: String(txt || '').length * 6 }; },
-        roundRect() { },
-        createLinearGradient() { return { addColorStop() { } }; }
+        scale() {},
+        clearRect() {},
+        fillRect() {},
+        strokeRect() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() {},
+        fill() {},
+        arc() {},
+        rect() {},
+        clip() {},
+        save() {},
+        restore() {},
+        setLineDash() {},
+        fillText() {},
+        measureText(txt) {
+          return { width: String(txt || '').length * 6 };
+        },
+        roundRect() {},
+        createLinearGradient() {
+          return { addColorStop() {} };
+        }
       };
     },
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    getRootNode() { return doc; },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getRootNode() {
+      return doc;
+    },
     cloneNode(deep) {
       const copy = createEl(doc, this.tagName);
       copy.className = this.className;
@@ -435,7 +545,9 @@ function createTraceDomShim() {
       copy.title = this.title;
       for (const [k, v] of this._attrs) copy._attrs.set(k, v);
       for (const c of this.classList._s) copy.classList.add(c);
-      if (deep) for (const kid of this.children) copy.appendChild(kid && kid.cloneNode ? kid.cloneNode(true) : kid);
+      if (deep)
+        for (const kid of this.children)
+          copy.appendChild(kid && kid.cloneNode ? kid.cloneNode(true) : kid);
       return copy;
     }
   });
@@ -514,7 +626,10 @@ test('W36-PR559-1: meter-media-preview filters Windows HIDDEN/SYSTEM/REPARSE_POI
         GetFileAttributesW: { arguments: ['buffer'], return: 'uint32' }
       });
       assert.ok(seenPaths.length >= 5);
-      assert.deepEqual(res.items.map((x) => x.name), ['01-normal.png']);
+      assert.deepEqual(
+        res.items.map((x) => x.name),
+        ['01-normal.png']
+      );
     } else {
       assert.equal(res.items.length, 5);
     }
@@ -591,7 +706,9 @@ test('W36-PR559-2: rollbackUnpublishedReclaim atomically restores unlinked files
     assert.equal(sha256Hex(await fsp.readFile(fileB)), metaB.sha256);
     const statA = await fsp.stat(fileA);
     assert.ok(Math.abs(statA.mtimeMs - expiredMtime) < 2000);
-    const leftovers = (await fsp.readdir(path.dirname(fileA))).filter((n) => n.startsWith('.rollback-'));
+    const leftovers = (await fsp.readdir(path.dirname(fileA))).filter((n) =>
+      n.startsWith('.rollback-')
+    );
     assert.deepEqual(leftovers, []);
   }
 
@@ -772,7 +889,9 @@ test('W36-PR559-2: rollbackUnpublishedReclaim atomically restores unlinked files
           if (path.basename(String(dst)) === 'manifest.json') {
             manifestRenameCount += 1;
             if (manifestRenameCount === 2) {
-              const txDirs = (await fs.promises.readdir(vaultRoot)).filter((d) => d.startsWith('tx_'));
+              const txDirs = (await fs.promises.readdir(vaultRoot)).filter((d) =>
+                d.startsWith('tx_')
+              );
               const blobsDir = path.join(vaultRoot, txDirs[0], 'blobs');
               const blobs = await fs.promises.readdir(blobsDir);
               await fs.promises.writeFile(
@@ -826,7 +945,9 @@ test('W36-PR559-2: rollbackUnpublishedReclaim atomically restores unlinked files
           if (path.basename(String(dst)) === 'manifest.json') {
             manifestRenameCount += 1;
             if (manifestRenameCount === 2) {
-              const txDirs = (await fs.promises.readdir(vaultRoot)).filter((d) => d.startsWith('tx_'));
+              const txDirs = (await fs.promises.readdir(vaultRoot)).filter((d) =>
+                d.startsWith('tx_')
+              );
               const blobsDir = path.join(vaultRoot, txDirs[0], 'blobs');
               const blobs = await fs.promises.readdir(blobsDir);
               await fs.promises.writeFile(
@@ -864,9 +985,18 @@ test('W36-PR559-2: rollbackUnpublishedReclaim atomically restores unlinked files
 
 test('W36-PR559-3: command-palette-and-nav skips geometry reads during pane resize, protects native splitter hitbox and preserves v1.1.66 collapse right clip-path', () => {
   const css = cmdkMod.buildCommandPaletteAndNavCss();
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed\.is-hover-expanded:not\(\.is-on-splitter\)::after/);
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed,\s*\n#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsing\s*\{\s*\n\s*clip-path:\s*inset\(-68px 0px -20px -24px\);/);
-  assert.match(css, /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed\.is-hover-expanded:not\(\.is-collapsing\)\s*\{\s*\n\s*clip-path:\s*inset\(-68px -12px -20px -24px\);/);
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed\.is-hover-expanded:not\(\.is-on-splitter\)::after/
+  );
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed,\s*\n#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsing\s*\{\s*\n\s*clip-path:\s*inset\(-68px 0px -20px -24px\);/
+  );
+  assert.match(
+    css,
+    /#ag-cmdk-nav-root \.ag-nav-capsule\.is-collapsed\.is-hover-expanded:not\(\.is-collapsing\)\s*\{\s*\n\s*clip-path:\s*inset\(-68px -12px -20px -24px\);/
+  );
   assert.doesNotMatch(css, /\binfinite\b/i);
 
   const env = createNavSplitterEnv();
@@ -935,9 +1065,15 @@ test('W36-PR559-3: command-palette-and-nav skips geometry reads during pane resi
 
 test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/titles/palette, audit canvas crosshair and media-lightbox O(1) preindex hoisting', () => {
   const colorsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'colors.js'), 'utf8');
-  const guardMatches = colorsSrc.match(/typeof activeDisposers !== 'undefined' && typeof activeDisposers\?\.add === 'function'/g) || [];
+  const guardMatches =
+    colorsSrc.match(
+      /typeof activeDisposers !== 'undefined' && typeof activeDisposers\?\.add === 'function'/g
+    ) || [];
   assert.equal(guardMatches.length, 2);
-  assert.doesNotMatch(colorsSrc, /(?<!typeof activeDisposers !== 'undefined' && )typeof activeDisposers\?\.add === 'function'/);
+  assert.doesNotMatch(
+    colorsSrc,
+    /(?<!typeof activeDisposers !== 'undefined' && )typeof activeDisposers\?\.add === 'function'/
+  );
 
   const isolatedSandbox = vm.createContext({});
   assert.doesNotThrow(() => {
@@ -947,7 +1083,10 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
     );
   });
 
-  const traceSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'execution-trace.js'), 'utf8');
+  const traceSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'execution-trace.js'),
+    'utf8'
+  );
   assert.doesNotMatch(traceSrc, /#34D399/i);
   assert.match(traceSrc, /#49B49B/);
   assert.match(traceSrc, /\.om-tl-main-canvas:hover,\s*\n\s*\.om-tl-wf-canvas:hover/);
@@ -969,28 +1108,63 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
 
   const traceHost = traceDoc.createElement('div');
   traceDoc.body.appendChild(traceHost);
-  const handle = traceSandbox.renderExecutionTraceInto(traceHost, {
-    executionTrace: {
-      totalSpanSec: 10,
-      nodes: [
-        { id: 'u1', lane: 'input', category: 'user', label: 'user', startMs: 1700000000000, endMs: 1700000001000, durationSec: 1, turnIndex: 1, stepIndex: 1, agentRole: 'main' },
-        { id: 'f1', lane: 'tool', category: 'file_read', label: 'read_file', startMs: 1700000002000, endMs: 1700000004000, durationSec: 2, turnIndex: 1, stepIndex: 2, agentRole: 'main' }
-      ]
-    }
-  }, { lang: 'zh-CN', active: true });
+  const handle = traceSandbox.renderExecutionTraceInto(
+    traceHost,
+    {
+      executionTrace: {
+        totalSpanSec: 10,
+        nodes: [
+          {
+            id: 'u1',
+            lane: 'input',
+            category: 'user',
+            label: 'user',
+            startMs: 1700000000000,
+            endMs: 1700000001000,
+            durationSec: 1,
+            turnIndex: 1,
+            stepIndex: 1,
+            agentRole: 'main'
+          },
+          {
+            id: 'f1',
+            lane: 'tool',
+            category: 'file_read',
+            label: 'read_file',
+            startMs: 1700000002000,
+            endMs: 1700000004000,
+            durationSec: 2,
+            turnIndex: 1,
+            stepIndex: 2,
+            agentRole: 'main'
+          }
+        ]
+      }
+    },
+    { lang: 'zh-CN', active: true }
+  );
   assert.ok(handle);
 
   const wfButtons = [];
   const allButtons = [];
   walkNodes(traceHost, (n) => {
     if (n.tagName === 'BUTTON') allButtons.push(n);
-    if (String(n.className || '').split(/\s+/).includes('om-tl-wf-row')) wfButtons.push(n);
+    if (
+      String(n.className || '')
+        .split(/\s+/)
+        .includes('om-tl-wf-row')
+    )
+      wfButtons.push(n);
   });
   assert.ok(wfButtons.length >= 2);
   for (const row of wfButtons) {
     assert.equal(row.tagName, 'BUTTON');
     assert.equal(row.type, 'button');
-    const leftChild = row.children.find((c) => String(c.className || '').split(/\s+/).includes('om-tl-wf-row-left'));
+    const leftChild = row.children.find((c) =>
+      String(c.className || '')
+        .split(/\s+/)
+        .includes('om-tl-wf-row-left')
+    );
     assert.ok(leftChild);
     assert.equal(leftChild.tagName, 'SPAN');
   }
@@ -1008,12 +1182,25 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
   assert.ok(disabledZoomBtns.length >= 2);
 
   const auditSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'audit-ui-interactions.mjs'), 'utf8');
-  assert.match(auditSrc, /api\.getGeminiResetStatus\s*=\s*async\s*\(\)\s*=>\s*\(\{\s*ok:\s*true,\s*latestReset:\s*null\s*\}\);/);
+  assert.match(
+    auditSrc,
+    /api\.getGeminiResetStatus\s*=\s*async\s*\(\)\s*=>\s*\(\{\s*ok:\s*true,\s*latestReset:\s*null\s*\}\);/
+  );
   assert.match(auditSrc, /\(tag === 'canvas' && cursor === 'crosshair'\)/);
 
-  const lightboxSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'), 'utf8');
-  assert.match(lightboxSrc, /const inComposer = Boolean\(target\.closest\?\.\(syncPreindexScope\)\);/);
-  assert.match(lightboxSrc, /const isAttachmentRoot = added\.getAttribute\?\.\('data-queued-msg-id'\) != null/);
+  const lightboxSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'media-lightbox.js'),
+    'utf8'
+  );
+  assert.match(
+    lightboxSrc,
+    /lastTargetInComposer = lastTargetOwn \? false : Boolean\(target\.closest\?\.\(syncPreindexScope\)\);/
+  );
+  assert.match(lightboxSrc, /const inComposer = lastTargetInComposer;/);
+  assert.match(
+    lightboxSrc,
+    /const isAttachmentRoot = added\.getAttribute\?\.\('data-queued-msg-id'\) != null/
+  );
   assert.match(lightboxSrc, /if \(inComposer \|\| isAttachmentRoot\)/);
 
   const observers = [];
@@ -1029,7 +1216,11 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
       parentElement: null,
       isConnected: true,
       style: {},
-      classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      classList: {
+        contains: (c) => classes.has(c),
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c)
+      },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
       setAttribute: (k, v) => attrs.set(k, String(v)),
       hasAttribute: (k) => attrs.has(k),
@@ -1051,7 +1242,10 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
       removeChild(child) {
         const idx = this.children.indexOf(child);
         if (idx >= 0) this.children.splice(idx, 1);
-        if (child) { child.parentNode = null; child.parentElement = null; }
+        if (child) {
+          child.parentNode = null;
+          child.parentElement = null;
+        }
         return child;
       },
       remove() {
@@ -1067,8 +1261,8 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
         }
         return false;
       },
-      addEventListener() { },
-      removeEventListener() { }
+      addEventListener() {},
+      removeEventListener() {}
     };
     return node;
   };
@@ -1079,8 +1273,8 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
     head: createObsNode('head'),
     body: createObsNode('body'),
     createElement: (tag) => createObsNode(tag),
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     querySelector: () => null,
     querySelectorAll: () => [],
     getElementById: () => null
@@ -1088,14 +1282,17 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
   const lbWin = {
     document: lbDoc,
     location: { href: 'https://antigravity.local/c/w36-lb', pathname: '/c/w36-lb', search: '' },
-    addEventListener() { },
-    removeEventListener() { },
+    addEventListener() {},
+    removeEventListener() {},
     getComputedStyle: () => ({ getPropertyValue: () => '' })
   };
   class CaptureObserver {
-    constructor(cb) { this.cb = cb; observers.push(this); }
-    observe() { }
-    disconnect() { }
+    constructor(cb) {
+      this.cb = cb;
+      observers.push(this);
+    }
+    observe() {}
+    disconnect() {}
   }
   const lbSandbox = {
     console,
@@ -1123,7 +1320,7 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
     queueMicrotask,
     performance,
     requestAnimationFrame: () => 1,
-    cancelAnimationFrame: () => { },
+    cancelAnimationFrame: () => {},
     MutationObserver: CaptureObserver,
     window: lbWin,
     document: lbDoc,
@@ -1149,13 +1346,32 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
       if (String(sel).includes('surface-composer')) targetClosestCount += 1;
     }
   });
-  const batchNodes = Array.from({ length: 500 }, () => createObsNode('div', {
-    onClosest(sel) {
-      if (String(sel).includes('surface-composer')) siblingClosestCount += 1;
-    }
-  }));
-  bodyObserver.cb([{ type: 'childList', target: plainContainer, addedNodes: batchNodes, removedNodes: [] }]);
+  const batchNodes = Array.from({ length: 500 }, () =>
+    createObsNode('div', {
+      onClosest(sel) {
+        if (String(sel).includes('surface-composer')) siblingClosestCount += 1;
+      }
+    })
+  );
+  bodyObserver.cb([
+    { type: 'childList', target: plainContainer, addedNodes: batchNodes, removedNodes: [] }
+  ]);
   assert.equal(targetClosestCount, 1);
+  assert.equal(siblingClosestCount, 0);
+
+  // Consecutive records targeting the same container reuse the cached closest() lookup
+  const multiRecords = Array.from({ length: 65 }, () => ({
+    type: 'childList',
+    target: plainContainer,
+    addedNodes: [createObsNode('div')],
+    removedNodes: []
+  }));
+  bodyObserver.cb(multiRecords);
+  assert.equal(
+    targetClosestCount,
+    2,
+    '65 consecutive records on the same target should only call closest() once per batch'
+  );
   assert.equal(siblingClosestCount, 0);
 
   let attachmentRootQueries = 0;
@@ -1166,9 +1382,376 @@ test('W36-PR559-4: colors activeDisposers guard, execution-trace button rows/tit
     attachmentRootQueries += 1;
     return [];
   };
-  bodyObserver.cb([{ type: 'childList', target: plainContainer, addedNodes: [queuedRoot], removedNodes: [] }]);
+  bodyObserver.cb([
+    { type: 'childList', target: plainContainer, addedNodes: [queuedRoot], removedNodes: [] }
+  ]);
   assert.equal(attachmentRootQueries, 1);
   viewer.dispose?.();
+
+  // Fast-send regression: all COMPOSER data-testid roots must synchronously preindex
+  // inline-data attachments across the 64/65 mutation boundary before the first rAF.
+  const matchSimpleSelector = (node, rawSel) => {
+    if (!node || node.nodeType !== 1) return false;
+    const parts = String(rawSel || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      if (part.includes(' ')) continue;
+      if (part.startsWith('.')) {
+        if (node.classList.contains(part.slice(1))) return true;
+        continue;
+      }
+      if (/^[a-z0-9-]+$/i.test(part)) {
+        if (node.tagName === part.toUpperCase()) return true;
+        continue;
+      }
+      const attrEq = part.match(/^([a-z0-9-]*)?\[([^\]=~*^$|]+)="([^"]*)"(?:\s+i)?\]$/i);
+      if (attrEq) {
+        const [, tagPrefix, attrName, attrVal] = attrEq;
+        if (tagPrefix && node.tagName !== tagPrefix.toUpperCase()) continue;
+        const actual = node.getAttribute(attrName);
+        if (
+          actual !== null &&
+          (part.endsWith('i]')
+            ? actual.toLowerCase() === attrVal.toLowerCase()
+            : actual === attrVal)
+        ) {
+          return true;
+        }
+        continue;
+      }
+      const attrContains = part.match(/^\[([^\]=~*^$|]+)\*="([^"]*)"(?:\s+i)?\]$/i);
+      if (attrContains) {
+        const [, attrName, needle] = attrContains;
+        const actual = node.getAttribute(attrName);
+        if (actual !== null && actual.toLowerCase().includes(needle.toLowerCase())) return true;
+        continue;
+      }
+      const attrExists = part.match(/^([a-z0-9-]*)?\[([^\]=~*^$|]+)\]$/i);
+      if (attrExists) {
+        const [, tagPrefix, attrName] = attrExists;
+        if (tagPrefix && node.tagName !== tagPrefix.toUpperCase()) continue;
+        if (node.getAttribute(attrName) !== null) return true;
+      }
+    }
+    return false;
+  };
+
+  const runFastSendScenario = (composerTestId, mode) => {
+    const fsObservers = [];
+    const docListeners = new Map();
+    const rafQueue = [];
+    const createdBlobs = [];
+    const makeNode = (tag, attrsObj = {}) => {
+      const attrs = new Map(Object.entries(attrsObj));
+      const classes = new Set(
+        String(attrsObj.class || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+      const node = {
+        nodeType: 1,
+        tagName: String(tag || 'div').toUpperCase(),
+        id: attrs.get('id') || '',
+        alt: attrs.get('alt') || '',
+        title: attrs.get('title') || '',
+        src: attrs.get('src') || '',
+        currentSrc: attrs.get('src') || '',
+        textContent: '',
+        dataset: {},
+        style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
+        children: [],
+        parentNode: null,
+        parentElement: null,
+        isConnected: true,
+        classList: {
+          contains: (c) => classes.has(c),
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c)
+        },
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        setAttribute: (k, v) => {
+          attrs.set(k, String(v));
+          if (k === 'id') node.id = String(v);
+          if (k === 'src') {
+            node.src = String(v);
+            node.currentSrc = String(v);
+          }
+        },
+        removeAttribute: (k) => attrs.delete(k),
+        hasAttribute: (k) => attrs.has(k),
+        matches(sel) {
+          return matchSimpleSelector(this, sel);
+        },
+        closest(sel) {
+          let cur = this;
+          while (cur && cur.nodeType === 1) {
+            if (matchSimpleSelector(cur, sel)) return cur;
+            cur = cur.parentElement || cur.parentNode;
+          }
+          return null;
+        },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (n) => {
+            for (const c of n.children || []) {
+              if (matchSimpleSelector(c, sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(this);
+          return out;
+        },
+        querySelector(sel) {
+          return this.querySelectorAll(sel)[0] || null;
+        },
+        appendChild(child) {
+          if (child) {
+            this.children.push(child);
+            child.parentNode = this;
+            child.parentElement = this;
+            child.isConnected = this.isConnected;
+          }
+          return child;
+        },
+        removeChild(child) {
+          const idx = this.children.indexOf(child);
+          if (idx >= 0) this.children.splice(idx, 1);
+          if (child) {
+            child.parentNode = null;
+            child.parentElement = null;
+            const markDisconnected = (n) => {
+              n.isConnected = false;
+              for (const c of n.children || []) markDisconnected(c);
+            };
+            markDisconnected(child);
+          }
+          return child;
+        },
+        remove() {
+          if (this.parentNode && typeof this.parentNode.removeChild === 'function') {
+            this.parentNode.removeChild(this);
+          }
+        },
+        contains(other) {
+          let cur = other;
+          while (cur) {
+            if (cur === this) return true;
+            cur = cur.parentNode || cur.parentElement;
+          }
+          return false;
+        },
+        attachShadow() {
+          const sr = makeNode('shadow-root');
+          this.shadowRoot = sr;
+          return sr;
+        },
+        addEventListener() {},
+        removeEventListener() {},
+        focus() {}
+      };
+      return node;
+    };
+
+    const fsDoc = {
+      nodeType: 9,
+      hidden: false,
+      documentElement: makeNode('html'),
+      head: makeNode('head'),
+      body: makeNode('body'),
+      createElement: (tag) => makeNode(tag),
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = docListeners.get(type);
+        if (arr) {
+          const idx = arr.indexOf(fn);
+          if (idx >= 0) arr.splice(idx, 1);
+        }
+      },
+      querySelector(sel) {
+        return this.body.querySelector(sel);
+      },
+      querySelectorAll(sel) {
+        return this.body.querySelectorAll(sel);
+      },
+      getElementById: () => null
+    };
+    fsDoc.documentElement.appendChild(fsDoc.head);
+    fsDoc.documentElement.appendChild(fsDoc.body);
+
+    const fsWin = {
+      document: fsDoc,
+      location: {
+        href: 'https://antigravity.local/c/fast-send',
+        origin: 'https://antigravity.local',
+        pathname: '/c/fast-send',
+        search: ''
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      getComputedStyle: () => ({ getPropertyValue: () => '' })
+    };
+    class FsObserver {
+      constructor(cb) {
+        this.cb = cb;
+        fsObservers.push(this);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const MockURL = class extends URL {};
+    MockURL.createObjectURL = (blob) => {
+      createdBlobs.push({ size: Number(blob?.size || 0), type: String(blob?.type || '') });
+      return `blob:https://antigravity.local/mock-${createdBlobs.length}`;
+    };
+    MockURL.revokeObjectURL = () => {};
+
+    const fsSandbox = {
+      console,
+      Math,
+      Date,
+      Array,
+      Object,
+      Set,
+      Map,
+      WeakMap,
+      WeakSet,
+      JSON,
+      RegExp,
+      Error,
+      TypeError,
+      Promise,
+      Uint8Array,
+      Blob,
+      URL: MockURL,
+      URLSearchParams,
+      parseInt,
+      parseFloat,
+      isNaN,
+      isFinite,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      queueMicrotask,
+      performance,
+      requestAnimationFrame: (fn) => {
+        rafQueue.push(fn);
+        return rafQueue.length;
+      },
+      cancelAnimationFrame: () => {},
+      MutationObserver: FsObserver,
+      window: fsWin,
+      document: fsDoc,
+      location: fsWin.location,
+      getComputedStyle: fsWin.getComputedStyle
+    };
+    fsSandbox.globalThis = fsSandbox;
+    fsSandbox.self = fsSandbox;
+    vm.createContext(fsSandbox);
+    vm.runInContext(lightboxSrc, fsSandbox, { filename: 'media-lightbox.js' });
+
+    const fsViewer = fsSandbox.AGMediaLightbox.createMediaLightbox({
+      t: (k) => k,
+      lightboxEnabled: true,
+      readMedia: async () => ({ ok: false })
+    });
+    fsViewer.start();
+
+    const thumbSrc = `data:image/png;base64,${Buffer.from(`thumb-${composerTestId}-${mode}`).toString('base64')}`;
+    const composerRoot = makeNode('div', { 'data-testid': composerTestId });
+    const attachCard = makeNode('div', { 'data-testid': 'input-attachment' });
+    const compImg = makeNode('img', { src: thumbSrc, alt: 'fast.png' });
+    compImg.__reactFiber$test = {
+      memoizedProps: {
+        attachment: {
+          name: 'fast.png',
+          payload: {
+            case: 'inlineData',
+            value: { data: new fsSandbox.Uint8Array(3000), mimeType: 'image/png' }
+          }
+        }
+      },
+      return: null
+    };
+    attachCard.appendChild(compImg);
+    composerRoot.appendChild(attachCard);
+    fsDoc.body.appendChild(composerRoot);
+
+    const siblings = Array.from({ length: mode === '64-nodes' ? 63 : 64 }, () => {
+      const s = makeNode('div');
+      fsDoc.body.appendChild(s);
+      return s;
+    });
+
+    const obs = fsObservers[0];
+    if (mode === '65-records') {
+      const recs = [
+        { type: 'childList', target: fsDoc.body, addedNodes: [composerRoot], removedNodes: [] }
+      ];
+      for (const s of siblings) {
+        recs.push({ type: 'childList', target: fsDoc.body, addedNodes: [s], removedNodes: [] });
+      }
+      obs.cb(recs);
+    } else {
+      obs.cb([
+        {
+          type: 'childList',
+          target: fsDoc.body,
+          addedNodes: [composerRoot, ...siblings],
+          removedNodes: []
+        }
+      ]);
+    }
+
+    // Remove composer before the first animation frame runs
+    assert.ok(rafQueue.length > 0, `${composerTestId}/${mode} should schedule deferred slice`);
+    composerRoot.remove();
+
+    // Now render the sent user message with only the thumbnail (no fiber inlineData)
+    const userMsg = makeNode('section', { 'data-testid': 'user-message' });
+    const mediaScroll = makeNode('div', { 'data-testid': 'user-message-media-scroll' });
+    const sentCard = makeNode('div', { 'data-testid': 'chat-composer-attachment' });
+    const sentImg = makeNode('img', { src: thumbSrc, alt: 'fast.png' });
+    sentCard.appendChild(sentImg);
+    mediaScroll.appendChild(sentCard);
+    userMsg.appendChild(mediaScroll);
+    fsDoc.body.appendChild(userMsg);
+
+    const clickHandlers = docListeners.get('click') || [];
+    for (const fn of clickHandlers) {
+      try {
+        fn({
+          isTrusted: true,
+          defaultPrevented: false,
+          button: 0,
+          target: sentImg,
+          preventDefault() {},
+          stopImmediatePropagation() {},
+          stopPropagation() {}
+        });
+      } catch {}
+    }
+    fsViewer.dispose?.();
+    return createdBlobs;
+  };
+
+  for (const composerTestId of [
+    'composer',
+    'chat-input',
+    'chat-composer-attachments',
+    'agent-input-box'
+  ]) {
+    for (const mode of ['64-nodes', '65-nodes', '65-records']) {
+      const blobs = runFastSendScenario(composerTestId, mode);
+      assert.ok(
+        blobs.some((b) => b.size === 3000 && b.type === 'image/png'),
+        `Expected ${composerTestId} (${mode}) to resolve inline-data:3000 after pre-rAF composer removal, got ${JSON.stringify(blobs)}`
+      );
+    }
+  }
 });
 
 test('W36-PR559-5: dual-target build via AG_RENDERER_OUT, strict i18n zero violations and banned wording/animation/star-founder guardrails', () => {
@@ -1192,7 +1775,13 @@ test('W36-PR559-5: dual-target build via AG_RENDERER_OUT, strict i18n zero viola
     assert.ok(desktopCode.includes('is-on-splitter'));
     assert.ok(desktopCode.includes('data-pane-resizing'));
     assert.ok(desktopCode.includes('clip-path: inset(-68px 0px -20px -24px)'));
-    assert.ok(desktopCode.includes('const inComposer = Boolean(target.closest?.(syncPreindexScope))'));
+    assert.ok(
+      desktopCode.includes(
+        'lastTargetInComposer = lastTargetOwn ? false : Boolean(target.closest?.(syncPreindexScope))'
+      )
+    );
+    assert.ok(desktopCode.includes('const inComposer = lastTargetInComposer;'));
+    assert.ok(desktopCode.includes("'chat-composer-attachments'"));
   } finally {
     if (prevOut === undefined) delete process.env.AG_RENDERER_OUT;
     else process.env.AG_RENDERER_OUT = prevOut;
