@@ -52,6 +52,27 @@
     };
   }
 
+  function hasSnapshotContent(snap) {
+    if (!snap || typeof snap !== 'object') return false;
+    return Boolean(
+      typeof snap.booleanValue === 'boolean' ||
+        (typeof snap.numericValue === 'number' && Number.isFinite(snap.numericValue)) ||
+        (Array.isArray(snap.labels) && snap.labels.length > 0) ||
+        Boolean(snap.note)
+    );
+  }
+
+  function hasSummaryContent(summary) {
+    if (!summary || typeof summary !== 'object') return false;
+    return Boolean(
+      Number(summary.count || 0) > 0 ||
+        typeof summary.booleanValue === 'boolean' ||
+        (typeof summary.numericValue === 'number' && Number.isFinite(summary.numericValue)) ||
+        (Array.isArray(summary.labels) && summary.labels.length > 0) ||
+        Boolean(summary.note)
+    );
+  }
+
   function createAnnotationStateController(options = {}) {
     const maxNoteLength =
       Number.isFinite(Number(options.maxNoteLength)) && Number(options.maxNoteLength) > 0
@@ -165,30 +186,40 @@
       }
     }
 
-    async function hydrate() {
+    async function hydrateInternal(opts = {}) {
+      const allowWhileBusy = Boolean(opts && opts.allowWhileBusy);
       if (state.disposed || !hydrateFn) return null;
-      if (inFlightHydratePromise) return inFlightHydratePromise;
+      if (!allowWhileBusy && state.busy) return null;
+      if (!allowWhileBusy && inFlightHydratePromise) return inFlightHydratePromise;
       const myFetchSeq = ++state.fetchSeq;
+      const startCommitSeq = state.commitSeq;
       const promise = (async () => {
         try {
           const fetched = await hydrateFn({ callKey, cascadeId, stepIndex, fetchSeq: myFetchSeq });
-          if (state.disposed || !isActiveFn() || myFetchSeq !== state.fetchSeq) {
+          if (
+            state.disposed ||
+            !isActiveFn() ||
+            myFetchSeq !== state.fetchSeq ||
+            state.commitSeq !== startCommitSeq ||
+            (!allowWhileBusy && state.busy)
+          ) {
             return null;
           }
           if (fetched && typeof fetched === 'object' && fetched.ok === false) {
             return null;
           }
-          const summary =
+          const rawSummary =
             fetched && typeof fetched === 'object' && Object.hasOwn(fetched, 'summary')
               ? fetched.summary
               : fetched;
+          const effectiveSummary = hasSummaryContent(rawSummary) ? rawSummary : null;
           state.hydrated = true;
-          if (summary && typeof summary === 'object') {
-            applyFetchedSummary(summary);
+          if (effectiveSummary) {
+            applyFetchedSummary(effectiveSummary);
           }
-          onHydrated(summary || null, snapshot());
+          onHydrated(effectiveSummary, snapshot());
           emit();
-          return summary || null;
+          return effectiveSummary;
         } catch {
           return null;
         } finally {
@@ -197,12 +228,18 @@
           }
         }
       })();
-      inFlightHydratePromise = promise;
+      if (!allowWhileBusy) {
+        inFlightHydratePromise = promise;
+      }
       return promise;
     }
 
+    async function hydrate() {
+      return hydrateInternal({ allowWhileBusy: false });
+    }
+
     function setNoteDraft(rawText) {
-      if (state.disposed) return snapshot();
+      if (state.disposed || state.busy) return snapshot();
       state.dirty.note = true;
       state.draft.note = String(rawText || '').slice(0, maxNoteLength);
       return snapshot();
@@ -246,13 +283,17 @@
       }
       const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
       const myCommitSeq = ++state.commitSeq;
+      inFlightHydratePromise = null;
+      if (state.hydrated || !hydrateFn) {
+        state.fetchSeq += 1;
+      }
       state.busy = true;
       state.busyAction = 'save';
       emit();
 
       try {
         if (!state.hydrated && hydrateFn) {
-          await hydrate();
+          await hydrateInternal({ allowWhileBusy: true });
           if (state.disposed || !isActiveFn() || myCommitSeq !== state.commitSeq) {
             return { ok: false, ignored: true };
           }
@@ -269,15 +310,16 @@
         if (saveFn) {
           res = await saveFn(payload);
         } else {
+          const hasLocalContent = hasSnapshotContent(state.draft);
           res = {
             ok: true,
             summary: {
-              count: 1,
+              count: hasLocalContent ? 1 : 0,
               booleanValue: state.draft.booleanValue,
               numericValue: state.draft.numericValue,
               labels: state.draft.labels.slice(),
               note: state.draft.note,
-              updatedAtMs: Date.now()
+              updatedAtMs: hasLocalContent ? Date.now() : 0
             }
           };
         }
@@ -288,20 +330,24 @@
 
         if (res && res.ok !== false) {
           state.hydrated = true;
-          const summary = res.summary || {
-            count: 1,
+          const hasDraftContent = hasSnapshotContent(state.draft);
+          const rawSummary = res.summary || {
+            count: hasDraftContent ? 1 : 0,
             booleanValue: state.draft.booleanValue,
             numericValue: state.draft.numericValue,
             labels: state.draft.labels.slice(),
             note: state.draft.note,
-            updatedAtMs: Date.now()
+            updatedAtMs: hasDraftContent ? Date.now() : 0
           };
-          const norm = normalizeAnnotationSnapshot(summary, maxNoteLength);
+          const effectiveSummary = hasSummaryContent(rawSummary) ? rawSummary : null;
+          const norm = effectiveSummary
+            ? normalizeAnnotationSnapshot(effectiveSummary, maxNoteLength)
+            : createEmptyAnnotationSnapshot();
           state.committed = cloneAnnotationSnapshot(norm);
           state.draft = cloneAnnotationSnapshot(norm);
           resetDirty(false);
-          onSaveSuccess(res, summary, snapshot());
-          return { ...res, ok: true, summary };
+          onSaveSuccess(res, effectiveSummary, snapshot());
+          return { ...res, ok: true, summary: effectiveSummary };
         }
 
         restoreDraftFromCommitted();
@@ -380,17 +426,24 @@
       if (state.busy || state.disposed) {
         return { ok: false, ignored: true, busy: state.busy };
       }
+      state.fetchSeq += 1;
+      inFlightHydratePromise = null;
       const myCommitSeq = ++state.commitSeq;
       state.busy = true;
       state.busyAction = 'delete';
       emit();
 
+      const isStepWideClear = !callKey && Boolean(cascadeId && stepIndex !== null);
       const delPayload = {
         action: 'delete',
         callKey,
         cascadeId,
         stepIndex
       };
+      if (isStepWideClear) {
+        delPayload.clearStep = true;
+        delPayload.scope = 'step';
+      }
 
       try {
         let res = null;
@@ -405,6 +458,7 @@
         }
 
         if (res && res.ok !== false) {
+          state.hydrated = true;
           state.committed = createEmptyAnnotationSnapshot();
           state.draft = createEmptyAnnotationSnapshot();
           resetDirty(false);
@@ -438,6 +492,9 @@
       state.disposed = true;
       state.busy = false;
       state.busyAction = null;
+      state.fetchSeq += 1;
+      state.commitSeq += 1;
+      inFlightHydratePromise = null;
     }
 
     return {
@@ -461,6 +518,8 @@
     normalizeAnnotationLabels,
     normalizeAnnotationSnapshot,
     cloneAnnotationSnapshot,
+    hasSnapshotContent,
+    hasSummaryContent,
     createAnnotationStateController
   };
 

@@ -305,7 +305,7 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlAnnSaved: __AG_TR__('已保存', '已儲存', 'Saved'),
     tlAnnCleared: __AG_TR__('已清除', '已清除', 'Cleared'),
     tlAnnSaveFail: __AG_TR__('保存标注失败', '儲存標註失敗', 'Failed to save annotation'),
-    tlAnnDeleteFail: __AG_TR__('清除标注失败', '清除標註失敗', 'Failed to clear annotation')
+    tlAnnClearFailed: __AG_TR__('清除失败', '清除失敗', 'Clear failed')
   };
   if (OM_TRACE_EXT_COPY_CACHE.size > 32) OM_TRACE_EXT_COPY_CACHE.clear();
   OM_TRACE_EXT_COPY_CACHE.set(l, out);
@@ -1753,7 +1753,7 @@ function omTraceEnsureStyles(containerEl) {
       box-sizing: border-box;
     }
     .om-tl-ann-status { font-size: 10px; color: var(--om-muted); margin-left: auto; }
-    .om-tl-ann-status.is-error { color: #F87171; }
+    .om-tl-ann-status.is-error, .om-tl-ann-status.is-err { color: #F87171; }
     .om-trace-empty {
       padding: 32px 18px;
       text-align: center;
@@ -2782,6 +2782,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     collapsedTurns: new Set(),
     drawerOpen: false,
     drawerMode: 'range',
+    activeAnnCtrl: null,
     bgDirty: true,
     G: {
       W: 640,
@@ -5651,7 +5652,44 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     }
   });
 
+  function omTraceHasAnnSummaryContent(summary) {
+    if (!summary || typeof summary !== 'object') return false;
+    return Boolean(
+      Number(summary.count || 0) > 0
+      || typeof summary.booleanValue === 'boolean'
+      || (typeof summary.numericValue === 'number' && Number.isFinite(summary.numericValue))
+      || (Array.isArray(summary.labels) && summary.labels.length > 0)
+      || Boolean(summary.note)
+    );
+  }
+
+  function evictTraceStepBoundCallSummaries(cascadeId, stepIdx) {
+    const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
+    if (!targetCascadeLower || stepIdx === null || !Number.isFinite(Number(stepIdx))) return;
+    const targetStepNum = Math.floor(Number(stepIdx));
+    for (const [ck, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
+      const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+      if (
+        anns.some(
+          (a) =>
+            String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower
+            && Number(a?.stepIndex) === targetStepNum
+        )
+      ) {
+        st.annotationsByCallKey.delete(ck);
+      }
+    }
+  }
+
+  function disposeActiveTraceAnnCtrl() {
+    if (st.activeAnnCtrl) {
+      try { st.activeAnnCtrl.dispose(); } catch { }
+      st.activeAnnCtrl = null;
+    }
+  }
+
   function renderDrawer() {
+    disposeActiveTraceAnnCtrl();
     const copy = getCopy();
     drawerEl.setAttribute('aria-label', copy.tlDrawerAria);
     drawerEl.classList.toggle('is-open', st.drawerOpen);
@@ -5914,19 +5952,21 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           ctrlEl.setAttribute('aria-busy', busyStr);
         }
         if (busy) {
-          annStatusEl.classList.remove('is-error');
+          annStatusEl.classList.remove('is-error', 'is-err');
+          annStatusEl.removeAttribute('data-om-tl-ann-error');
           annStatusEl.textContent = snap.busyAction === 'delete' ? copy.tlAnnClearing : copy.tlAnnSaving;
         }
       };
 
       const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
         const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
-        if (summary) {
+        const effectiveSummary = omTraceHasAnnSummaryContent(summary) ? summary : null;
+        if (effectiveSummary) {
           if (effectiveCallKey) {
-            st.annotationsByCallKey.set(effectiveCallKey, summary);
+            st.annotationsByCallKey.set(effectiveCallKey, effectiveSummary);
           } else if (traceStepMapKey) {
-            st.annotationsByUnboundStepKey.set(traceStepMapKey, summary);
-            st.annotationsByStepKey.set(traceStepMapKey, summary);
+            st.annotationsByUnboundStepKey.set(traceStepMapKey, effectiveSummary);
+            st.annotationsByStepKey.set(traceStepMapKey, effectiveSummary);
           }
         } else {
           if (effectiveCallKey) {
@@ -5934,6 +5974,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           } else if (traceStepMapKey) {
             st.annotationsByUnboundStepKey.delete(traceStepMapKey);
             st.annotationsByStepKey.delete(traceStepMapKey);
+            evictTraceStepBoundCallSummaries(traceCascadeId, traceStepIdx);
           }
         }
         try {
@@ -5944,7 +5985,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
                 callKey: effectiveCallKey,
                 cascadeId: traceCascadeId,
                 stepIndex: traceStepIdx,
-                summary
+                summary: effectiveSummary
               }
             }));
           }
@@ -5957,328 +5998,137 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         || (typeof window !== 'undefined' && window.AGAnnotationStateController)
         || (typeof require === 'function' ? (() => { try { return require('./annotation-state-controller'); } catch { return null; } })() : null);
 
-      const createTraceAnnController = (annOpts) => {
-        if (annCtrlMod && typeof annCtrlMod.createAnnotationStateController === 'function') {
-          return annCtrlMod.createAnnotationStateController(annOpts);
-        }
-        const cloneSnap = (s) => ({
-          booleanValue: typeof s?.booleanValue === 'boolean' ? s.booleanValue : null,
-          numericValue: typeof s?.numericValue === 'number' && Number.isFinite(s.numericValue) ? s.numericValue : null,
-          labels: Array.isArray(s?.labels) ? s.labels.slice() : [],
-          note: String(s?.note || '')
-        });
-        const state = {
-          committed: cloneSnap(annOpts.initialSummary),
-          draft: cloneSnap(annOpts.initialSummary),
-          dirty: { booleanValue: false, numericValue: false, labels: false, note: false },
-          hydrated: Boolean(annOpts.hydrated),
-          busy: false,
-          busyAction: null,
-          commitSeq: 0
-        };
-        const emitState = () => {
-          if (annOpts.isActive()) {
-            annOpts.onStateChange({
-              committed: cloneSnap(state.committed),
-              draft: cloneSnap(state.draft),
-              dirty: { ...state.dirty },
-              hydrated: state.hydrated,
-              busy: state.busy,
-              busyAction: state.busyAction
-            });
-          }
-        };
-        const rollback = () => {
-          const keepNote = Boolean(state.dirty.note);
-          const noteVal = keepNote ? state.draft.note : state.committed.note;
-          state.draft = cloneSnap(state.committed);
-          if (keepNote) state.draft.note = noteVal;
-          state.dirty.booleanValue = false;
-          state.dirty.numericValue = false;
-          state.dirty.labels = false;
-          if (!keepNote) state.dirty.note = false;
-        };
-        const hydrate = async () => {
-          if (typeof annOpts.hydrate !== 'function') return null;
-          const fetched = await annOpts.hydrate();
-          if (!annOpts.isActive()) return null;
-          if (fetched && fetched.ok === false) return null;
-          const summary = fetched && Object.hasOwn(fetched, 'summary') ? fetched.summary : fetched;
-          state.hydrated = true;
-          if (summary && typeof summary === 'object') {
-            state.committed = cloneSnap(summary);
-            if (!state.dirty.booleanValue && typeof summary.booleanValue === 'boolean') state.draft.booleanValue = summary.booleanValue;
-            if (!state.dirty.numericValue && typeof summary.numericValue === 'number' && Number.isFinite(summary.numericValue)) state.draft.numericValue = summary.numericValue;
-            if (!state.dirty.labels && Array.isArray(summary.labels)) state.draft.labels = summary.labels.slice();
-            if (!state.dirty.note && typeof summary.note === 'string') state.draft.note = summary.note;
-          }
-          emitState();
-          return summary || null;
-        };
-        const save = async (editOpts = {}) => {
-          if (state.busy) return { ok: false, ignored: true, busy: true };
-          const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
-          const mySeq = ++state.commitSeq;
-          state.busy = true;
-          state.busyAction = 'save';
-          emitState();
-          try {
-            if (!state.hydrated && typeof annOpts.hydrate === 'function') {
-              await hydrate();
-              if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
+      annCtrl = annCtrlMod && typeof annCtrlMod.createAnnotationStateController === 'function'
+        ? annCtrlMod.createAnnotationStateController({
+          callKey: traceCallKey,
+          cascadeId: traceCascadeId,
+          stepIndex: traceStepIdx,
+          source: 'trace',
+          initialSummary: existingAnn,
+          hydrated: traceRecordHydrated,
+          isActive: () => !st.disposed && st.drawerOpen && st.selectedEventId === ev.id,
+          getNoteText: () => annNoteEl.value,
+          hydrate: async () => {
+            const api = st.opts?.annotationsApi;
+            if (!api || typeof api.list !== 'function') return null;
+            if (!traceCallKey && !(traceCascadeId && traceStepIdx !== null)) return null;
+            const myDrawerSeq = ++st.drawerAnnFetchSeq;
+            const query = { limit: 50 };
+            if (traceCallKey) query.callKey = traceCallKey;
+            if (traceCascadeId && traceStepIdx !== null) {
+              query.cascadeId = traceCascadeId;
+              query.stepIndex = traceStepIdx;
             }
-            const cleanNote = String(annOpts.getNoteText ? annOpts.getNoteText() : state.draft.note).slice(0, 4000).trim();
-            if (mode === 'full' || state.dirty.note) state.draft.note = cleanNote;
-            const payload = {
-              action: 'upsert',
-              callKey: annOpts.callKey,
-              cascadeId: annOpts.cascadeId,
-              stepIndex: annOpts.stepIndex,
-              configKey: 'user_feedback',
-              scoreName: 'user_feedback',
-              source: annOpts.source || 'trace'
-            };
-            if (mode === 'full') {
-              payload.booleanValue = state.draft.booleanValue;
-              payload.numericValue = state.draft.numericValue;
-              payload.labels = state.draft.labels.slice();
-              payload.note = cleanNote;
-            } else {
-              if (mode === 'boolean' || state.dirty.booleanValue) payload.booleanValue = state.draft.booleanValue;
-              if (mode === 'numeric' || state.dirty.numericValue) payload.numericValue = state.draft.numericValue;
-              if (mode === 'labels' || state.dirty.labels) payload.labels = state.draft.labels.slice();
-              if (state.dirty.note) payload.note = cleanNote;
+            const res = await api.list(query);
+            if (st.disposed || myDrawerSeq !== st.drawerAnnFetchSeq || !st.drawerOpen || st.selectedEventId !== ev.id) {
+              return { ok: false };
             }
-            const res = await annOpts.save(payload);
-            if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
-            if (res && res.ok !== false) {
-              state.hydrated = true;
-              const summary = res.summary || {
-                count: 1,
-                booleanValue: state.draft.booleanValue,
-                numericValue: state.draft.numericValue,
-                labels: state.draft.labels.slice(),
-                note: state.draft.note,
-                updatedAtMs: Date.now()
-              };
-              state.committed = cloneSnap(summary);
-              state.draft = cloneSnap(summary);
-              state.dirty = { booleanValue: false, numericValue: false, labels: false, note: false };
-              annOpts.onSaveSuccess(res, summary);
-              return { ...res, ok: true, summary };
-            }
-            rollback();
-            annOpts.onSaveError(String(res?.error || res?.message || '').trim(), res);
-            return { ok: false, error: res?.error || 'save_failed' };
-          } catch (err) {
-            if (annOpts.isActive() && mySeq === state.commitSeq) {
-              rollback();
-              annOpts.onSaveError(String(err?.message || '').trim(), err);
-            }
-            return { ok: false, error: err?.message || 'save_failed' };
-          } finally {
-            state.busy = false;
-            state.busyAction = null;
-            emitState();
-          }
-        };
-        const remove = async () => {
-          if (state.busy) return { ok: false, ignored: true, busy: true };
-          const mySeq = ++state.commitSeq;
-          state.busy = true;
-          state.busyAction = 'delete';
-          emitState();
-          try {
-            const res = await annOpts.delete({
-              action: 'delete',
-              callKey: annOpts.callKey,
-              cascadeId: annOpts.cascadeId,
-              stepIndex: annOpts.stepIndex
-            });
-            if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
-            if (res && res.ok !== false) {
-              state.committed = cloneSnap(null);
-              state.draft = cloneSnap(null);
-              state.dirty = { booleanValue: false, numericValue: false, labels: false, note: false };
-              annOpts.onDeleteSuccess(res);
-              return { ...res, ok: true };
-            }
-            rollback();
-            annOpts.onDeleteError(String(res?.error || res?.message || '').trim(), res);
-            return { ok: false, error: res?.error || 'delete_failed' };
-          } catch (err) {
-            if (annOpts.isActive() && mySeq === state.commitSeq) {
-              rollback();
-              annOpts.onDeleteError(String(err?.message || '').trim(), err);
-            }
-            return { ok: false, error: err?.message || 'delete_failed' };
-          } finally {
-            state.busy = false;
-            state.busyAction = null;
-            emitState();
-          }
-        };
-        return {
-          isBusy: () => state.busy,
-          hydrate,
-          setNoteDraft: (txt) => {
-            state.dirty.note = true;
-            state.draft.note = String(txt || '').slice(0, 4000);
-          },
-          toggleBoolean: (v) => {
-            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
-            state.draft.booleanValue = state.draft.booleanValue === v ? null : v;
-            state.dirty.booleanValue = true;
-            emitState();
-            return save({ mode: 'boolean' });
-          },
-          toggleNumeric: (v) => {
-            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
-            state.draft.numericValue = state.draft.numericValue === v ? null : v;
-            state.dirty.numericValue = true;
-            emitState();
-            return save({ mode: 'numeric' });
-          },
-          toggleLabel: (lbl) => {
-            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
-            const idx = state.draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
-            if (idx >= 0) state.draft.labels.splice(idx, 1);
-            else state.draft.labels.push(lbl);
-            state.dirty.labels = true;
-            emitState();
-            return save({ mode: 'labels' });
-          },
-          addCustomLabel: (lbl) => {
-            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
-            const clean = String(lbl || '').trim().slice(0, 64);
-            if (!clean) return Promise.resolve({ ok: false, ignored: true });
-            if (!state.draft.labels.some((x) => x.toLowerCase() === clean.toLowerCase())) {
-              state.draft.labels.push(clean);
-            }
-            state.dirty.labels = true;
-            emitState();
-            return save({ mode: 'labels' });
-          },
-          save,
-          remove
-        };
-      };
-
-      annCtrl = createTraceAnnController({
-        callKey: traceCallKey,
-        cascadeId: traceCascadeId,
-        stepIndex: traceStepIdx,
-        source: 'trace',
-        initialSummary: existingAnn,
-        hydrated: traceRecordHydrated,
-        isActive: () => !st.disposed && st.drawerOpen && st.selectedEventId === ev.id,
-        getNoteText: () => annNoteEl.value,
-        hydrate: async () => {
-          const api = st.opts?.annotationsApi;
-          if (!api || typeof api.list !== 'function') return null;
-          if (!traceCallKey && !(traceCascadeId && traceStepIdx !== null)) return null;
-          const myDrawerSeq = ++st.drawerAnnFetchSeq;
-          const query = { limit: 50 };
-          if (traceCallKey) query.callKey = traceCallKey;
-          if (traceCascadeId && traceStepIdx !== null) {
-            query.cascadeId = traceCascadeId;
-            query.stepIndex = traceStepIdx;
-          }
-          const res = await api.list(query);
-          if (st.disposed || myDrawerSeq !== st.drawerAnnFetchSeq || !st.drawerOpen || st.selectedEventId !== ev.id) {
-            return { ok: false };
-          }
-          if (!res || res.ok === false) return { ok: false };
-          const fetchedSummary = (traceCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, traceCallKey)
-            ? res.byCallKey[traceCallKey]
-            : null)
-            || (traceStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, traceStepMapKey)
-              ? res.byUnboundCascadeStep[traceStepMapKey]
+            if (!res || res.ok === false) return { ok: false };
+            const fetchedSummary = (traceCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, traceCallKey)
+              ? res.byCallKey[traceCallKey]
               : null)
-            || (!traceCallKey && traceStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, traceStepMapKey)
-              ? res.byCascadeStep[traceStepMapKey]
-              : null);
-          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
-          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
-          if (fetchedSummary) {
-            if (traceCallKey) {
-              st.annotationsByCallKey.set(traceCallKey, fetchedSummary);
-            } else if (traceStepMapKey) {
-              st.annotationsByUnboundStepKey.set(traceStepMapKey, fetchedSummary);
-              st.annotationsByStepKey.set(traceStepMapKey, fetchedSummary);
+              || (traceStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, traceStepMapKey)
+                ? res.byUnboundCascadeStep[traceStepMapKey]
+                : null)
+              || (!traceCallKey && traceStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, traceStepMapKey)
+                ? res.byCascadeStep[traceStepMapKey]
+                : null);
+            return { summary: fetchedSummary || null };
+          },
+          onHydrated: (hydratedSummary) => {
+            if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
+            if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
+            if (hydratedSummary) {
+              if (traceCallKey) {
+                st.annotationsByCallKey.set(traceCallKey, hydratedSummary);
+              } else if (traceStepMapKey) {
+                st.annotationsByUnboundStepKey.set(traceStepMapKey, hydratedSummary);
+                st.annotationsByStepKey.set(traceStepMapKey, hydratedSummary);
+              }
             }
-          }
-          return { summary: fetchedSummary || null };
-        },
-        save: async (payload) => {
-          if (typeof st.opts?.onSaveAnnotation === 'function') {
-            return st.opts.onSaveAnnotation(payload);
-          }
-          if (typeof st.opts?.annotationsApi?.upsert === 'function') {
-            return st.opts.annotationsApi.upsert(payload);
-          }
-          return {
-            ok: true,
-            summary: {
-              count: 1,
-              booleanValue: payload.booleanValue ?? null,
-              numericValue: payload.numericValue ?? null,
-              labels: Array.isArray(payload.labels) ? payload.labels.slice() : [],
-              note: String(payload.note || ''),
-              updatedAtMs: Date.now()
+          },
+          save: async (payload) => {
+            if (typeof st.opts?.onSaveAnnotation === 'function') {
+              return st.opts.onSaveAnnotation(payload);
             }
-          };
-        },
-        delete: async (delPayload) => {
-          if (typeof st.opts?.onDeleteAnnotation === 'function') {
-            return st.opts.onDeleteAnnotation(delPayload);
+            if (typeof st.opts?.annotationsApi?.upsert === 'function') {
+              return st.opts.annotationsApi.upsert(payload);
+            }
+            const boolVal = typeof payload.booleanValue === 'boolean' ? payload.booleanValue : null;
+            const numVal = typeof payload.numericValue === 'number' && Number.isFinite(payload.numericValue)
+              ? payload.numericValue
+              : null;
+            const lbls = Array.isArray(payload.labels) ? payload.labels.slice() : [];
+            const noteVal = String(payload.note || '');
+            const hasLocalContent = boolVal !== null || numVal !== null || lbls.length > 0 || Boolean(noteVal);
+            return {
+              ok: true,
+              summary: {
+                count: hasLocalContent ? 1 : 0,
+                booleanValue: boolVal,
+                numericValue: numVal,
+                labels: lbls,
+                note: noteVal,
+                updatedAtMs: hasLocalContent ? Date.now() : 0
+              }
+            };
+          },
+          delete: async (delPayload) => {
+            if (typeof st.opts?.onDeleteAnnotation === 'function') {
+              return st.opts.onDeleteAnnotation(delPayload);
+            }
+            if (typeof st.opts?.annotationsApi?.delete === 'function') {
+              return st.opts.annotationsApi.delete(delPayload);
+            }
+            return { ok: true, deleted: 1 };
+          },
+          onStateChange: syncTraceAnnUi,
+          onSaveSuccess: (res, summary) => {
+            if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
+            if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
+            broadcastTraceAnn(summary, res?.annotation?.callKey || '');
+            annStatusEl.classList.remove('is-error', 'is-err');
+            annStatusEl.removeAttribute('data-om-tl-ann-error');
+            annStatusEl.textContent = copy.tlAnnSaved;
+          },
+          onSaveError: (errMsg) => {
+            annStatusEl.classList.add('is-error', 'is-err');
+            annStatusEl.setAttribute('data-om-tl-ann-error', errMsg || 'save_failed');
+            annStatusEl.textContent = errMsg ? `${copy.tlAnnSaveFail}: ${errMsg}` : copy.tlAnnSaveFail;
+          },
+          onDeleteSuccess: () => {
+            broadcastTraceAnn(null);
+            annStatusEl.classList.remove('is-error', 'is-err');
+            annStatusEl.removeAttribute('data-om-tl-ann-error');
+            annStatusEl.textContent = copy.tlAnnCleared;
+          },
+          onDeleteError: (errMsg) => {
+            annStatusEl.classList.add('is-error', 'is-err');
+            annStatusEl.setAttribute('data-om-tl-ann-error', errMsg || 'delete_failed');
+            annStatusEl.textContent = errMsg ? `${copy.tlAnnClearFailed}: ${errMsg}` : copy.tlAnnClearFailed;
           }
-          if (typeof st.opts?.annotationsApi?.delete === 'function') {
-            return st.opts.annotationsApi.delete(delPayload);
-          }
-          return { ok: true, deleted: 1 };
-        },
-        onStateChange: syncTraceAnnUi,
-        onSaveSuccess: (res, summary) => {
-          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
-          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
-          broadcastTraceAnn(summary, res?.annotation?.callKey || '');
-          annStatusEl.classList.remove('is-error');
-          annStatusEl.textContent = copy.tlAnnSaved;
-        },
-        onSaveError: (errMsg) => {
-          annStatusEl.classList.add('is-error');
-          annStatusEl.textContent = errMsg ? `${copy.tlAnnSaveFail}: ${errMsg}` : copy.tlAnnSaveFail;
-        },
-        onDeleteSuccess: () => {
-          broadcastTraceAnn(null);
-          annStatusEl.classList.remove('is-error');
-          annStatusEl.textContent = copy.tlAnnCleared;
-        },
-        onDeleteError: (errMsg) => {
-          annStatusEl.classList.add('is-error');
-          annStatusEl.textContent = errMsg ? `${copy.tlAnnDeleteFail}: ${errMsg}` : copy.tlAnnDeleteFail;
-        }
-      });
+        })
+        : null;
+      st.activeAnnCtrl = annCtrl;
 
       syncTraceAnnUi({ draft: initialTraceDraft, busy: false, busyAction: null });
-      if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
+      if (annCtrl && !traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
         void annCtrl.hydrate();
       }
 
       annUpBtn.addEventListener('click', () => {
-        void annCtrl.toggleBoolean(true);
+        if (annCtrl) void annCtrl.toggleBoolean(true);
       });
       annDownBtn.addEventListener('click', () => {
-        void annCtrl.toggleBoolean(false);
+        if (annCtrl) void annCtrl.toggleBoolean(false);
       });
       for (const item of annNumBtns) {
         item.btn.addEventListener('click', () => {
-          void annCtrl.toggleNumeric(item.n);
+          if (annCtrl) void annCtrl.toggleNumeric(item.n);
         });
       }
       const addCustomTraceLabel = () => {
-        if (annCtrl.isBusy()) return;
+        if (!annCtrl || annCtrl.isBusy()) return;
         const val = String(annCustomIn.value || '').trim().slice(0, 64);
         if (!val) return;
         ensureTraceChip(val);
@@ -6292,8 +6142,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           addCustomTraceLabel();
         }
       });
-      annSaveBtn.addEventListener('click', () => { void annCtrl.save({ mode: 'full' }); });
-      annClearBtn.addEventListener('click', () => { void annCtrl.remove(); });
+      annSaveBtn.addEventListener('click', () => { if (annCtrl) void annCtrl.save({ mode: 'full' }); });
+      annClearBtn.addEventListener('click', () => { if (annCtrl) void annCtrl.remove(); });
       frag.appendChild(annSec);
 
       const actWrap = doc.createElement('div');
@@ -7553,7 +7403,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         } else {
           applyTraceAnnotationsPayload(res, { merge: false });
         }
-        if (st.drawerOpen && st.drawerMode === 'event' && st.selectedEventId) {
+        if (
+          st.drawerOpen
+          && st.drawerMode === 'event'
+          && st.selectedEventId
+          && (!st.activeAnnCtrl || !st.activeAnnCtrl.isBusy())
+        ) {
           renderDrawer();
         }
       }
@@ -7575,7 +7430,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       const sk = (cid && d.stepIndex != null && Number.isFinite(Number(d.stepIndex)))
         ? `${cid}#${Math.floor(Number(d.stepIndex))}`
         : '';
-      if (d.summary) {
+      if (omTraceHasAnnSummaryContent(d.summary)) {
         if (ck) {
           st.annotationsByCallKey.set(ck, d.summary);
         } else if (sk) {
@@ -7588,6 +7443,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         } else if (sk) {
           st.annotationsByUnboundStepKey.delete(sk);
           st.annotationsByStepKey.delete(sk);
+          evictTraceStepBoundCallSummaries(cid, d.stepIndex);
         }
       }
     }
@@ -7604,6 +7460,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     if (st.disposed) return;
     st.disposed = true;
     st.active = false;
+    disposeActiveTraceAnnCtrl();
     if (st.rafId != null) { win?.cancelAnimationFrame?.(st.rafId); st.rafId = null; }
     if (st.brushRafId != null) { win?.cancelAnimationFrame?.(st.brushRafId); st.brushRafId = null; }
     if (st.resizeRafId != null) { win?.cancelAnimationFrame?.(st.resizeRafId); st.resizeRafId = null; }
