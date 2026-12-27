@@ -5047,8 +5047,21 @@
       update(next = {}) {
         if (state.disposed) return;
         if (Array.isArray(next.records)) latestRecords = next.records.slice();
-        if (next.source !== undefined) state.sourceFilter = normalizeSourceFilter(next.source);
-        if (next.accountScope !== undefined) state.accountScope = String(next.accountScope || 'all');
+        let scopeChanged = false;
+        if (next.source !== undefined) {
+          const nextSource = normalizeSourceFilter(next.source);
+          if (nextSource !== state.sourceFilter) {
+            state.sourceFilter = nextSource;
+            scopeChanged = true;
+          }
+        }
+        if (next.accountScope !== undefined) {
+          const nextAccountScope = String(next.accountScope || 'all');
+          if (nextAccountScope !== state.accountScope) {
+            state.accountScope = nextAccountScope;
+            scopeChanged = true;
+          }
+        }
         if (next.theme) {
           state.theme = next.theme;
           hostEl.setAttribute('data-theme', state.theme);
@@ -5061,7 +5074,18 @@
           applyStaticLang();
           langChanged = true;
         }
+        if (scopeChanged) {
+          state.loadedCount = PAGE_STEP;
+          state.pageOffset = 0;
+        }
         measureWidth();
+        if (scopeChanged && typeof options.onQueryLedger === 'function') {
+          if (langChanged) {
+            render({ force: true, preserveScroll: true });
+          }
+          void runRemoteQuery();
+          return;
+        }
         render({ force: Boolean(next.force) || langChanged, preserveScroll: true });
       },
       setScope({ source, accountScope } = {}) {
