@@ -210,16 +210,19 @@
     return null;
   }
 
-  function toReplayFiniteNonNeg(v) {
-    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
-    const n = Number(v);
-    return Number.isFinite(n) && n >= 0 ? n : null;
-  }
-
-  function firstReplayFiniteNonNeg(...values) {
-    for (const v of values) {
-      const n = toReplayFiniteNonNeg(v);
-      if (n !== null) return n;
+  function parseNonNegInt(val) {
+    const spec = resolveReplayMetricsSpec();
+    if (spec && typeof spec.parseNonNegInt === 'function') {
+      return spec.parseNonNegInt(val);
+    }
+    if (typeof val === 'number') {
+      return Number.isInteger(val) && val >= 0 ? val : null;
+    }
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (!trimmed) return null;
+      const n = Number(trimmed);
+      return Number.isInteger(n) && n >= 0 ? n : null;
     }
     return null;
   }
@@ -229,79 +232,47 @@
     if (spec && typeof spec.normalizeReplayBaselineMetrics === 'function') {
       return spec.normalizeReplayBaselineMetrics(request);
     }
+    // Minimal pass-through fallback for isolated VM sandboxes without __AGMetricsSpec;
+    // bundled renderer and Node runtimes always delegate to lib/meter-metrics-spec.js.
     const src = request && typeof request === 'object' ? request : {};
-    const ttftSec = toReplayFiniteNonNeg(src.ttftSec);
-    const durationSec = toReplayFiniteNonNeg(src.durationSec);
-    const rawInput = firstReplayFiniteNonNeg(src.inputTokens, src.promptTokens, src.input_tokens, src.input);
-    const rawCacheRead = firstReplayFiniteNonNeg(
-      src.cacheReadTokens,
-      src.cache_read_tokens,
-      src.cacheTokens,
-      src.cached,
-      src.cachedContentTokenCount
-    );
-    const rawCacheWrite = firstReplayFiniteNonNeg(
-      src.cacheCreationInputTokens,
-      src.cache_creation_input_tokens,
-      src.cache_creation_tokens,
-      src.cacheWriteTokens,
-      src.cacheWriteInputTokens,
-      src.cacheCreationTokens,
-      src.cacheWrite
-    );
-    const rawOutput = firstReplayFiniteNonNeg(src.outputTokens, src.completionTokens, src.output_tokens, src.output);
-    const cacheReadTokens = rawCacheRead !== null ? Math.round(rawCacheRead) : null;
-    const cacheWriteTokens = rawCacheWrite !== null ? Math.round(rawCacheWrite) : null;
-    const outputTokens = rawOutput !== null ? Math.round(rawOutput) : null;
-    const explicitUncached = toReplayFiniteNonNeg(src.uncachedInputTokens);
-    let includedCacheWrite = 0;
-    if (cacheWriteTokens > 0) {
-      if (src.cacheCreationTokensIncluded === true || src.freshInputIncludesCacheWrite === true) {
-        includedCacheWrite = cacheWriteTokens;
-      } else {
-        const includedNum = toReplayFiniteNonNeg(src.cacheCreationTokensIncluded);
-        if (includedNum !== null && includedNum > 0) {
-          includedCacheWrite = Math.min(cacheWriteTokens, Math.round(includedNum));
-        }
-      }
-    }
-    let inputTokens = null;
-    if (explicitUncached !== null) {
-      inputTokens = Math.round(explicitUncached);
-    } else if (rawInput !== null) {
-      const roundedRaw = Math.round(rawInput);
-      if (src.inputIncludesCache === true) {
-        inputTokens = Math.max(0, roundedRaw - (cacheReadTokens ?? 0) - includedCacheWrite);
-      } else if (includedCacheWrite > 0) {
-        inputTokens = Math.max(0, roundedRaw - includedCacheWrite);
-      } else {
-        inputTokens = roundedRaw;
-      }
-    }
-    const explicitTotal = firstReplayFiniteNonNeg(src.totalTokens, src.totalTokenCount, src.total_tokens);
-    const hasAnyToken = inputTokens !== null || outputTokens !== null || cacheReadTokens !== null || cacheWriteTokens !== null;
-    const totalTokens = explicitTotal !== null
-      ? Math.round(explicitTotal)
-      : (hasAnyToken ? (inputTokens ?? 0) + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0) + (outputTokens ?? 0) : null);
-    const stepIndex = src.stepIndex !== null && src.stepIndex !== undefined && src.stepIndex !== '' && typeof src.stepIndex !== 'boolean' && Number.isInteger(Number(src.stepIndex))
-      ? Number(src.stepIndex)
-      : null;
+    const toNum = (v) => {
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const ttftSec = toNum(src.ttftSec);
+    const durationSec = toNum(src.durationSec);
+    const inputTokens = toNum(src.inputTokens);
+    const outputTokens = toNum(src.outputTokens);
+    const cacheReadTokens = toNum(src.cacheReadTokens);
+    const cacheWriteTokens = toNum(src.cacheWriteTokens);
+    const hasAnyToken =
+      inputTokens !== null ||
+      outputTokens !== null ||
+      cacheReadTokens !== null ||
+      cacheWriteTokens !== null;
+    const explicitTotal = toNum(src.totalTokens);
     return {
       model: String(src.model || src.modelExactId || '').trim(),
       modelLabel: String(src.modelLabel || src.model || '').trim(),
-      ttftMs: toReplayFiniteNonNeg(src.ttftMs) ?? (ttftSec !== null ? Math.round(ttftSec * 1000) : null),
-      durationMs: toReplayFiniteNonNeg(src.durationMs) ?? (durationSec !== null ? Math.round(durationSec * 1000) : null),
-      inputTokens,
-      outputTokens,
-      cacheReadTokens,
-      cacheWriteTokens,
-      totalTokens,
-      costUsd: firstReplayFiniteNonNeg(src.costUsd, src.costUSD, src.estimatedCostUsd),
+      ttftMs: toNum(src.ttftMs) ?? (ttftSec !== null ? Math.round(ttftSec * 1000) : null),
+      durationMs: toNum(src.durationMs) ?? (durationSec !== null ? Math.round(durationSec * 1000) : null),
+      inputTokens: inputTokens !== null ? Math.round(inputTokens) : null,
+      outputTokens: outputTokens !== null ? Math.round(outputTokens) : null,
+      cacheReadTokens: cacheReadTokens !== null ? Math.round(cacheReadTokens) : null,
+      cacheWriteTokens: cacheWriteTokens !== null ? Math.round(cacheWriteTokens) : null,
+      totalTokens: hasAnyToken
+        ? Math.round(inputTokens ?? 0) +
+          Math.round(cacheReadTokens ?? 0) +
+          Math.round(cacheWriteTokens ?? 0) +
+          Math.round(outputTokens ?? 0)
+        : (explicitTotal !== null ? Math.round(explicitTotal) : null),
+      costUsd: toNum(src.costUsd ?? src.costUSD ?? src.estimatedCostUsd),
       status: String(src.status || '').trim(),
       error: src.error ? String(src.error) : '',
       callId: String(src.callId || '').trim(),
       cascadeId: String(src.cascadeId || '').trim(),
-      stepIndex
+      stepIndex: parseNonNegInt(src.stepIndex)
     };
   }
 
@@ -348,9 +319,7 @@
   }
 
   function hydrateReplayPayloadFromData({ timeline = null, turnState = null, request = {}, stepIndex = null } = {}) {
-    const maxStep = stepIndex !== null && stepIndex !== undefined && Number.isInteger(Number(stepIndex))
-      ? Number(stepIndex)
-      : (Number.isInteger(Number(request?.stepIndex)) ? Number(request.stepIndex) : null);
+    const maxStep = parseNonNegInt(stepIndex) ?? parseNonNegInt(request?.stepIndex);
 
     let systemInstruction = '';
     const sysCandidates = [
@@ -409,11 +378,11 @@
       const rawSteps = Array.isArray(turnState?.steps)
         ? turnState.steps
         : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
-      const stepOffset = Number.isInteger(Number(turnState?.stepOffset)) ? Number(turnState.stepOffset) : 0;
+      const stepOffset = parseNonNegInt(turnState?.stepOffset) ?? 0;
       for (let i = 0; i < rawSteps.length; i += 1) {
         const st = rawSteps[i];
         if (!st || typeof st !== 'object') continue;
-        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : (stepOffset + i);
+        const idx = parseNonNegInt(st.stepIndex) ?? (stepOffset + i);
         if (maxStep !== null && idx > maxStep) break;
         const userText =
           (typeof st.userInput?.userResponse === 'string' ? st.userInput.userResponse : '') ||
@@ -438,7 +407,7 @@
     if (!messages.length && Array.isArray(timeline?.recentConversationTurns)) {
       for (const tr of timeline.recentConversationTurns) {
         if (!tr || typeof tr !== 'object') continue;
-        const tStep = Number.isInteger(Number(tr.stepIndex)) ? Number(tr.stepIndex) : null;
+        const tStep = parseNonNegInt(tr.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
         if (maxStep !== null && tStep !== null && tStep === maxStep && role === 'assistant') continue;
@@ -450,7 +419,7 @@
     if (!messages.length && Array.isArray(timeline?.turns)) {
       for (const t of timeline.turns) {
         if (!t || typeof t !== 'object') continue;
-        const tStep = Number.isInteger(Number(t.stepIndex)) ? Number(t.stepIndex) : null;
+        const tStep = parseNonNegInt(t.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const prompt = String(t.fullText || t.userPrompt || t.prompt || t.preview || '').trim();
         if (prompt) messages.push({ role: 'user', text: prompt });

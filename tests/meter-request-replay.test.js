@@ -1664,3 +1664,158 @@ test('executeReplay returns ttftMs: null on empty stream while preserving durati
     await mock.close();
   }
 });
+
+test('normalizeReplayBaselineMetrics delegates to resolveCanonicalTokenRecord for Gemini, OpenAI nested details, and object cacheCreation', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+
+  // Gemini native fields
+  const geminiBaseline = metricsSpec.normalizeReplayBaselineMetrics({
+    model: 'gemini-2.5-pro',
+    promptTokenCount: 10000,
+    cachedContentTokenCount: 8000,
+    candidatesTokenCount: 500
+  });
+  assert.equal(geminiBaseline.inputTokens, 2000);
+  assert.equal(geminiBaseline.cacheReadTokens, 8000);
+  assert.equal(geminiBaseline.cacheWriteTokens, null);
+  assert.equal(geminiBaseline.outputTokens, 500);
+  assert.equal(geminiBaseline.totalTokens, 10500);
+
+  // OpenAI nested prompt_tokens_details / input_tokens_details
+  const openaiBaseline = metricsSpec.normalizeReplayBaselineMetrics({
+    model: 'gpt-4o',
+    prompt_tokens: 12000,
+    prompt_tokens_details: { cached_tokens: 9000, cache_write_tokens: 1000 },
+    completion_tokens: 600
+  });
+  assert.equal(openaiBaseline.inputTokens, 2000);
+  assert.equal(openaiBaseline.cacheReadTokens, 9000);
+  assert.equal(openaiBaseline.cacheWriteTokens, 1000);
+  assert.equal(openaiBaseline.outputTokens, 600);
+  assert.equal(openaiBaseline.totalTokens, 12600);
+
+  // Object-shaped cacheCreation
+  const anthropicBaseline = metricsSpec.normalizeReplayBaselineMetrics({
+    model: 'claude-sonnet-4-5',
+    inputTokens: 5000,
+    cacheCreation: { ephemeral_5m_input_tokens: 1200, ephemeral_1h_input_tokens: 800 },
+    cacheCreationTokensIncluded: true,
+    outputTokens: 400
+  });
+  assert.equal(anthropicBaseline.inputTokens, 3000);
+  assert.equal(anthropicBaseline.cacheWriteTokens, 2000);
+  assert.equal(anthropicBaseline.outputTokens, 400);
+  assert.equal(anthropicBaseline.totalTokens, 5400);
+});
+
+test('stepIndex parsing strictly rejects negatives, whitespace strings, booleans, and floats across spec, backend, and drawer', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.__AGMetricsSpec = metricsSpec;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const drawerMod = sandbox.AGRequestReplayDrawer;
+
+  const invalidValues = [-1, '-1', '   ', '', null, undefined, true, false, 1.5, '2.5', {}, []];
+  for (const val of invalidValues) {
+    assert.equal(metricsSpec.parseNonNegInt(val), null, `expected null for ${JSON.stringify(val)}`);
+    assert.equal(
+      metricsSpec.normalizeReplayBaselineMetrics({ stepIndex: val }).stepIndex,
+      null,
+      `baseline stepIndex must be null for ${JSON.stringify(val)}`
+    );
+    assert.equal(
+      replayMod.hydrateReplayContext({ request: { stepIndex: val } }).stepIndex,
+      null,
+      `backend hydrate stepIndex must be null for ${JSON.stringify(val)}`
+    );
+    assert.equal(
+      drawerMod.hydrateReplayPayloadFromData({ request: { stepIndex: val } }).stepIndex,
+      null,
+      `drawer hydrate stepIndex must be null for ${JSON.stringify(val)}`
+    );
+  }
+
+  assert.equal(metricsSpec.parseNonNegInt(0), 0);
+  assert.equal(metricsSpec.parseNonNegInt('0'), 0);
+  assert.equal(metricsSpec.parseNonNegInt(' 4 '), 4);
+  assert.equal(metricsSpec.normalizeReplayBaselineMetrics({ stepIndex: 0 }).stepIndex, 0);
+  assert.equal(metricsSpec.normalizeReplayBaselineMetrics({ stepIndex: ' 7 ' }).stepIndex, 7);
+});
+
+test('estimateReplayCostUsd and normalizeReplayExecutionMetrics stay aligned on under-reported prompt and partial usage', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+
+  // Under-reported promptTokens < cacheReadTokens + cacheWriteTokens:
+  // both display and pricing must clamp uncached input to 0 (no double-charging promptTokens).
+  const underReportedUsage = {
+    promptTokenCount: 500,
+    cachedContentTokenCount: 800,
+    cacheWriteTokens: 200,
+    candidatesTokenCount: 100
+  };
+  const execMetrics = metricsSpec.normalizeReplayExecutionMetrics({ usage: underReportedUsage });
+  assert.equal(execMetrics.inputTokens, 0);
+  assert.equal(execMetrics.cacheReadTokens, 800);
+  assert.equal(execMetrics.cacheWriteTokens, 200);
+  assert.equal(execMetrics.outputTokens, 100);
+  assert.equal(execMetrics.totalTokens, 1100);
+
+  const customPricingModel = {
+    slug: 'cv-test',
+    id: 'test-model',
+    pricing: {
+      input: 10,
+      cache: 1,
+      write: 2,
+      output: 20
+    }
+  };
+  const costUsd = replayMod.estimateReplayCostUsd(
+    {},
+    customPricingModel,
+    'test-model',
+    underReportedUsage
+  );
+  // Expected: (0 * 10 + 800 * 1 + 200 * 2 + 100 * 20) / 1e6 = (0 + 800 + 400 + 2000) / 1e6 = 0.0032
+  assert.ok(Math.abs(costUsd - 0.0032) < 1e-9, `expected 0.0032, got ${costUsd}`);
+
+  // Partial usage: promptTokenCount present, candidatesTokenCount missing, totalTokenCount missing
+  const partialExec = metricsSpec.normalizeReplayExecutionMetrics({
+    usage: { promptTokenCount: 1200 }
+  });
+  assert.equal(partialExec.inputTokens, 1200);
+  assert.equal(partialExec.outputTokens, null);
+  assert.equal(partialExec.totalTokens, 1200);
+});
+
+test('normalizeReplayBaselineMetrics and mergeReplayBaselineMetrics agree on totalTokens with inflated explicitTotal', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+
+  // Legacy double-counted explicit totalTokens (10000 + 8000 + 500 = 18500) on an included-cache record
+  const cachedWithInflatedTotal = {
+    model: 'claude-sonnet-4-5',
+    inputTokens: 10000,
+    cacheReadTokens: 8000,
+    outputTokens: 500,
+    inputIncludesCache: true,
+    totalTokens: 18500
+  };
+  const normalized = metricsSpec.normalizeReplayBaselineMetrics(cachedWithInflatedTotal);
+  const merged = metricsSpec.mergeReplayBaselineMetrics(normalized, { callId: 'call-1' });
+  assert.equal(normalized.inputTokens, 2000);
+  assert.equal(normalized.totalTokens, 10500);
+  assert.equal(merged.totalTokens, 10500);
+  assert.equal(merged.callId, 'call-1');
+
+  // When only explicit totalTokens is provided (no component counters), preserve it across normalize and merge
+  const totalOnly = metricsSpec.normalizeReplayBaselineMetrics({ totalTokens: 4321 });
+  const totalOnlyMerged = metricsSpec.mergeReplayBaselineMetrics(totalOnly, { model: 'gpt-4o' });
+  assert.equal(totalOnly.totalTokens, 4321);
+  assert.equal(totalOnlyMerged.totalTokens, 4321);
+});
