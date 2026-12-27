@@ -125,6 +125,7 @@
     'reqTable.filtersBtn': { 'zh-CN': '筛选', 'zh-TW': '篩選', en: 'Filters' },
     'reqTable.filterModelAll': { 'zh-CN': '全部模型', 'zh-TW': '全部模型', en: 'All models' },
     'reqTable.filterDateAll': { 'zh-CN': '全部时间', 'zh-TW': '全部時間', en: 'All time' },
+    'reqTable.filterDateToday': { 'zh-CN': '今天', 'zh-TW': '今天', en: 'Today' },
     'reqTable.filterDate24h': { 'zh-CN': '最近 24 小时', 'zh-TW': '最近 24 小時', en: 'Last 24 hours' },
     'reqTable.filterDate7d': { 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', en: 'Last 7 days' },
     'reqTable.filterDate30d': { 'zh-CN': '最近 30 天', 'zh-TW': '最近 30 天', en: 'Last 30 days' },
@@ -895,7 +896,7 @@
       background: var(--rt-pill-active-bg);
       color: var(--rt-pill-active-fg);
       font-size: 10px;
-      font-weight: 600;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
     .rt-filter-badge[hidden] {
@@ -1636,8 +1637,8 @@
       return '';
     }
     const parts = [];
-    if (sum.booleanValue === true) parts.push('👍');
-    else if (sum.booleanValue === false) parts.push('👎');
+    if (sum.booleanValue === true) parts.push(rtT('reqTable.annThumbsUp'));
+    else if (sum.booleanValue === false) parts.push(rtT('reqTable.annThumbsDown'));
     if (typeof sum.numericValue === 'number' && Number.isFinite(sum.numericValue)) {
       const is1to5 = sum.numericValue >= 1 && sum.numericValue <= 5 && Number.isInteger(sum.numericValue);
       parts.push(is1to5 ? `★${sum.numericValue}/5` : `★${sum.numericValue}`);
@@ -1645,10 +1646,8 @@
     if (Array.isArray(sum.labels) && sum.labels.length > 0) {
       parts.push(sum.labels[0] + (sum.labels.length > 1 ? ` +${sum.labels.length - 1}` : ''));
     }
-    if (sum.note && parts.length === 0) {
+    if (sum.note) {
       parts.push(rtT('reqTable.annBadgeNote'));
-    } else if (sum.note) {
-      parts.push('✎');
     }
     return parts.join(' ');
   }
@@ -2259,6 +2258,7 @@
     dateSelect.setAttribute('data-rt-filter-date', 'true');
     const DATE_PRESET_OPTS = [
       ['all', 'reqTable.filterDateAll'],
+      ['today', 'reqTable.filterDateToday'],
       ['24h', 'reqTable.filterDate24h'],
       ['7d', 'reqTable.filterDate7d'],
       ['30d', 'reqTable.filterDate30d']
@@ -3478,13 +3478,13 @@
       upBtn.type = 'button';
       upBtn.className = `rt-ann-btn is-pos${draft.booleanValue === true ? ' is-active' : ''}`;
       upBtn.setAttribute('data-rt-ann-bool', 'true');
-      upBtn.textContent = `👍 ${rtT('reqTable.annThumbsUp')}`;
+      upBtn.textContent = rtT('reqTable.annThumbsUp');
 
       const downBtn = doc.createElement('button');
       downBtn.type = 'button';
       downBtn.className = `rt-ann-btn is-neg${draft.booleanValue === false ? ' is-active' : ''}`;
       downBtn.setAttribute('data-rt-ann-bool', 'false');
-      downBtn.textContent = `👎 ${rtT('reqTable.annThumbsDown')}`;
+      downBtn.textContent = rtT('reqTable.annThumbsDown');
 
       scoreRow.appendChild(upBtn);
       scoreRow.appendChild(downBtn);
@@ -4982,9 +4982,9 @@
         return;
       }
       if (!state.expandedCallId && !state.exportMenuOpen) return;
+      // A focused table owns its keystrokes. At page level, let the host overlay handle Escape.
       const canHandleEscape = isHostActuallyVisible()
-        && !hasOpenOverlayInDocument()
-        && (isFocusInsideComponent() || isNeutralPageFocus(ev));
+        && (isFocusInsideComponent() || (isNeutralPageFocus(ev) && !hasOpenOverlayInDocument()));
       if (!canHandleEscape) return;
       ev.preventDefault?.();
       ev.stopPropagation?.();

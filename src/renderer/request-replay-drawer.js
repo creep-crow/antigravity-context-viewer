@@ -428,7 +428,7 @@
 }
 .ag-replay-title {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ag-rp-fg);
 }
 .ag-replay-badge {
@@ -474,7 +474,7 @@
 }
 .ag-replay-sec-title {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ag-rp-muted);
   margin-bottom: 8px;
   display: flex;
@@ -649,7 +649,7 @@
   cursor: pointer;
   font-size: 11px;
   color: var(--ag-rp-muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ag-replay-tool-card {
   border: 1px solid var(--ag-rp-border);
@@ -659,7 +659,7 @@
 }
 .ag-replay-tool-name {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ag-rp-good);
   margin-bottom: 4px;
 }

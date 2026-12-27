@@ -14,7 +14,10 @@ const ASSEMBLE_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'assemble-fsp-pr
 const STYLES_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles.css'), 'utf8');
 const TEMPLATE_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'template.html'), 'utf8');
 const CORE_SRC = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
-const FSP_SRC = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'), 'utf8');
+const FSP_SRC = fs.readFileSync(
+  path.join(ROOT, 'src', 'renderer', 'full-session-panel.js'),
+  'utf8'
+);
 
 function findBrowserExecutable() {
   const candidates = [
@@ -32,7 +35,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return p;
-    } catch { }
+    } catch {}
   }
   return null;
 }
@@ -73,9 +76,30 @@ class MiniCdp {
     this.ready = new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 12000);
       t.unref?.();
-      this.ws.addEventListener('open', () => { clearTimeout(t); resolve(); }, { once: true });
-      this.ws.addEventListener('error', (err) => { clearTimeout(t); reject(err); }, { once: true });
-      this.ws.addEventListener('close', () => { clearTimeout(t); reject(new Error('CDP WebSocket closed before open')); }, { once: true });
+      this.ws.addEventListener(
+        'open',
+        () => {
+          clearTimeout(t);
+          resolve();
+        },
+        { once: true }
+      );
+      this.ws.addEventListener(
+        'error',
+        (err) => {
+          clearTimeout(t);
+          reject(err);
+        },
+        { once: true }
+      );
+      this.ws.addEventListener(
+        'close',
+        () => {
+          clearTimeout(t);
+          reject(new Error('CDP WebSocket closed before open'));
+        },
+        { once: true }
+      );
     });
     this.ws.addEventListener('message', (ev) => {
       try {
@@ -90,16 +114,20 @@ class MiniCdp {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
     this.ws.addEventListener('close', () => {
       for (const [, p] of this.pending.entries()) {
-        try { p.reject(new Error('CDP WebSocket closed')); } catch { }
+        try {
+          p.reject(new Error('CDP WebSocket closed'));
+        } catch {}
       }
       this.pending.clear();
     });
   }
-  async connect() { await this.ready; }
+  async connect() {
+    await this.ready;
+  }
   send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -111,20 +139,36 @@ class MiniCdp {
       }, timeoutMs);
       timer.unref?.();
       this.pending.set(id, {
-        resolve: (v) => { clearTimeout(timer); resolve(v); },
-        reject: (e) => { clearTimeout(timer); reject(e); }
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        }
       });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
   async eval(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error');
+      throw new Error(
+        res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval error'
+      );
     }
     return res?.result?.value;
   }
-  close() { try { this.ws.close(); } catch { } }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
 }
 
 function extractRuleBody(cssText, selector) {
@@ -154,9 +198,9 @@ function buildMockFspPayload() {
   const ipcSamples = [];
   let ctx = 24000;
   for (let i = 1; i <= 24; i++) {
-    const fresh = 1200 + (i * 421) % 2400;
+    const fresh = 1200 + ((i * 421) % 2400);
     const cacheRead = Math.max(0, ctx - fresh);
-    const out = 420 + (i * 193) % 860;
+    const out = 420 + ((i * 193) % 860);
     const tsMs = nowMs - (25 - i) * 3200;
     requests.push({
       callId: `req-${i}`,
@@ -351,13 +395,22 @@ test('assemble-fsp-protos.js 与 styles.css 中抽屉停靠与滚动体规则完
   assert.match(stylesDockRule, /top:\s*var\(--fsp-dock-top,\s*76px\)/i);
   assert.match(stylesDockRule, /align-self:\s*flex-start/i);
   assert.match(stylesDockRule, /width:\s*416px/i);
-  assert.match(stylesDockRule, /max-height:\s*var\(--fsp-dock-max-h,\s*calc\(100vh - var\(--fsp-dock-top,\s*76px\) - 20px\)\)/i);
+  assert.match(
+    stylesDockRule,
+    /max-height:\s*var\(--fsp-dock-max-h,\s*calc\(100vh - var\(--fsp-dock-top,\s*76px\) - 20px\)\)/i
+  );
   assert.match(stylesDockRule, /overflow:\s*hidden/i);
   assert.match(stylesDockRule, /display:\s*flex/i);
   assert.match(stylesDockRule, /flex-direction:\s*column/i);
 
-  const assembleFallbackRule = extractRuleBody(bridgeSlice, '#fsp-drawer.fsp-on.fsp-dock.fsp-dock-fallback');
-  const stylesFallbackRule = extractRuleBody(protoCssBlock, '#fsp-drawer.fsp-on.fsp-dock.fsp-dock-fallback');
+  const assembleFallbackRule = extractRuleBody(
+    bridgeSlice,
+    '#fsp-drawer.fsp-on.fsp-dock.fsp-dock-fallback'
+  );
+  const stylesFallbackRule = extractRuleBody(
+    protoCssBlock,
+    '#fsp-drawer.fsp-on.fsp-dock.fsp-dock-fallback'
+  );
   assert.ok(assembleFallbackRule && stylesFallbackRule);
   assert.equal(normalizeCssDecls(assembleFallbackRule), normalizeCssDecls(stylesFallbackRule));
 
@@ -406,16 +459,20 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
   const debugPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-w9-pro3-cdp-'));
 
-  const child = spawn(browserBin, [
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${userDataDir}`,
-    '--headless=new',
-    '--disable-gpu',
-    '--no-sandbox',
-    '--disable-dev-shm-usage',
-    '--window-size=1440,820',
-    'about:blank'
-  ], { stdio: 'ignore' });
+  const child = spawn(
+    browserBin,
+    [
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${userDataDir}`,
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--window-size=1440,820',
+      'about:blank'
+    ],
+    { stdio: 'ignore' }
+  );
 
   let cdp = null;
   try {
@@ -435,7 +492,9 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
 
     const runScenario = async (mode) => {
       currentMode = mode;
-      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/?mode=${mode}&t=${Date.now()}` });
+      await cdp.send('Page.navigate', {
+        url: `http://127.0.0.1:${httpPort}/?mode=${mode}&t=${Date.now()}`
+      });
       await new Promise((r) => setTimeout(r, 600));
       assert.deepEqual(cdp.exceptions, [], `${mode} 页面初始化异常: ${cdp.exceptions.join('; ')}`);
 
@@ -466,7 +525,10 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
         };
       })()`);
 
-      assert.ok(readyInfo.maxScrollTop >= 1200, `${mode} 需要足够长的滚动高度，实测 maxScrollTop=${readyInfo.maxScrollTop}`);
+      assert.ok(
+        readyInfo.maxScrollTop >= 1200,
+        `${mode} 需要足够长的滚动高度，实测 maxScrollTop=${readyInfo.maxScrollTop}`
+      );
 
       const scrollPositions = [
         { name: 'top', target: 0 },
@@ -577,33 +639,79 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
         })()`);
 
         assert.equal(res.stOpen.drawerOpen, true, `${mode}@${pos.name} 框选后抽屉应保持打开`);
-        assert.equal(res.stOpen.drawerSyncBound, true, `${mode}@${pos.name} 抽屉开启期间应挂载滚动同步`);
+        assert.equal(
+          res.stOpen.drawerSyncBound,
+          true,
+          `${mode}@${pos.name} 抽屉开启期间应挂载滚动同步`
+        );
         assert.match(res.drClass, /\bfsp-on\b/);
         assert.match(res.drClass, /\bfsp-dock\b/);
-        assert.ok(res.drRect.width >= 410 && res.drRect.width <= 420, `${mode}@${pos.name} 抽屉宽度异常: ${res.drRect.width}`);
-        assert.ok(res.drRect.height >= 160, `${mode}@${pos.name} 抽屉高度异常: ${res.drRect.height}`);
-        assert.ok(res.drRect.top >= 0 && res.drRect.top <= 260, `${mode}@${pos.name} 抽屉顶边应紧贴当前可视区域顶栏下方，实测 top=${res.drRect.top}`);
-        assert.ok(res.drRect.bottom <= 824, `${mode}@${pos.name} 抽屉底边不应超出视口，实测 bottom=${res.drRect.bottom}`);
+        assert.ok(
+          res.drRect.width >= 410 && res.drRect.width <= 420,
+          `${mode}@${pos.name} 抽屉宽度异常: ${res.drRect.width}`
+        );
+        assert.ok(
+          res.drRect.height >= 160,
+          `${mode}@${pos.name} 抽屉高度异常: ${res.drRect.height}`
+        );
+        assert.ok(
+          res.drRect.top >= 0 && res.drRect.top <= 260,
+          `${mode}@${pos.name} 抽屉顶边应紧贴当前可视区域顶栏下方，实测 top=${res.drRect.top}`
+        );
+        assert.ok(
+          res.drRect.bottom <= 824,
+          `${mode}@${pos.name} 抽屉底边不应超出视口，实测 bottom=${res.drRect.bottom}`
+        );
         if (res.chromeRect.bottom > 0 && res.chromeRect.bottom < 300) {
           assert.ok(
-            res.drRect.top >= res.chromeRect.bottom - 2 && res.drRect.top <= res.chromeRect.bottom + 24,
+            res.drRect.top >= res.chromeRect.bottom - 2 &&
+              res.drRect.top <= res.chromeRect.bottom + 24,
             `${mode}@${pos.name} 抽屉顶边(${res.drRect.top})应紧贴顶栏底边(${res.chromeRect.bottom})下方`
           );
         }
         if (mode === 'panel-scroll') {
           assert.equal(res.drPosition, 'sticky', `${mode}@${pos.name} 应优先使用原生 CSS sticky`);
-          assert.doesNotMatch(res.drClass, /\bfsp-dock-fallback\b/, `${mode}@${pos.name} 原生 sticky 正常时不应误触发兜底偏移`);
+          assert.doesNotMatch(
+            res.drClass,
+            /\bfsp-dock-fallback\b/,
+            `${mode}@${pos.name} 原生 sticky 正常时不应误触发兜底偏移`
+          );
         } else if (mode === 'outer-sheet' && pos.target > 0) {
-          assert.match(res.drClass, /\bfsp-dock-fallback\b/, `${mode}@${pos.name} 宿主容器截断 sticky 时应自动启用视口跟随兜底`);
-          assert.ok(res.stOpen.drawerFallbackOffsetY > 0, `${mode}@${pos.name} 兜底纵向偏移应大于 0`);
+          assert.match(
+            res.drClass,
+            /\bfsp-dock-fallback\b/,
+            `${mode}@${pos.name} 宿主容器截断 sticky 时应自动启用视口跟随兜底`
+          );
+          assert.ok(
+            res.stOpen.drawerFallbackOffsetY > 0,
+            `${mode}@${pos.name} 兜底纵向偏移应大于 0`
+          );
         }
         assert.equal(res.spinningCount, 0, `${mode}@${pos.name} 框选瞬间不应触发多余加载转圈`);
         assert.equal(res.dbOverflowY, 'auto', `${mode}@${pos.name} .fsp-db 应允许独立纵向滚动`);
-        assert.ok(res.gridWBefore - res.gridWOpen >= 380, `${mode}@${pos.name} 停靠抽屉开启时主网格应平滑让出 416px`);
-        assert.equal(res.stClosed.drawerOpen, false, `${mode}@${pos.name} 关闭抽屉后 drawerOpen 应为 false`);
-        assert.equal(res.stClosed.drawerSyncBound, false, `${mode}@${pos.name} 关闭抽屉后必须解绑滚动同步监听`);
-        assert.equal(res.drClosedDisplay, 'none', `${mode}@${pos.name} 关闭抽屉后应完全隐藏无残留空白`);
-        assert.ok(Math.abs(res.gridWAfterClose - res.gridWBefore) <= 4, `${mode}@${pos.name} 关闭抽屉后主网格宽度应恢复原宽`);
+        assert.ok(
+          res.gridWBefore - res.gridWOpen >= 380,
+          `${mode}@${pos.name} 停靠抽屉开启时主网格应平滑让出 416px`
+        );
+        assert.equal(
+          res.stClosed.drawerOpen,
+          false,
+          `${mode}@${pos.name} 关闭抽屉后 drawerOpen 应为 false`
+        );
+        assert.equal(
+          res.stClosed.drawerSyncBound,
+          false,
+          `${mode}@${pos.name} 关闭抽屉后必须解绑滚动同步监听`
+        );
+        assert.equal(
+          res.drClosedDisplay,
+          'none',
+          `${mode}@${pos.name} 关闭抽屉后应完全隐藏无残留空白`
+        );
+        assert.ok(
+          Math.abs(res.gridWAfterClose - res.gridWBefore) <= 4,
+          `${mode}@${pos.name} 关闭抽屉后主网格宽度应恢复原宽`
+        );
         if (pos.target > 0) {
           assert.ok(res.scrollAfterClose > 0, `${mode}@${pos.name} 关闭抽屉后滚动位置不应跳回顶部`);
         }
@@ -643,11 +751,20 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
         };
       })()`);
 
-      assert.ok(clearBrushCheck.openBeforeScrollTop >= 0 && clearBrushCheck.openBeforeScrollTop <= 260, `${mode} 底部框选后抽屉顶边越界: ${clearBrushCheck.openBeforeScrollTop}`);
-      assert.ok(clearBrushCheck.midAfterScrollTop >= 0 && clearBrushCheck.midAfterScrollTop <= 260, `${mode} 抽屉打开期间滚动到中部后顶边越界: ${clearBrushCheck.midAfterScrollTop}`);
+      assert.ok(
+        clearBrushCheck.openBeforeScrollTop >= 0 && clearBrushCheck.openBeforeScrollTop <= 260,
+        `${mode} 底部框选后抽屉顶边越界: ${clearBrushCheck.openBeforeScrollTop}`
+      );
+      assert.ok(
+        clearBrushCheck.midAfterScrollTop >= 0 && clearBrushCheck.midAfterScrollTop <= 260,
+        `${mode} 抽屉打开期间滚动到中部后顶边越界: ${clearBrushCheck.midAfterScrollTop}`
+      );
       assert.equal(clearBrushCheck.afterClearOpen, false, `${mode} 取消框选后抽屉应关闭`);
       assert.equal(clearBrushCheck.afterClearBound, false, `${mode} 取消框选后滚动监听应解绑`);
-      assert.ok(Math.abs(clearBrushCheck.gridWAfterClear - clearBrushCheck.gridWFull) <= 4, `${mode} 取消框选后主网格宽度应完全恢复`);
+      assert.ok(
+        Math.abs(clearBrushCheck.gridWAfterClear - clearBrushCheck.gridWFull) <= 4,
+        `${mode} 取消框选后主网格宽度应完全恢复`
+      );
     };
 
     await runScenario('panel-scroll');
@@ -655,8 +772,15 @@ test('真实浏览器：顶部/中部/底部滚动位置框选 ipclat 抽屉始�
     assert.deepEqual(cdp.exceptions, [], `页面存在未捕获异常: ${cdp.exceptions.join('; ')}`);
   } finally {
     if (cdp) cdp.close();
-    try { child.kill('SIGKILL'); } catch { }
+    try {
+      child.kill('SIGKILL');
+    } catch {}
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 });

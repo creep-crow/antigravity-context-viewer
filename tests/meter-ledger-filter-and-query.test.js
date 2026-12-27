@@ -1192,7 +1192,7 @@ test('regression: case-insensitive SQLite accountScopeKey pushdown matches mixed
       db.close();
     }
 
-    // Verify legacy DBs lacking idx_calls_account_lower_ts still return mixed-case rows
+    // Verify legacy DBs lacking idx_calls_account_lower_ts still return mixed-case rows in read-only mode
     const rwDb = new DatabaseSync(sqlitePath);
     try {
       rwDb.exec('DROP INDEX IF EXISTS idx_calls_account_lower_ts');
@@ -1205,6 +1205,128 @@ test('regression: case-insensitive SQLite accountScopeKey pushdown matches mixed
       { calculateCost: noAutoCalc }
     );
     assert.deepEqual(legacyPage.records.map((r) => r.callId).sort(), expectedAliceIds);
+    const verifyRoDb = new DatabaseSync(sqlitePath, { readOnly: true });
+    try {
+      const droppedIdx = verifyRoDb
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_calls_account_lower_ts'"
+        )
+        .get();
+      assert.equal(droppedIdx, undefined);
+    } finally {
+      verifyRoDb.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('regression: non-ASCII accountScopeKey matches Unicode case variants identically across JS filter, SQLite window/page queries, and exports', () => {
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 4, 15, 12, 0, 0);
+    const records = [
+      {
+        callId: 'unicode-upper-e',
+        cascadeId: 'cas-u1',
+        modelKey: 'claude-sonnet-4',
+        accountScopeKey: 'É@Example.com',
+        timestamp: baseTs,
+        inputTokens: 100,
+        outputTokens: 50,
+        status: 'success',
+        source: 'desktop'
+      },
+      {
+        callId: 'unicode-lower-e',
+        cascadeId: 'cas-u2',
+        modelKey: 'claude-sonnet-4',
+        accountScopeKey: 'é@example.com',
+        timestamp: baseTs + 1000,
+        inputTokens: 120,
+        outputTokens: 60,
+        status: 'success',
+        source: 'desktop'
+      },
+      {
+        callId: 'unicode-other',
+        cascadeId: 'cas-u3',
+        modelKey: 'claude-sonnet-4',
+        accountScopeKey: 'Üser@example.com',
+        timestamp: baseTs + 2000,
+        inputTokens: 140,
+        outputTokens: 70,
+        status: 'success',
+        source: 'desktop'
+      },
+      {
+        callId: 'ascii-other',
+        cascadeId: 'cas-a1',
+        modelKey: 'claude-sonnet-4',
+        accountScopeKey: 'e@example.com',
+        timestamp: baseTs + 3000,
+        inputTokens: 150,
+        outputTokens: 75,
+        status: 'success',
+        source: 'desktop'
+      },
+      {
+        callId: 'unattributed-u',
+        cascadeId: 'cas-none',
+        modelKey: 'claude-sonnet-4',
+        timestamp: baseTs + 4000,
+        inputTokens: 160,
+        outputTokens: 80,
+        status: 'success',
+        source: 'desktop'
+      }
+    ];
+
+    const writeRes = storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+      version: '1.0.0',
+      updatedAt: new Date(baseTs).toISOString(),
+      upserts: records.map((rec) => ({ key: rec.callId, value: rec }))
+    });
+    assert.equal(writeRes.ok, true);
+
+    const noAutoCalc = () => ({ isPriced: false });
+    const expectedIds = ['unicode-lower-e', 'unicode-upper-e'];
+
+    for (const queryScope of ['é@example.com', 'É@example.com', 'É@EXAMPLE.COM']) {
+      const memIds = records
+        .filter((rec) => ledgerFilter.matchesLedgerFilter(rec, { accountScopeKey: queryScope }))
+        .map((rec) => rec.callId)
+        .sort();
+      assert.deepEqual(memIds, expectedIds);
+
+      const streamedIds = [];
+      const streamRes = storage.forEachSqliteLedgerCallsInWindowSync(
+        ledgerPath,
+        {
+          accountScopeKey: queryScope,
+          startMs: baseTs - 1000,
+          endMs: baseTs + 10000,
+          includeColdArchive: false
+        },
+        (_call, key) => streamedIds.push(key)
+      );
+      assert.equal(streamRes.ok, true);
+      assert.deepEqual(streamedIds.sort(), expectedIds);
+      assert.equal(streamRes.scanned, expectedIds.length);
+
+      const page = storage.querySqliteLedgerPageSync(
+        ledgerPath,
+        { accountScopeKey: queryScope, limit: 50 },
+        { calculateCost: noAutoCalc }
+      );
+      assert.deepEqual(page.records.map((r) => r.callId).sort(), expectedIds);
+
+      const exported = ledgerExport.queryFilteredLedgerRecords(
+        { accountScopeKey: queryScope },
+        { ledgerJsonPath: ledgerPath, calculateCost: noAutoCalc }
+      );
+      assert.deepEqual(exported.records.map((r) => r.callId).sort(), expectedIds);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
