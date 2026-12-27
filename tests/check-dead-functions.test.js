@@ -6,7 +6,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { findDeadPrivateFunctions } = require('../scripts/check-dead-functions');
+const {
+  findDeadPrivateFunctions,
+  findDeadExportedFunctions
+} = require('../scripts/check-dead-functions');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -146,6 +149,74 @@ test('catches unused functions referenced only in comments and unused $-prefixed
     const result = findDeadPrivateFunctions(tmpDir);
     const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
     assert.deepEqual(deadNames, ['lib/foo.mjs:oldThing', 'lib/foo.mjs:$unusedDollarFn']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('repository has zero unreferenced exported functions in lib/', () => {
+  const result = findDeadExportedFunctions(REPO_ROOT);
+  assert.deepEqual(
+    result.dead,
+    [],
+    `Unexpected dead exported functions: ${JSON.stringify(result.dead)}`
+  );
+  assert.ok(result.totalExportedFunctions > 100);
+});
+
+test('findDeadExportedFunctions flags uncalled module.exports functions and allows internal or external callers', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/mod-a.js': [
+      "'use strict';",
+      'function deadShorthandExport() { return 1; }',
+      'function deadPropertyExport() { return 2; }',
+      'function transitiveDeadExport() { return 3; }',
+      'function deadExportCaller() { return transitiveDeadExport(); }',
+      'function internallyCalledExport() { return 4; }',
+      'function externallyCalledExport() { return internallyCalledExport(); }',
+      'function scriptReferencedExport() { return 5; }',
+      'function aliasedLiveExport() { return 6; }',
+      'function aliasedDeadExport() { return 7; }',
+      '// deadShorthandExport should still be flagged when only mentioned in comments',
+      'module.exports = {',
+      '  deadShorthandExport,',
+      '  transitiveDeadExport,',
+      '  deadExportCaller,',
+      '  internallyCalledExport,',
+      '  externallyCalledExport,',
+      '  scriptReferencedExport,',
+      '  publicAliasLive: aliasedLiveExport,',
+      '  publicAliasDead: aliasedDeadExport',
+      '};',
+      'module.exports.deadPropertyExport = deadPropertyExport;',
+      ''
+    ].join('\n'),
+    'lib/mod-b.js': [
+      "'use strict';",
+      "const { externallyCalledExport, publicAliasLive } = require('./mod-a');",
+      'function run() { return externallyCalledExport() + publicAliasLive(); }',
+      'module.exports = { run };',
+      ''
+    ].join('\n'),
+    'scripts/consumer.js': [
+      "'use strict';",
+      "const { scriptReferencedExport } = require('../lib/mod-a');",
+      "const { run } = require('../lib/mod-b');",
+      'console.log(scriptReferencedExport(), run());',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadExportedFunctions(tmpDir);
+    const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
+    assert.deepEqual(deadNames, [
+      'lib/mod-a.js:deadShorthandExport',
+      'lib/mod-a.js:deadPropertyExport',
+      'lib/mod-a.js:transitiveDeadExport',
+      'lib/mod-a.js:deadExportCaller',
+      'lib/mod-a.js:aliasedDeadExport'
+    ]);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
