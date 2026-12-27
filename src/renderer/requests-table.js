@@ -3717,13 +3717,18 @@
           } else if (typeof options.annotationsApi?.upsert === 'function') {
             res = await options.annotationsApi.upsert(payload);
           } else {
+            const hasLocalContent =
+              draft.booleanValue !== null ||
+              draft.numericValue !== null ||
+              draft.labels.length > 0 ||
+              Boolean(draft.note);
             const localSummary = {
-              count: 1,
+              count: hasLocalContent ? 1 : 0,
               booleanValue: draft.booleanValue,
               numericValue: draft.numericValue,
               labels: draft.labels.slice(),
               note: draft.note,
-              updatedAtMs: Date.now()
+              updatedAtMs: hasLocalContent ? Date.now() : 0
             };
             localSummary.sentiment = classifyAnnSummarySentiment(localSummary);
             res = { ok: true, summary: localSummary };
@@ -3733,22 +3738,36 @@
             recordHydrated = true;
             if (targetCallKey) hydratedAnnotationCallKeys.add(targetCallKey);
             if (targetStepMapKey) hydratedAnnotationStepKeys.add(targetStepMapKey);
+            const hasDraftContent =
+              draft.booleanValue !== null ||
+              draft.numericValue !== null ||
+              draft.labels.length > 0 ||
+              Boolean(draft.note);
             const summary = res.summary || {
-              count: 1,
+              count: hasDraftContent ? 1 : 0,
               booleanValue: draft.booleanValue,
               numericValue: draft.numericValue,
               labels: draft.labels.slice(),
               note: draft.note,
-              updatedAtMs: Date.now()
+              updatedAtMs: hasDraftContent ? Date.now() : 0
             };
             if (!summary.sentiment) summary.sentiment = classifyAnnSummarySentiment(summary);
-            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, summary);
+            const hasSummaryContent = Boolean(
+              summary &&
+                (summary.count > 0 ||
+                  summary.booleanValue !== null ||
+                  summary.numericValue !== null ||
+                  (summary.labels && summary.labels.length) ||
+                  summary.note)
+            );
+            const effectiveSummary = hasSummaryContent ? summary : null;
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, effectiveSummary);
             broadcastAnnotationsUpdated({
               sourceId: hostEl,
               callKey: targetCallKey,
               cascadeId: targetCascadeId,
               stepIndex: targetStepIndex,
-              summary
+              summary: effectiveSummary
             });
             showToast('ok', rtT('reqTable.annSaved'));
             if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
@@ -5026,8 +5045,21 @@
       update(next = {}) {
         if (state.disposed) return;
         if (Array.isArray(next.records)) latestRecords = next.records.slice();
-        if (next.source !== undefined) state.sourceFilter = normalizeSourceFilter(next.source);
-        if (next.accountScope !== undefined) state.accountScope = String(next.accountScope || 'all');
+        let scopeChanged = false;
+        if (next.source !== undefined) {
+          const nextSource = normalizeSourceFilter(next.source);
+          if (nextSource !== state.sourceFilter) {
+            state.sourceFilter = nextSource;
+            scopeChanged = true;
+          }
+        }
+        if (next.accountScope !== undefined) {
+          const nextAccountScope = String(next.accountScope || 'all');
+          if (nextAccountScope !== state.accountScope) {
+            state.accountScope = nextAccountScope;
+            scopeChanged = true;
+          }
+        }
         if (next.theme) {
           state.theme = next.theme;
           hostEl.setAttribute('data-theme', state.theme);
@@ -5040,7 +5072,18 @@
           applyStaticLang();
           langChanged = true;
         }
+        if (scopeChanged) {
+          state.loadedCount = PAGE_STEP;
+          state.pageOffset = 0;
+        }
         measureWidth();
+        if (scopeChanged && typeof options.onQueryLedger === 'function') {
+          if (langChanged) {
+            render({ force: true, preserveScroll: true });
+          }
+          void runRemoteQuery();
+          return;
+        }
         render({ force: Boolean(next.force) || langChanged, preserveScroll: true });
       },
       setScope({ source, accountScope } = {}) {

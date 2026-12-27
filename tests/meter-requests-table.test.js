@@ -975,6 +975,463 @@ test('异构记录跨排序模式与未定价记录汇总守恒，且未超上�
   t.destroy();
 });
 
+test('update() re-queries remote ledger on accountScope/source change, resets pagination, and aligns rows/summary/export', async () => {
+  const { doc, win } = createMockDom();
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+
+  const now = Date.now();
+  const aliceRecords = [
+    {
+      callId: 'alice-1',
+      cascadeId: 'sess-alice',
+      timestamp: now - 1000,
+      source: 'desktop',
+      modelKey: 'gemini-4-neon',
+      accountScopeKey: 'alice@example.com',
+      accountEmail: 'alice@example.com',
+      inputTokens: 1000,
+      cacheReadTokens: 0,
+      outputTokens: 200,
+      durationSec: 2,
+      status: 'final',
+      outcomeStatus: 'success'
+    },
+    {
+      callId: 'alice-2',
+      cascadeId: 'sess-alice',
+      timestamp: now - 2000,
+      source: 'desktop',
+      modelKey: 'gemini-4-neon',
+      accountScopeKey: 'alice@example.com',
+      accountEmail: 'alice@example.com',
+      inputTokens: 1000,
+      cacheReadTokens: 0,
+      outputTokens: 200,
+      durationSec: 2,
+      status: 'final',
+      outcomeStatus: 'success'
+    }
+  ];
+  const bobRecords = [
+    {
+      callId: 'bob-1',
+      cascadeId: 'sess-bob',
+      timestamp: now - 500,
+      source: 'desktop',
+      modelKey: 'claude-sonnet-4',
+      accountScopeKey: 'bob@example.com',
+      accountEmail: 'bob@example.com',
+      inputTokens: 5000,
+      cacheReadTokens: 0,
+      outputTokens: 1000,
+      durationSec: 4,
+      status: 'final',
+      outcomeStatus: 'success'
+    }
+  ];
+  const bobCliRecords = [
+    {
+      callId: 'bob-cli-1',
+      cascadeId: 'sess-bob-cli',
+      timestamp: now - 250,
+      source: 'cli',
+      modelKey: 'gpt-4o',
+      accountScopeKey: 'bob@example.com',
+      accountEmail: 'bob@example.com',
+      inputTokens: 2000,
+      cacheReadTokens: 0,
+      outputTokens: 500,
+      durationSec: 1.5,
+      status: 'final',
+      outcomeStatus: 'success'
+    }
+  ];
+
+  const queryCalls = [];
+  const exportCalls = [];
+
+  const t = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    source: 'all',
+    accountScope: 'alice@example.com',
+    pageSize: 10,
+    initialRecords: aliceRecords,
+    onQueryLedger: async (payload) => {
+      queryCalls.push(payload);
+      if (payload.accountScopeKey === 'bob@example.com' && payload.source === 'cli') {
+        return {
+          ok: true,
+          records: bobCliRecords,
+          totalCount: 1,
+          offset: payload.offset,
+          limit: payload.limit,
+          hasMore: false,
+          summary: {
+            count: 1,
+            totalTokens: 2500,
+            totalInputAll: 2000,
+            totalCacheReadAll: 0,
+            totalCostUsd: 0.25,
+            totalCacheSavedUsd: 0
+          }
+        };
+      }
+      if (payload.accountScopeKey === 'bob@example.com') {
+        return {
+          ok: true,
+          records: bobRecords,
+          totalCount: 1,
+          offset: payload.offset,
+          limit: payload.limit,
+          hasMore: false,
+          summary: {
+            count: 1,
+            totalTokens: 6000,
+            totalInputAll: 5000,
+            totalCacheReadAll: 0,
+            totalCostUsd: 0.6,
+            totalCacheSavedUsd: 0
+          }
+        };
+      }
+      const start = payload.offset || 0;
+      return {
+        ok: true,
+        records: start === 0 ? [aliceRecords[0]] : [aliceRecords[1]],
+        totalCount: 25,
+        offset: start,
+        limit: payload.limit,
+        hasMore: start === 0,
+        summary: {
+          count: 25,
+          totalTokens: 2400,
+          totalInputAll: 2000,
+          totalCacheReadAll: 0,
+          totalCostUsd: 0.24,
+          totalCacheSavedUsd: 0
+        }
+      };
+    },
+    onExport: async (payload) => {
+      exportCalls.push(payload);
+      return { ok: true, count: 1 };
+    }
+  });
+
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queryCalls.length, 1);
+  assert.equal(queryCalls[0].accountScopeKey, 'alice@example.com');
+  assert.equal(queryCalls[0].offset, 0);
+
+  // Advance remote pagination to offset 10 before switching scope
+  const nextBtn = t.shadow.querySelector('[data-rt-page="next"]');
+  assert.ok(nextBtn, 'remote next page button should exist');
+  nextBtn.click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queryCalls.length, 2);
+  assert.equal(queryCalls[1].offset, 10);
+  assert.equal(t.getState().pageOffset, 10);
+
+  // Switch accountScope via update() -> must re-query and reset pageOffset to 0
+  t.update({ accountScope: 'bob@example.com' });
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(queryCalls.length, 3);
+  assert.equal(queryCalls[2].accountScopeKey, 'bob@example.com');
+  assert.equal(queryCalls[2].source, 'all');
+  assert.equal(queryCalls[2].offset, 0);
+  assert.equal(t.getState().pageOffset, 0);
+  assert.equal(t.getState().accountScope, 'bob@example.com');
+
+  const summaryEl = t.shadow.querySelector('[data-rt-summary="true"]');
+  const rowsAfterAccountSwitch = t.shadow.querySelectorAll('tr.rt-row');
+  assert.equal(rowsAfterAccountSwitch.length, 1);
+  assert.equal(rowsAfterAccountSwitch[0].getAttribute('data-rt-row-key'), 'bob-1');
+  assert.match(summaryEl.textContent, /1 requests/);
+  assert.match(summaryEl.textContent, /Total tokens 6\.0K/);
+
+  await t.triggerExport('csv');
+  assert.equal(exportCalls.length, 1);
+  assert.equal(exportCalls[0].accountScopeKey, 'bob@example.com');
+  assert.equal(exportCalls[0].source, 'all');
+
+  // Switch source via update() -> must re-query and update rows/summary/export
+  t.update({ source: 'cli' });
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(queryCalls.length, 4);
+  assert.equal(queryCalls[3].accountScopeKey, 'bob@example.com');
+  assert.equal(queryCalls[3].source, 'cli');
+  assert.equal(queryCalls[3].offset, 0);
+
+  const rowsAfterSourceSwitch = t.shadow.querySelectorAll('tr.rt-row');
+  assert.equal(rowsAfterSourceSwitch.length, 1);
+  assert.equal(rowsAfterSourceSwitch[0].getAttribute('data-rt-row-key'), 'bob-cli-1');
+  assert.match(summaryEl.textContent, /Total tokens 2\.5K/);
+
+  await t.triggerExport('json');
+  assert.equal(exportCalls.length, 2);
+  assert.equal(exportCalls[1].accountScopeKey, 'bob@example.com');
+  assert.equal(exportCalls[1].source, 'cli');
+
+  // Theme, language, records-only, and unchanged/equivalent scope updates must NOT trigger extra remote queries
+  t.update({ theme: 'light' });
+  t.update({ lang: 'zh-CN' });
+  t.update({ source: 'cli', accountScope: 'bob@example.com' });
+  t.update({ source: ' CLI ', accountScope: 'bob@example.com' });
+  t.update({ records: bobCliRecords, force: true });
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(
+    queryCalls.length,
+    4,
+    'non-scope or unchanged-scope updates must not trigger extra remote queries'
+  );
+  assert.equal(t.getState().theme, 'light');
+  assert.equal(t.getState().lang, 'zh-CN');
+
+  // Equivalent empty/null accountScope when already 'all' must not trigger extra remote queries
+  t.update({ source: 'all', accountScope: 'all' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queryCalls.length, 5);
+  t.update({ source: 'unknown-source', accountScope: '' });
+  t.update({ source: null, accountScope: null });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queryCalls.length, 5, 'equivalent normalized scope values should not re-query');
+
+  t.destroy();
+});
+
+test('update() scope changes discard stale out-of-order remote responses and preserve local-mode scroll', async () => {
+  const { doc, win } = createMockDom();
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+
+  const now = Date.now();
+  const resolvers = [];
+  const queryCalls = [];
+
+  const t = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    queryOnMount: false,
+    onQueryLedger: (payload) => {
+      queryCalls.push(payload);
+      return new Promise((resolve) => {
+        resolvers.push(resolve);
+      });
+    }
+  });
+
+  t.update({ accountScope: 'first@example.com' });
+  t.update({ accountScope: 'second@example.com' });
+  assert.equal(queryCalls.length, 2);
+
+  // Resolve latest query first, then stale query
+  resolvers[1]({
+    ok: true,
+    records: [
+      {
+        callId: 'second-1',
+        cascadeId: 'sess-2',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'second@example.com',
+        inputTokens: 800,
+        cacheReadTokens: 0,
+        outputTokens: 200,
+        durationSec: 1,
+        status: 'final'
+      }
+    ],
+    totalCount: 1,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 1,
+      totalTokens: 1000,
+      totalInputAll: 800,
+      totalCacheReadAll: 0,
+      totalCostUsd: 0.1
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  resolvers[0]({
+    ok: true,
+    records: [
+      {
+        callId: 'first-1',
+        cascadeId: 'sess-1',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'first@example.com',
+        inputTokens: 9000,
+        cacheReadTokens: 0,
+        outputTokens: 1000,
+        durationSec: 5,
+        status: 'final'
+      }
+    ],
+    totalCount: 9,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 9,
+      totalTokens: 90000,
+      totalInputAll: 81000,
+      totalCacheReadAll: 0,
+      totalCostUsd: 9
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const rows = t.shadow.querySelectorAll('tr.rt-row');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].getAttribute('data-rt-row-key'), 'second-1');
+  assert.equal(t.getState().totalFilteredCount, 1);
+  t.destroy();
+
+  // Local mode without onQueryLedger preserves scroll position on update()
+  const localBox = doc.createElement('div');
+  doc.body.appendChild(localBox);
+  const localRecords = makeSampleRecords();
+  const localTable = requestsTable.createRequestsTable(localBox, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    getRecords: () => localRecords
+  });
+  const scrollWrap = localTable.shadow.querySelector('[data-rt-scroll="true"]');
+  scrollWrap.scrollTop = 123;
+  scrollWrap.dispatchEvent({ type: 'scroll' });
+  localTable.update({ accountScope: 'acct_a' });
+  assert.equal(localTable.getState().accountScope, 'acct_a');
+  assert.equal(localTable.getState().pageOffset, 0);
+  assert.equal(localTable.getState().loadedCount, requestsTable.PAGE_STEP);
+  assert.equal(scrollWrap.scrollTop, 123);
+  localTable.destroy();
+});
+
+test('update({ accountScope, lang }) refreshes rendered language immediately while remote query is in flight', async () => {
+  const { doc, win } = createMockDom();
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+
+  const now = Date.now();
+  const resolvers = [];
+  const t = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    accountScope: 'alice@example.com',
+    onQueryLedger: () =>
+      new Promise((resolve) => {
+        resolvers.push(resolve);
+      })
+  });
+
+  // Resolve initial mount query in English
+  resolvers[0]({
+    ok: true,
+    records: [
+      {
+        callId: 'alice-lang-1',
+        cascadeId: 'sess-alice-lang',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'alice@example.com',
+        inputTokens: 1000,
+        cacheReadTokens: 0,
+        outputTokens: 200,
+        durationSec: 1,
+        status: 'final'
+      }
+    ],
+    totalCount: 1,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 1,
+      totalTokens: 1200,
+      totalInputAll: 1000,
+      totalCacheReadAll: 0,
+      totalCostUsd: 0.12
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const summaryEl = t.shadow.querySelector('[data-rt-summary="true"]');
+  assert.match(summaryEl.textContent, /1 requests/);
+
+  // Update both accountScope and lang together while the second query is still pending
+  t.update({ accountScope: 'bob@example.com', lang: 'zh-CN' });
+  assert.equal(resolvers.length, 2);
+  assert.doesNotMatch(
+    summaryEl.textContent,
+    /1 requests/,
+    'rendered summary should switch out of English immediately before remote query resolves'
+  );
+  assert.match(summaryEl.textContent, /1 条请求/);
+
+  // Resolve second query -> rows & summary update to bob@example.com in zh-CN
+  resolvers[1]({
+    ok: true,
+    records: [
+      {
+        callId: 'bob-lang-1',
+        cascadeId: 'sess-bob-lang',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'bob@example.com',
+        inputTokens: 4000,
+        cacheReadTokens: 0,
+        outputTokens: 1000,
+        durationSec: 2,
+        status: 'final'
+      }
+    ],
+    totalCount: 1,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 1,
+      totalTokens: 5000,
+      totalInputAll: 4000,
+      totalCacheReadAll: 0,
+      totalCostUsd: 0.5
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const rows = t.shadow.querySelectorAll('tr.rt-row');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].getAttribute('data-rt-row-key'), 'bob-lang-1');
+  assert.match(summaryEl.textContent, /5\.0K/);
+  assert.match(summaryEl.textContent, /1 条请求/);
+  t.destroy();
+});
+
 test('standalone RequestsTable: today dropdown option, inline fallback i18n, chip label, and local-midnight filter', () => {
   const { doc, win } = createMockDom();
   assert.equal(win.__AG_T_FOR_LANG__, undefined);

@@ -972,6 +972,952 @@ test('regression: shared token normalization (#63) yields identical totals for f
   }
 });
 
+function runReferenceLedgerQueryOracle(allCallsWithKeys, rawQuery, annotationsIndex) {
+  const { calculateRequestApiCost } = require('../lib/meter-core');
+  const { makeCascadeStepKey } = require('../lib/meter-annotations');
+  const safeQuery = ledgerFilter.pickLedgerQueryRequest(rawQuery);
+  const normalizedFilter = { ...safeQuery, __normalized: true };
+  const resolveCost = (rec, tokens) =>
+    ledgerFilter.resolveLedgerRecordCost(rec, tokens, { calculateCost: calculateRequestApiCost });
+
+  const matched = [];
+  const seenCallIds = new Set();
+  const modelSet = new Set();
+
+  for (const { key: callKey, value: call } of allCallsWithKeys) {
+    const metrics = ledgerFilter.extractLedgerRecordMetrics(call, { resolveCost, callKey });
+    const dedupKey = String(
+      call.callId ||
+        callKey ||
+        `${metrics.source}:${metrics.cascadeId}:${call.stepIndex ?? ''}:${metrics.timestampMs}`
+    );
+    if (seenCallIds.has(dedupKey)) continue;
+
+    // Window prefilter mirrors SQLite window semantics for availableModels
+    const scopeNorm = String(safeQuery.accountScopeKey || 'all')
+      .trim()
+      .toLowerCase();
+    if (scopeNorm && scopeNorm !== 'all' && scopeNorm !== 'unattributed') {
+      if (
+        String(call.accountScopeKey || '')
+          .trim()
+          .toLowerCase() !== scopeNorm
+      )
+        continue;
+    }
+    if (
+      safeQuery.source === 'cli' &&
+      String(call.source || '')
+        .trim()
+        .toLowerCase() !== 'cli'
+    ) {
+      continue;
+    }
+    if (
+      (safeQuery.source === 'desktop' || safeQuery.source === 'ide') &&
+      String(call.source || '')
+        .trim()
+        .toLowerCase() === 'cli'
+    ) {
+      continue;
+    }
+    if (
+      safeQuery.startMs !== null &&
+      metrics.timestampMs > 0 &&
+      metrics.timestampMs < safeQuery.startMs
+    ) {
+      continue;
+    }
+    if (
+      safeQuery.endMs !== null &&
+      metrics.timestampMs > 0 &&
+      metrics.timestampMs > safeQuery.endMs
+    ) {
+      continue;
+    }
+
+    if (metrics.primaryModel) modelSet.add(metrics.primaryModel);
+
+    if (
+      !ledgerFilter.matchesLedgerFilter(call, normalizedFilter, {
+        metrics,
+        requirePositiveTokensOrError: true
+      })
+    ) {
+      continue;
+    }
+    seenCallIds.add(dedupKey);
+    const rawTps = Number(call.tps);
+    const durSec =
+      metrics.durationMs !== null && metrics.durationMs > 0 ? metrics.durationMs / 1000 : null;
+    const tps =
+      Number.isFinite(rawTps) && rawTps > 0
+        ? rawTps
+        : metrics.tokens.outputTokens > 0 && durSec !== null && durSec >= 0.25
+          ? metrics.tokens.outputTokens / durSec
+          : null;
+    matched.push({
+      record: call.callId ? call : { ...call, callId: String(callKey || dedupKey) },
+      callKey: String(callKey || ''),
+      timestampMs: metrics.timestampMs,
+      totalTokens: metrics.tokens.totalTokens,
+      totalInput: metrics.tokens.totalInput,
+      cacheRead: metrics.tokens.cacheRead,
+      costUsd: metrics.costUsd ?? 0,
+      rawCostUsd: metrics.costUsd,
+      cacheSavedUsd: metrics.cacheSavedUsd || 0,
+      durationMs: metrics.durationMs ?? 0,
+      tps,
+      cacheHitPct: metrics.cacheHitPct,
+      isInFlight: metrics.status.isStreaming,
+      callId: metrics.callId || String(callKey || dedupKey)
+    });
+  }
+
+  let filteredMatched = matched;
+  if (safeQuery.annotationFilter && safeQuery.annotationFilter !== 'all' && annotationsIndex) {
+    const resolveSummary = (item) => {
+      const ck = String(item.callKey || '').trim();
+      const cid = String(item.record?.callId || '').trim();
+      if (ck && annotationsIndex.byCallKey[ck]) return annotationsIndex.byCallKey[ck];
+      if (cid && annotationsIndex.byCallKey[cid]) return annotationsIndex.byCallKey[cid];
+      const stepKey = makeCascadeStepKey(
+        item.record?.cascadeId || item.record?.sessionId || '',
+        item.record?.stepIndex
+      );
+      if (!stepKey) return null;
+      if (ck || cid) return annotationsIndex.byUnboundCascadeStep?.[stepKey] || null;
+      return annotationsIndex.byCascadeStep?.[stepKey] || null;
+    };
+    const af = safeQuery.annotationFilter;
+    filteredMatched = matched.filter((item) => {
+      const sum = resolveSummary(item);
+      if (af === 'annotated') return Boolean(sum && sum.count > 0);
+      if (af === 'positive') return sum?.sentiment === 'positive';
+      if (af === 'negative') return sum?.sentiment === 'negative';
+      return true;
+    });
+  }
+
+  let totalTokens = 0;
+  let totalInputAll = 0;
+  let totalCacheReadAll = 0;
+  let totalCostUsd = 0;
+  let totalCacheSavedUsd = 0;
+  for (const item of filteredMatched) {
+    totalTokens += item.totalTokens;
+    totalInputAll += item.totalInput;
+    totalCacheReadAll += item.cacheRead;
+    if (item.rawCostUsd !== null && Number.isFinite(item.rawCostUsd)) {
+      totalCostUsd += item.rawCostUsd;
+    }
+    totalCacheSavedUsd += item.cacheSavedUsd || 0;
+  }
+
+  const sortKey = safeQuery.sortBy;
+  filteredMatched.sort((a, b) => {
+    const fa = a.isInFlight ? 1 : 0;
+    const fb = b.isInFlight ? 1 : 0;
+    if (fa !== fb) return fb - fa;
+    if (sortKey === 'time_asc') {
+      const diff = a.timestampMs - b.timestampMs;
+      return diff !== 0 ? diff : a.callId.localeCompare(b.callId);
+    }
+    if (sortKey === 'cost_desc') {
+      const diff = b.costUsd - a.costUsd;
+      return Math.abs(diff) > 1e-12 ? (diff > 0 ? 1 : -1) : b.timestampMs - a.timestampMs;
+    }
+    const tDiff = b.timestampMs - a.timestampMs;
+    return tDiff !== 0 ? tDiff : b.callId.localeCompare(a.callId);
+  });
+
+  const totalCount = filteredMatched.length;
+  const records = filteredMatched
+    .slice(safeQuery.offset, safeQuery.offset + safeQuery.limit)
+    .map((m) => (m.callKey ? { ...m.record, callKey: m.callKey } : m.record));
+  const avgCacheHitPct =
+    totalInputAll > 0 ? Number(((totalCacheReadAll / totalInputAll) * 100).toFixed(1)) : null;
+
+  return {
+    records,
+    totalCount,
+    hasMore: safeQuery.offset + records.length < totalCount,
+    availableModels: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
+    summary: {
+      count: totalCount,
+      totalTokens,
+      totalInputAll,
+      totalCacheReadAll,
+      avgCacheHitPct,
+      totalCostUsd: Number(totalCostUsd.toFixed(6)),
+      totalCacheSavedUsd: Number(totalCacheSavedUsd.toFixed(6))
+    }
+  };
+}
+
+test('differential parity: indexed pagination and annotation-first lookup match baseline across hot, cold, overlap, ties, in-flight, and cache invalidation', () => {
+  const annotations = require('../lib/meter-annotations');
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 6, 10, 12, 0, 0);
+    const coldEntries = [];
+    const hotEntries = [];
+
+    // 40 cold rows with equal-timestamp tie groups
+    for (let i = 0; i < 40; i++) {
+      const callId = `call-${String(i).padStart(3, '0')}`;
+      const ts = baseTs + Math.floor(i / 4) * 5000;
+      coldEntries.push({
+        key: callId,
+        value: {
+          callId,
+          cascadeId: `cas-${i % 8}`,
+          stepIndex: i % 5,
+          sessionTitle: `Session ${i}`,
+          modelKey: i % 3 === 0 ? 'claude-sonnet-4' : i % 3 === 1 ? 'gemini-2.5-pro' : 'gpt-4o',
+          modelExactId: i % 3 === 0 ? 'claude-sonnet-4' : i % 3 === 1 ? 'gemini-2.5-pro' : 'gpt-4o',
+          timestamp: ts,
+          inputTokens: 1000 + i * 10,
+          cacheReadTokens: 200,
+          outputTokens: 150,
+          isPriced: true,
+          costUSD: 0.01 + (i % 5) * 0.01,
+          cacheSavingsUSD: 0.001,
+          durationSec: 1.2,
+          status: 'completed',
+          source: i % 5 === 0 ? 'cli' : 'desktop',
+          accountScopeKey: i % 2 === 0 ? 'acct-alpha' : 'acct-beta'
+        }
+      });
+    }
+
+    // 45 hot rows: overlap 10 keys from cold (30..39 with updated tokens & cost), plus 35 new rows
+    // Include 2 in-flight rows and 1 zero-token non-error row (excluded by requirePositiveTokensOrError)
+    for (let i = 30; i < 75; i++) {
+      const callId = `call-${String(i).padStart(3, '0')}`;
+      const ts = baseTs + Math.floor(i / 4) * 5000;
+      const isZeroToken = i === 55;
+      const isInFlight = i === 42 || i === 60;
+      hotEntries.push({
+        key: callId,
+        value: {
+          callId,
+          cascadeId: `cas-${i % 8}`,
+          stepIndex: i % 5,
+          sessionTitle: `Session ${i}`,
+          modelKey: i % 3 === 0 ? 'claude-sonnet-4' : i % 3 === 1 ? 'gemini-2.5-pro' : 'gpt-4o',
+          modelExactId: i % 3 === 0 ? 'claude-sonnet-4' : i % 3 === 1 ? 'gemini-2.5-pro' : 'gpt-4o',
+          timestamp: ts,
+          inputTokens: isZeroToken ? 0 : 1200 + i * 10,
+          cacheReadTokens: isZeroToken ? 0 : 300,
+          outputTokens: isZeroToken ? 0 : 200,
+          isPriced: true,
+          costUSD: isZeroToken ? 0 : 0.02 + (i % 5) * 0.01,
+          cacheSavingsUSD: isZeroToken ? 0 : 0.002,
+          durationSec: 1.5,
+          status: isInFlight ? 'streaming' : 'completed',
+          isInFlight,
+          source: i % 5 === 0 ? 'cli' : 'desktop',
+          accountScopeKey: i % 2 === 0 ? 'acct-alpha' : 'acct-beta'
+        }
+      });
+    }
+
+    const coldSeedPath = path.join(dir, 'cold-seed.json');
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(coldSeedPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs).toISOString(),
+        upserts: coldEntries
+      }).ok,
+      true
+    );
+    fs.renameSync(
+      storage.getPricingLedgerSqlitePath(coldSeedPath),
+      storage.getPricingLedgerColdArchivePath(ledgerPath)
+    );
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 300000).toISOString(),
+        upserts: hotEntries
+      }).ok,
+      true
+    );
+
+    // Seed annotations: explicit positive on cold, explicit negative on hot, unbound positive on a step
+    // where another call has an explicit negative override.
+    assert.equal(
+      annotations.upsertRequestAnnotation(
+        { callKey: 'call-005', cascadeId: 'cas-5', stepIndex: 0, scoreBoolean: true },
+        { ledgerJsonPath: ledgerPath }
+      ).ok,
+      true
+    );
+    assert.equal(
+      annotations.upsertRequestAnnotation(
+        { callKey: 'call-044', cascadeId: 'cas-4', stepIndex: 4, scoreBoolean: false },
+        { ledgerJsonPath: ledgerPath }
+      ).ok,
+      true
+    );
+    // Unbound step annotation on (cas-4, step 4) positive -> call-044 must stay negative via explicit callKey!
+    assert.equal(
+      annotations.upsertRequestAnnotation(
+        { callKey: '', cascadeId: 'cas-4', stepIndex: 4, scoreBoolean: true },
+        { ledgerJsonPath: ledgerPath }
+      ).ok,
+      true
+    );
+
+    const annIndex = annotations.loadAnnotationsIndexSync(ledgerPath);
+    const mergedHotOverCold = [
+      ...hotEntries,
+      ...coldEntries.filter((c) => !hotEntries.some((h) => h.key === c.key))
+    ];
+
+    const assertParity = (datasetEntries, query) => {
+      const expected = runReferenceLedgerQueryOracle(datasetEntries, query, annIndex);
+      const actual = storage.querySqliteLedgerPageSync(ledgerPath, query);
+      assert.equal(actual.ok, true);
+      assert.deepEqual(
+        {
+          records: actual.records,
+          totalCount: actual.totalCount,
+          hasMore: actual.hasMore,
+          availableModels: actual.availableModels,
+          summary: actual.summary
+        },
+        expected,
+        `Parity mismatch for query ${JSON.stringify(query)}`
+      );
+    };
+
+    // Run each query twice to verify both cold-cache and warm-cache (indexed cursor) paths!
+    const queries = [
+      { offset: 0, limit: 12, sortBy: 'time_desc' },
+      { offset: 12, limit: 12, sortBy: 'time_desc' },
+      { offset: 60, limit: 20, sortBy: 'time_desc' },
+      { offset: 0, limit: 12, sortBy: 'time_asc' },
+      { offset: 12, limit: 12, sortBy: 'time_asc' },
+      { offset: 0, limit: 10, sortBy: 'time_desc', accountScopeKey: 'acct-alpha' },
+      { offset: 10, limit: 10, sortBy: 'time_asc', accountScopeKey: 'acct-beta' },
+      { offset: 0, limit: 10, sortBy: 'time_desc', source: 'cli' },
+      {
+        offset: 0,
+        limit: 10,
+        sortBy: 'time_desc',
+        startMs: baseTs + 20000,
+        endMs: baseTs + 80000
+      },
+      { offset: 0, limit: 10, sortBy: 'time_desc', annotationFilter: 'annotated' },
+      { offset: 0, limit: 10, sortBy: 'time_desc', annotationFilter: 'positive' },
+      { offset: 0, limit: 10, sortBy: 'time_desc', annotationFilter: 'negative' },
+      { offset: 0, limit: 10, sortBy: 'cost_desc', annotationFilter: 'annotated', minTokens: 1000 },
+      { offset: 999, limit: 10, sortBy: 'time_desc' }
+    ];
+
+    for (const q of queries) {
+      assertParity(mergedHotOverCold, q);
+      assertParity(mergedHotOverCold, q);
+    }
+
+    // Hot-only and cold-only parity
+    assertParity(hotEntries, {
+      offset: 0,
+      limit: 15,
+      sortBy: 'time_desc',
+      includeColdArchive: false
+    });
+    assertParity(hotEntries, {
+      offset: 15,
+      limit: 15,
+      sortBy: 'time_desc',
+      includeColdArchive: false
+    });
+    assertParity(coldEntries, { offset: 0, limit: 15, sortBy: 'time_desc', includeHot: false });
+    assertParity(coldEntries, { offset: 15, limit: 15, sortBy: 'time_desc', includeHot: false });
+
+    // Cache invalidation after ledger write
+    const newCall = {
+      callId: 'call-999-new',
+      cascadeId: 'cas-new',
+      stepIndex: 0,
+      sessionTitle: 'Brand new call',
+      modelKey: 'o3-mini',
+      modelExactId: 'o3-mini',
+      timestamp: baseTs + 900000,
+      inputTokens: 500,
+      cacheReadTokens: 0,
+      outputTokens: 100,
+      isPriced: true,
+      costUSD: 0.05,
+      cacheSavingsUSD: 0,
+      durationSec: 1.0,
+      status: 'completed',
+      source: 'desktop',
+      accountScopeKey: 'acct-alpha'
+    };
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 900000).toISOString(),
+        upserts: [{ key: newCall.callId, value: newCall }]
+      }).ok,
+      true
+    );
+    const afterWrite = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 5,
+      sortBy: 'time_desc'
+    });
+    assert.equal(afterWrite.totalCount, 75);
+    assert.ok(afterWrite.availableModels.includes('o3-mini'));
+    assert.ok(afterWrite.records.some((r) => r.callId === 'call-999-new'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('regression: indexed SQL pagination uses idx_calls_ts/idx_calls_account_lower_ts with bounded scans and annotation-first uses <5 queries', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const annotations = require('../lib/meter-annotations');
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  try {
+    const baseTs = Date.UTC(2026, 7, 1, 0, 0, 0);
+    const coldUpserts = [];
+    const hotUpserts = [];
+    for (let i = 0; i < 650; i++) {
+      const callId = `reg-call-${String(i).padStart(4, '0')}`;
+      coldUpserts.push({
+        key: callId,
+        value: {
+          callId,
+          cascadeId: `cas-${i}`,
+          stepIndex: 0,
+          modelKey: i % 2 === 0 ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+          modelExactId: i % 2 === 0 ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+          timestamp: baseTs + i * 1000,
+          inputTokens: 1000,
+          cacheReadTokens: 200,
+          outputTokens: 100,
+          isPriced: true,
+          costUSD: 0.01,
+          durationSec: 1.0,
+          status: 'completed',
+          source: 'desktop',
+          accountScopeKey: i % 2 === 0 ? 'acct-a' : 'acct-b'
+        }
+      });
+    }
+    for (let i = 550; i < 1200; i++) {
+      const callId = `reg-call-${String(i).padStart(4, '0')}`;
+      hotUpserts.push({
+        key: callId,
+        value: {
+          callId,
+          cascadeId: `cas-${i}`,
+          stepIndex: 0,
+          modelKey: i % 2 === 0 ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+          modelExactId: i % 2 === 0 ? 'claude-sonnet-4' : 'gemini-2.5-pro',
+          timestamp: baseTs + i * 1000,
+          inputTokens: 1000,
+          cacheReadTokens: 200,
+          outputTokens: 100,
+          isPriced: true,
+          costUSD: 0.01,
+          durationSec: 1.0,
+          status: 'completed',
+          source: 'desktop',
+          accountScopeKey: i % 2 === 0 ? 'acct-a' : 'acct-b'
+        }
+      });
+    }
+
+    const coldSeedPath = path.join(dir, 'cold-seed.json');
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(coldSeedPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs).toISOString(),
+        upserts: coldUpserts
+      }).ok,
+      true
+    );
+    fs.renameSync(
+      storage.getPricingLedgerSqlitePath(coldSeedPath),
+      storage.getPricingLedgerColdArchivePath(ledgerPath)
+    );
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 1200000).toISOString(),
+        upserts: hotUpserts
+      }).ok,
+      true
+    );
+
+    // Seed 20 annotated calls across hot and cold
+    for (let a = 0; a < 20; a++) {
+      const idx = a * 60;
+      const callId = `reg-call-${String(idx).padStart(4, '0')}`;
+      assert.equal(
+        annotations.upsertRequestAnnotation(
+          { callKey: callId, cascadeId: `cas-${idx}`, stepIndex: 0, scoreBoolean: a % 2 === 0 },
+          { ledgerJsonPath: ledgerPath }
+        ).ok,
+        true
+      );
+    }
+
+    const makeSpyDb = (log) =>
+      class SpyDatabaseSync extends DatabaseSync {
+        prepare(sql) {
+          const stmt = super.prepare(sql);
+          const isSelect = /^\s*(SELECT|WITH)\b/i.test(sql);
+          for (const method of ['all', 'get', 'iterate']) {
+            if (typeof stmt[method] !== 'function') continue;
+            const orig = stmt[method].bind(stmt);
+            stmt[method] = (...args) => {
+              if (isSelect && !/sqlite_master|ledger_meta/i.test(sql)) {
+                log.push(sql);
+              }
+              return orig(...args);
+            };
+          }
+          return stmt;
+        }
+      };
+
+    // 1. Warm default summary cache, then verify bounded scan & idx_calls_ts plan on page 2 and page 5
+    storage.querySqliteLedgerPageSync(ledgerPath, { offset: 0, limit: 25, sortBy: 'time_desc' });
+    const defaultSqls = [];
+    const page2 = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { offset: 25, limit: 25, sortBy: 'time_desc' },
+      { DatabaseSync: makeSpyDb(defaultSqls) }
+    );
+    assert.equal(page2.ok, true);
+    assert.equal(page2.totalCount, 1200);
+    assert.equal(page2.records.length, 25);
+    assert.ok(
+      page2.scanned <= 80,
+      `Expected bounded scan (<=80) on indexed page 2 turn, got ${page2.scanned}`
+    );
+
+    const hotDb = new DatabaseSync(storage.getPricingLedgerSqlitePath(ledgerPath), {
+      readOnly: true
+    });
+    try {
+      const orderSql = defaultSqls.find((s) => /ORDER BY timestamp/i.test(s));
+      assert.ok(orderSql, 'Expected ORDER BY timestamp indexed query');
+      const planText = hotDb
+        .prepare(`EXPLAIN QUERY PLAN ${orderSql}`)
+        .all()
+        .map((r) => r.detail)
+        .join('\n');
+      assert.match(planText, /USING INDEX idx_calls_ts/i);
+      assert.doesNotMatch(planText, /USE TEMP B-TREE FOR ORDER BY/i);
+
+      // 2. Warm account-scoped summary cache, then verify bounded scan & idx_calls_account_lower_ts plan
+      storage.querySqliteLedgerPageSync(ledgerPath, {
+        offset: 0,
+        limit: 25,
+        sortBy: 'time_desc',
+        accountScopeKey: 'acct-a'
+      });
+      const acctSqls = [];
+      const acctPage2 = storage.querySqliteLedgerPageSync(
+        ledgerPath,
+        { offset: 25, limit: 25, sortBy: 'time_desc', accountScopeKey: 'acct-a' },
+        { DatabaseSync: makeSpyDb(acctSqls) }
+      );
+      assert.equal(acctPage2.ok, true);
+      assert.equal(acctPage2.totalCount, 600);
+      assert.ok(
+        acctPage2.scanned <= 80,
+        `Expected bounded scan (<=80) on account-scoped page turn, got ${acctPage2.scanned}`
+      );
+      const acctOrderSql = acctSqls.find((s) => /ORDER BY timestamp/i.test(s));
+      assert.ok(acctOrderSql, 'Expected account-scoped ORDER BY timestamp indexed query');
+      const acctPlanText = hotDb
+        .prepare(`EXPLAIN QUERY PLAN ${acctOrderSql}`)
+        .all()
+        .map((r) => r.detail)
+        .join('\n');
+      assert.match(acctPlanText, /USING INDEX idx_calls_account_lower_ts/i);
+      assert.doesNotMatch(acctPlanText, /USE TEMP B-TREE FOR ORDER BY/i);
+    } finally {
+      hotDb.close();
+    }
+
+    // 3. Annotation-first lookup: <5 SQL queries and bounded scanned rows
+    const annSqls = [];
+    const annRes = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { offset: 0, limit: 25, sortBy: 'time_desc', annotationFilter: 'annotated' },
+      { DatabaseSync: makeSpyDb(annSqls) }
+    );
+    assert.equal(annRes.ok, true);
+    assert.equal(annRes.totalCount, 20);
+    assert.equal(annRes.records.length, 20);
+    assert.ok(
+      annSqls.length < 5,
+      `Expected <5 SQL queries for annotationFilter, got ${annSqls.length}`
+    );
+    assert.ok(
+      annRes.scanned <= 40,
+      `Expected bounded scan (<=40) for 20 annotated rows, got ${annRes.scanned}`
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('regression: review fixes for NULL cursors, pricing invalidation, TOCTOU single-open, annotation callId/model folding, and mixed-case accountScopeKey', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const annotations = require('../lib/meter-annotations');
+  const meterCore = require('../lib/meter-core');
+  const { dir, ledgerPath } = makeTempLedgerPath();
+  const prevCatalog = meterCore.getDynamicPricingCatalog();
+  try {
+    const baseTs = Date.UTC(2026, 6, 12, 10, 0, 0);
+
+    // Seed cold archive with mixed-case account and a cold-only model that will be shadowed by hot
+    const coldSeedPath = path.join(dir, 'cold-review.json');
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(coldSeedPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs).toISOString(),
+        upserts: [
+          {
+            key: 'shadowed-cold-key',
+            value: {
+              callId: 'shadowed-cold-key',
+              modelExactId: 'stale-cold-only-model',
+              modelKey: 'stale-cold-only-model',
+              timestamp: baseTs + 1000,
+              inputTokens: 500,
+              outputTokens: 100,
+              accountScopeKey: 'Alice@Example.com'
+            }
+          },
+          {
+            key: 'cold-mixed-key',
+            value: {
+              callId: 'cold-mixed-key',
+              modelExactId: 'cold-surviving-model',
+              modelKey: 'cold-surviving-model',
+              timestamp: baseTs + 2000,
+              inputTokens: 500,
+              outputTokens: 100,
+              accountScopeKey: 'Alice@Example.com'
+            }
+          }
+        ]
+      }).ok,
+      true
+    );
+    fs.renameSync(
+      storage.getPricingLedgerSqlitePath(coldSeedPath),
+      storage.getPricingLedgerColdArchivePath(ledgerPath)
+    );
+
+    // Seed hot DB with:
+    // - shadowed-cold-key updated to fresh-hot-model
+    // - 45 NULL-timestamp rows (exceeding initial cursor batch size 32 to test NULL keyset continuation)
+    // - 5 normal timestamped rows with mixed-case accountScopeKey
+    // - 3 placeholder/null/empty model_exact_id rows with distinct payload models
+    // - 1 row where SQLite call_key !== payload.callId
+    const hotUpserts = [
+      {
+        key: 'shadowed-cold-key',
+        value: {
+          callId: 'shadowed-cold-key',
+          modelExactId: 'fresh-hot-model',
+          modelKey: 'fresh-hot-model',
+          timestamp: baseTs + 3000,
+          inputTokens: 500,
+          outputTokens: 100,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      },
+      {
+        key: 'sqlite-pk-diff-1',
+        value: {
+          callId: 'payload-cid-diff-1',
+          modelExactId: 'custom-price-model',
+          modelKey: 'custom-price-model',
+          timestamp: baseTs + 4000,
+          inputTokens: 1_000_000,
+          outputTokens: 0,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      },
+      {
+        key: 'placeholder-row-1',
+        value: {
+          callId: 'placeholder-row-1',
+          modelExactId: 'MODEL_PLACEHOLDER_1',
+          modelLabel: 'hidden-model-a',
+          timestamp: baseTs + 5000,
+          inputTokens: 200,
+          outputTokens: 50,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      },
+      {
+        key: 'placeholder-row-2',
+        value: {
+          callId: 'placeholder-row-2',
+          modelExactId: 'MODEL_PLACEHOLDER_1',
+          modelLabel: 'hidden-model-b',
+          timestamp: baseTs + 6000,
+          inputTokens: 200,
+          outputTokens: 50,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      },
+      {
+        key: 'empty-model-row-3',
+        value: {
+          callId: 'empty-model-row-3',
+          modelExactId: '',
+          modelLabel: 'hidden-model-c',
+          timestamp: baseTs + 7000,
+          inputTokens: 200,
+          outputTokens: 50,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      }
+    ];
+    for (let i = 0; i < 45; i++) {
+      const k = `null-ts-${String(i).padStart(2, '0')}`;
+      hotUpserts.push({
+        key: k,
+        value: {
+          callId: k,
+          modelExactId: 'fresh-hot-model',
+          modelKey: 'fresh-hot-model',
+          inputTokens: 100,
+          outputTokens: 50,
+          accountScopeKey: 'Alice@Example.com'
+        }
+      });
+    }
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 10000).toISOString(),
+        upserts: hotUpserts
+      }).ok,
+      true
+    );
+
+    // Force SQLite timestamp = NULL on the 45 null-ts rows to exercise NULL cursor continuation
+    const rwDb = new DatabaseSync(storage.getPricingLedgerSqlitePath(ledgerPath));
+    try {
+      rwDb.prepare("UPDATE calls SET timestamp = NULL WHERE call_key LIKE 'null-ts-%'").run();
+      rwDb
+        .prepare("UPDATE calls SET model_exact_id = NULL WHERE call_key = 'empty-model-row-3'")
+        .run();
+    } finally {
+      rwDb.close();
+    }
+
+    // 1. Mixed-case accountScopeKey & NULL timestamp pagination across batch boundaries (DESC + ASC)
+    const descPage1 = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      accountScopeKey: 'alice@example.com'
+    });
+    assert.equal(descPage1.ok, true);
+    assert.equal(descPage1.totalCount, 51);
+    assert.equal(descPage1.records[0].callKey, 'empty-model-row-3');
+
+    // Warm-cache indexed pagination deep into NULL rows (DESC)
+    const descNullTail = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 40,
+      limit: 15,
+      sortBy: 'time_desc',
+      accountScopeKey: 'alice@example.com'
+    });
+    assert.equal(descNullTail.ok, true);
+    assert.equal(descNullTail.totalCount, 51);
+    assert.equal(descNullTail.records.length, 11);
+    assert.equal(descNullTail.hasMore, false);
+    assert.ok(descNullTail.records.every((r) => String(r.callKey).startsWith('null-ts-')));
+
+    // Warm-cache indexed pagination starting at NULL rows and continuing into non-NULL rows (ASC)
+    const ascAll = [];
+    for (let off = 0; off < 51; off += 12) {
+      const p = storage.querySqliteLedgerPageSync(ledgerPath, {
+        offset: off,
+        limit: 12,
+        sortBy: 'time_asc',
+        accountScopeKey: 'alice@example.com'
+      });
+      assert.equal(p.ok, true);
+      assert.equal(p.totalCount, 51);
+      ascAll.push(...p.records.map((r) => r.callKey));
+    }
+    assert.equal(ascAll.length, 51);
+    assert.equal(new Set(ascAll).size, 51);
+    assert.equal(ascAll[50], 'empty-model-row-3');
+
+    // 2. Pricing catalog update invalidates LRU summary cache without options.calculateCost
+    meterCore.setCustomPricingCatalog({
+      'custom-price-model': { inputPerMillion: 10, outputPerMillion: 20, cacheReadPerMillion: 1 }
+    });
+    const priceWarm1 = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      accountScopeKey: 'alice@example.com'
+    });
+    assert.equal(priceWarm1.ok, true);
+    assert.ok(
+      priceWarm1.summary.totalCostUsd >= 10,
+      `Expected >= $10 with custom pricing, got ${priceWarm1.summary.totalCostUsd}`
+    );
+
+    meterCore.setCustomPricingCatalog({
+      'custom-price-model': { inputPerMillion: 25, outputPerMillion: 50, cacheReadPerMillion: 2 }
+    });
+    const priceAfterUpdate = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      accountScopeKey: 'alice@example.com'
+    });
+    assert.equal(priceAfterUpdate.ok, true);
+    assert.ok(
+      priceAfterUpdate.summary.totalCostUsd >= 25,
+      `Expected >= $25 after pricing update, got ${priceAfterUpdate.summary.totalCostUsd}`
+    );
+
+    // 3. Single-open on cache miss (1 hot + 1 cold = 2 opens, no PRAGMA data_version) & TOCTOU safety
+    let openCount = 0;
+    let sawDataVersionPragma = false;
+    let concurrentWriteDone = false;
+    class CountingToctouDb extends DatabaseSync {
+      constructor(...args) {
+        super(...args);
+        openCount += 1;
+      }
+      prepare(sql) {
+        if (/PRAGMA\s+data_version/i.test(sql)) sawDataVersionPragma = true;
+        const stmt = super.prepare(sql);
+        if (!concurrentWriteDone && /SELECT call_key, timestamp, payload FROM calls/i.test(sql)) {
+          for (const m of ['iterate', 'all']) {
+            if (typeof stmt[m] !== 'function') continue;
+            const orig = stmt[m].bind(stmt);
+            stmt[m] = (...a) => {
+              const res = orig(...a);
+              if (!concurrentWriteDone) {
+                concurrentWriteDone = true;
+                storage.upsertSqliteLedgerCallsSync(ledgerPath, {
+                  version: '1.0.0',
+                  updatedAt: new Date(baseTs + 20000).toISOString(),
+                  upserts: [
+                    {
+                      key: 'concurrent-write-call',
+                      value: {
+                        callId: 'concurrent-write-call',
+                        modelExactId: 'fresh-hot-model',
+                        modelKey: 'fresh-hot-model',
+                        timestamp: baseTs + 9000,
+                        inputTokens: 300,
+                        outputTokens: 50,
+                        accountScopeKey: 'Alice@Example.com'
+                      }
+                    }
+                  ]
+                });
+              }
+              return res;
+            };
+          }
+        }
+        return stmt;
+      }
+    }
+    const missWithConcurrentWrite = storage.querySqliteLedgerPageSync(
+      ledgerPath,
+      { offset: 0, limit: 10, sortBy: 'time_desc', source: 'desktop' },
+      { DatabaseSync: CountingToctouDb }
+    );
+    assert.equal(missWithConcurrentWrite.ok, true);
+    assert.equal(openCount, 2, `Expected exactly 2 DB opens on cache miss, got ${openCount}`);
+    assert.equal(sawDataVersionPragma, false, 'Expected no PRAGMA data_version on fresh handles');
+    assert.equal(missWithConcurrentWrite.totalCount, 51);
+
+    // Subsequent query must NOT serve the pre-write snapshot (TOCTOU prevented)
+    const afterConcurrentWrite = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      source: 'desktop'
+    });
+    assert.equal(afterConcurrentWrite.ok, true);
+    assert.equal(afterConcurrentWrite.totalCount, 52);
+    assert.equal(afterConcurrentWrite.records[0].callKey, 'concurrent-write-call');
+
+    // 4. Annotation-first payload.callId fallback & model sampling without folding or cold-shadow leak
+    assert.equal(
+      annotations.upsertRequestAnnotation(
+        { callKey: 'payload-cid-diff-1', scoreBoolean: true },
+        { ledgerJsonPath: ledgerPath }
+      ).ok,
+      true
+    );
+    const annRes = storage.querySqliteLedgerPageSync(ledgerPath, {
+      offset: 0,
+      limit: 20,
+      sortBy: 'time_desc',
+      annotationFilter: 'annotated'
+    });
+    assert.equal(annRes.ok, true);
+    assert.equal(annRes.totalCount, 1);
+    assert.equal(annRes.records[0].callKey, 'sqlite-pk-diff-1');
+    assert.equal(annRes.records[0].callId, 'payload-cid-diff-1');
+    assert.ok(annRes.availableModels.includes('hidden-model-a'));
+    assert.ok(annRes.availableModels.includes('hidden-model-b'));
+    assert.ok(annRes.availableModels.includes('hidden-model-c'));
+    assert.ok(annRes.availableModels.includes('cold-surviving-model'));
+    assert.ok(annRes.availableModels.includes('fresh-hot-model'));
+    assert.ok(
+      !annRes.availableModels.includes('stale-cold-only-model'),
+      `Expected shadowed cold model to be excluded, got ${JSON.stringify(annRes.availableModels)}`
+    );
+
+    // 5. Legacy row with SQLite timestamp=NULL but positive payload timestamp inside date range
+    const legacyDb = new DatabaseSync(storage.getPricingLedgerSqlitePath(ledgerPath));
+    try {
+      legacyDb
+        .prepare("UPDATE calls SET timestamp = NULL WHERE call_key = 'concurrent-write-call'")
+        .run();
+    } finally {
+      legacyDb.close();
+    }
+    const rangeQuery = {
+      offset: 0,
+      limit: 10,
+      sortBy: 'time_desc',
+      startMs: baseTs + 8000,
+      endMs: baseTs + 10000
+    };
+    const rangeP1 = storage.querySqliteLedgerPageSync(ledgerPath, rangeQuery);
+    const rangeP2 = storage.querySqliteLedgerPageSync(ledgerPath, rangeQuery);
+    assert.equal(rangeP1.totalCount, 1);
+    assert.equal(rangeP1.records[0].callKey, 'concurrent-write-call');
+    assert.equal(rangeP2.totalCount, 1);
+    assert.equal(rangeP2.records[0].callKey, 'concurrent-write-call');
+  } finally {
+    meterCore.setCustomPricingCatalog(prevCatalog?.customModels || {});
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 test('regression: today date preset resolves local midnight bounds and excludes older records', () => {
   assert.ok(ledgerFilter.DATE_RANGE_PRESETS.includes('today'));
   assert.equal(ledgerFilter.normalizeDatePreset('today'), 'today');
