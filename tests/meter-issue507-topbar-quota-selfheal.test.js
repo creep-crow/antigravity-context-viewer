@@ -14,6 +14,7 @@ const BUNDLE_PATH = path.join(ROOT, 'lib', 'meter-renderer.js');
 
 function findBrowserExecutable() {
   const candidates = [
+    process.env.AG_TEST_BROWSER_PATH,
     process.env.CHROME_PATH,
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
@@ -37,7 +38,11 @@ class MiniCdpClient {
     });
     this.ws.addEventListener('message', (ev) => {
       let msg;
-      try { msg = JSON.parse(String(ev.data || '')); } catch { return; }
+      try {
+        msg = JSON.parse(String(ev.data || ''));
+      } catch {
+        return;
+      }
       if (msg.id && this.pending.has(msg.id)) {
         const entry = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -56,8 +61,14 @@ class MiniCdpClient {
         reject(new Error(`CDP timeout: ${method}`));
       }, 25000);
       this.pending.set(id, {
-        resolve: (v) => { clearTimeout(timer); resolve(v); },
-        reject: (e) => { clearTimeout(timer); reject(e); }
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        }
       });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
@@ -70,13 +81,19 @@ class MiniCdpClient {
       returnByValue: true
     });
     if (res?.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Runtime.evaluate exception');
+      throw new Error(
+        res.exceptionDetails.exception?.description ||
+          res.exceptionDetails.text ||
+          'Runtime.evaluate exception'
+      );
     }
     return res?.result?.value;
   }
 
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -84,10 +101,26 @@ test('1. Static contract (#507): topbar quota strip self-heal, visibility anchor
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'main.js'), 'utf8');
   const bundleSrc = fs.readFileSync(BUNDLE_PATH, 'utf8');
 
-  assert.match(mainSrc, /function ensureTopbarUsageStripMounted\s*\(/, 'main.js must define ensureTopbarUsageStripMounted');
-  assert.match(mainSrc, /function isTopbarAnchorNodeVisible\s*\(/, 'main.js must define isTopbarAnchorNodeVisible');
-  assert.match(bundleSrc, /function ensureTopbarUsageStripMounted\s*\(/, 'lib/meter-renderer.js must include ensureTopbarUsageStripMounted');
-  assert.match(bundleSrc, /function isTopbarAnchorNodeVisible\s*\(/, 'lib/meter-renderer.js must include isTopbarAnchorNodeVisible');
+  assert.match(
+    mainSrc,
+    /function ensureTopbarUsageStripMounted\s*\(/,
+    'main.js must define ensureTopbarUsageStripMounted'
+  );
+  assert.match(
+    mainSrc,
+    /function isTopbarAnchorNodeVisible\s*\(/,
+    'main.js must define isTopbarAnchorNodeVisible'
+  );
+  assert.match(
+    bundleSrc,
+    /function ensureTopbarUsageStripMounted\s*\(/,
+    'lib/meter-renderer.js must include ensureTopbarUsageStripMounted'
+  );
+  assert.match(
+    bundleSrc,
+    /function isTopbarAnchorNodeVisible\s*\(/,
+    'lib/meter-renderer.js must include isTopbarAnchorNodeVisible'
+  );
 
   const flushIdx = mainSrc.indexOf('function flushHostDomMutationCheck()');
   const flushEndIdx = mainSrc.indexOf('function scheduleHostDomMutationFlush(', flushIdx);
@@ -97,26 +130,49 @@ test('1. Static contract (#507): topbar quota strip self-heal, visibility anchor
   assert.ok(fastBranchEnd > 0, '!layoutSigChanged fast branch must be located');
   const fastBranch = flushBody.slice(0, fastBranchEnd);
   const slowBranch = flushBody.slice(fastBranchEnd);
-  assert.match(fastBranch, /ensureTopbarUsageStripMounted\s*\(/, '!layoutSigChanged fast branch must self-heal topbar quota strip');
-  assert.match(slowBranch, /ensureTopbarUsageStripMounted\s*\(/, 'slow branch must self-heal topbar quota strip');
+  assert.match(
+    fastBranch,
+    /ensureTopbarUsageStripMounted\s*\(/,
+    '!layoutSigChanged fast branch must self-heal topbar quota strip'
+  );
+  assert.match(
+    slowBranch,
+    /ensureTopbarUsageStripMounted\s*\(/,
+    'slow branch must self-heal topbar quota strip'
+  );
 
-  assert.match(mainSrc, /skipTopbarSync:\s*true/, 'classic topbar renderQuotaBoard call must pass skipTopbarSync: true to prevent recursion');
-  assert.match(mainSrc, /inSyncAuxQuickSwitchAndMorphToolbar/, 'syncAuxQuickSwitchAndMorphToolbar must have a re-entrancy guard');
-  assert.match(mainSrc, /allowAppendFallback:\s*true/, 'pane-titlebar-toolbar container fallback must be supported when native buttons hydrate late');
+  assert.match(
+    mainSrc,
+    /skipTopbarSync:\s*true/,
+    'classic topbar renderQuotaBoard call must pass skipTopbarSync: true to prevent recursion'
+  );
+  assert.match(
+    mainSrc,
+    /inSyncAuxQuickSwitchAndMorphToolbar/,
+    'syncAuxQuickSwitchAndMorphToolbar must have a re-entrancy guard'
+  );
+  assert.match(
+    mainSrc,
+    /allowAppendFallback:\s*true/,
+    'pane-titlebar-toolbar container fallback must be supported when native buttons hydrate late'
+  );
 });
 
-test('2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mount, React toolbar rebuild, hidden-header cache bypass, fullpage toggle, classic mode & async quota update without observer storm', { timeout: 90000 }, async (t) => {
-  const browser = findBrowserExecutable();
-  if (!browser) {
-    t.skip('No local Chrome/Edge executable found');
-    return;
-  }
+test(
+  '2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mount, React toolbar rebuild, hidden-header cache bypass, fullpage toggle, classic mode & async quota update without observer storm',
+  { timeout: 90000 },
+  async (t) => {
+    const browser = findBrowserExecutable();
+    if (!browser) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
 
-  const coreCode = fs.readFileSync(CORE_PATH, 'utf8');
-  const bundleCode = fs.readFileSync(BUNDLE_PATH, 'utf8');
-  const cid = '50705070-5070-4070-8070-507050705070';
+    const coreCode = fs.readFileSync(CORE_PATH, 'utf8');
+    const bundleCode = fs.readFileSync(BUNDLE_PATH, 'utf8');
+    const cid = '50705070-5070-4070-8070-507050705070';
 
-  const html = `<!doctype html>
+    const html = `<!doctype html>
 <html class="dark" data-theme="dark">
 <head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#1e1f24;color:#ececef;font-family:sans-serif}
@@ -174,48 +230,88 @@ test('2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mo
   <script src="/meter-renderer.js"></script>
 </body></html>`;
 
-  const srv = http.createServer((req, res) => {
-    if (req.url === '/meter-core.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(coreCode); return; }
-    if (req.url === '/meter-renderer.js') { res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }); res.end(bundleCode); return; }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html);
-  });
-  await new Promise((resolve, reject) => { srv.once('error', reject); srv.listen(0, '127.0.0.1', resolve); });
-  const port = srv.address().port;
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-507-topbar-e2e-'));
-  const child = spawn(browser, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
-    '--disable-extensions', '--disable-background-timer-throttling', '--window-size=1440,860',
-    '--remote-debugging-port=0', `--user-data-dir=${userDataDir}`, `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-
-  let wsUrl = '';
-  await new Promise((resolve, reject) => {
-    let buf = '';
-    const timer = setTimeout(() => reject(new Error('Chromium DevTools endpoint timeout')), 15000);
-    child.stderr.on('data', (chunk) => {
-      buf += chunk.toString();
-      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) { clearTimeout(timer); wsUrl = m[1]; resolve(); }
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/meter-core.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(coreCode);
+        return;
+      }
+      if (req.url === '/meter-renderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(bundleCode);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
     });
-  });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    const port = srv.address().port;
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-507-topbar-e2e-'));
+    const child = spawn(
+      browser,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-timer-throttling',
+        '--window-size=1440,860',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+    );
 
-  const devPort = new URL(wsUrl).port;
-  const list = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
-  const target = list.find((item) => item.type === 'page') || list[0];
-  const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
-  await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false });
-  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+    let wsUrl = '';
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(
+        () => reject(new Error('Chromium DevTools endpoint timeout')),
+        15000
+      );
+      child.stderr.on('data', (chunk) => {
+        buf += chunk.toString();
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timer);
+          wsUrl = m[1];
+          resolve();
+        }
+      });
+    });
 
-  t.after(async () => {
-    cdp.close();
-    try { child.kill('SIGKILL'); } catch { }
-    srv.close();
-    if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
-  });
+    const devPort = new URL(wsUrl).port;
+    const list = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
+    const target = list.find((item) => item.type === 'page') || list[0];
+    const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 860,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
-  const out = await cdp.eval(`(async () => {
+    t.after(async () => {
+      cdp.close();
+      try {
+        child.kill('SIGKILL');
+      } catch {}
+      srv.close();
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {}
+    });
+
+    const out = await cdp.eval(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 60; i++) {
       if (window.__AGContextMeter) break;
@@ -260,16 +356,46 @@ test('2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mo
       };
     };
 
-    // Scenario A: Delayed hydration with empty pane-titlebar-toolbar (no native buttons yet)
+    const waitUntil = async (pred, timeoutMs = 1800, stepMs = 60) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (pred()) return true;
+        await wait(stepMs);
+      }
+      return Boolean(pred());
+    };
+
+    // Scenario A0: Hidden header with empty pane-titlebar-toolbar must stay excluded
     const slot1 = document.getElementById('header-slot-1');
+    const hiddenSlot = document.createElement('div');
+    hiddenSlot.className = 'header-slot';
+    hiddenSlot.id = 'header-slot-hidden';
+    hiddenSlot.style.display = 'none';
+    const hiddenHdr = document.createElement('div');
+    hiddenHdr.className = 'titlebar @container/titlebar';
+    hiddenHdr.setAttribute('data-testid', 'conversation-header');
+    hiddenHdr.setAttribute('data-header-tag', 'hdr-hidden');
+    hiddenHdr.innerHTML = '<span data-testid="breadcrumb-segment">repo / hidden</span><div class="toolbar" id="tb-hidden" data-testid="pane-titlebar-toolbar"></div>';
+    hiddenSlot.appendChild(hiddenHdr);
+    slot1.parentElement.insertBefore(hiddenSlot, slot1);
+    await wait(350);
+    const scenA0_hiddenOnly = inspectCapsule();
+
+    // Scenario A: Delayed hydration with empty pane-titlebar-toolbar (0x0 before native buttons arrive)
     const hdr1 = document.createElement('div');
     hdr1.className = 'titlebar @container/titlebar';
     hdr1.setAttribute('data-testid', 'conversation-header');
     hdr1.setAttribute('data-header-tag', 'hdr-1');
     hdr1.innerHTML = '<span data-testid="breadcrumb-segment">repo / delayed</span><div class="toolbar" id="tb-1" data-testid="pane-titlebar-toolbar"></div>';
     slot1.appendChild(hdr1);
-    await wait(520);
+    const tb1InitialRect = document.getElementById('tb-1')?.getBoundingClientRect?.();
+    const scenA_initialEmptyToolbar = {
+      width: tb1InitialRect ? Math.round(tb1InitialRect.width) : -1,
+      height: tb1InitialRect ? Math.round(tb1InitialRect.height) : -1
+    };
+    await waitUntil(() => inspectCapsule().connected);
     const scenA = inspectCapsule();
+    hiddenSlot.remove();
 
     // Scenario B: React rebuilds pane-titlebar-toolbar in-place (wiping mounted capsule) while layout signature stays unchanged
     const oldTb = document.getElementById('tb-1');
@@ -283,7 +409,10 @@ test('2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mo
     ideBtn.textContent = 'Open IDE';
     newTb.appendChild(ideBtn);
     hdr1.appendChild(newTb);
-    await wait(520);
+    await waitUntil(() => {
+      const s = inspectCapsule();
+      return s.connected && s.parentId === 'tb-2';
+    });
     const scenB = inspectCapsule();
 
     // Verify anti-storm: no repeated childList thrashing over 450ms idle window
@@ -369,37 +498,408 @@ test('2. Real Chromium E2E (#507 built lib/meter-renderer.js): delayed header mo
     await wait(260);
     const scenF = inspectCapsule();
 
-    return { scenA, scenB, stormCount, scenC, scenD_inFullpage, scenD_afterExit, scenE, scenF };
+    return {
+      scenA0_hiddenOnly,
+      scenA_initialEmptyToolbar,
+      scenA,
+      scenB,
+      stormCount,
+      scenC,
+      scenD_inFullpage,
+      scenD_afterExit,
+      scenE,
+      scenF
+    };
   })()`);
 
-  assert.equal(out.scenA.connected, true, 'Scenario A: capsule must auto-mount when header hydrates late');
-  assert.equal(out.scenA.hidden, false);
-  assert.ok(out.scenA.width > 0 && out.scenA.height > 0, `Scenario A: capsule must be visible, got ${out.scenA.width}x${out.scenA.height}`);
-  assert.equal(out.scenA.headerTag, 'hdr-1');
+    assert.equal(
+      out.scenA0_hiddenOnly.connected,
+      false,
+      'Scenario A0: hidden header with empty toolbar must remain excluded'
+    );
+    assert.equal(
+      out.scenA_initialEmptyToolbar.width,
+      0,
+      'Scenario A: empty inline-flex toolbar starts at 0 width before buttons arrive'
+    );
+    assert.equal(
+      out.scenA_initialEmptyToolbar.height,
+      0,
+      'Scenario A: empty inline-flex toolbar starts at 0 height before buttons arrive'
+    );
+    assert.equal(
+      out.scenA.connected,
+      true,
+      'Scenario A: capsule must auto-mount when header hydrates late'
+    );
+    assert.equal(out.scenA.hidden, false);
+    assert.ok(
+      out.scenA.width > 0 && out.scenA.height > 0,
+      `Scenario A: capsule must be visible, got ${out.scenA.width}x${out.scenA.height}`
+    );
+    assert.equal(out.scenA.headerTag, 'hdr-1');
 
-  assert.equal(out.scenB.connected, true, 'Scenario B: capsule must self-heal after React toolbar replacement');
-  assert.equal(out.scenB.hidden, false);
-  assert.equal(out.scenB.parentId, 'tb-2');
-  assert.ok(out.scenB.width > 0 && out.scenB.height > 0);
-  assert.equal(out.stormCount, 0, `Scenario B: idle toolbar must have 0 self-heal storm mutations, got ${out.stormCount}`);
+    assert.equal(
+      out.scenB.connected,
+      true,
+      'Scenario B: capsule must self-heal after React toolbar replacement'
+    );
+    assert.equal(out.scenB.hidden, false);
+    assert.equal(out.scenB.parentId, 'tb-2');
+    assert.ok(out.scenB.width > 0 && out.scenB.height > 0);
+    assert.equal(
+      out.stormCount,
+      0,
+      `Scenario B: idle toolbar must have 0 self-heal storm mutations, got ${out.stormCount}`
+    );
 
-  assert.equal(out.scenC.connected, true, 'Scenario C: capsule must migrate off display:none cached header to visible header');
-  assert.equal(out.scenC.headerTag, 'hdr-2', `Scenario C: expected hdr-2, got ${out.scenC.headerTag}`);
-  assert.equal(out.scenC.hidden, false);
-  assert.ok(out.scenC.width > 0 && out.scenC.height > 0);
+    assert.equal(
+      out.scenC.connected,
+      true,
+      'Scenario C: capsule must migrate off display:none cached header to visible header'
+    );
+    assert.equal(
+      out.scenC.headerTag,
+      'hdr-2',
+      `Scenario C: expected hdr-2, got ${out.scenC.headerTag}`
+    );
+    assert.equal(out.scenC.hidden, false);
+    assert.ok(out.scenC.width > 0 && out.scenC.height > 0);
 
-  assert.equal(out.scenD_inFullpage.hidden, true, 'Scenario D: capsule must hide during standalone fullpage');
-  assert.equal(out.scenD_afterExit.connected, true, 'Scenario D: capsule must remain mounted after exiting fullpage');
-  assert.equal(out.scenD_afterExit.hidden, false, 'Scenario D: capsule host hidden must restore to false after exiting fullpage');
-  assert.equal(out.scenD_afterExit.mtbHidden, false, 'Scenario D: inner mtb toolbar hidden must restore to false after exiting fullpage');
-  assert.ok(out.scenD_afterExit.width > 0 && out.scenD_afterExit.height > 0);
+    assert.equal(
+      out.scenD_inFullpage.hidden,
+      true,
+      'Scenario D: capsule must hide during standalone fullpage'
+    );
+    assert.equal(
+      out.scenD_afterExit.connected,
+      true,
+      'Scenario D: capsule must remain mounted after exiting fullpage'
+    );
+    assert.equal(
+      out.scenD_afterExit.hidden,
+      false,
+      'Scenario D: capsule host hidden must restore to false after exiting fullpage'
+    );
+    assert.equal(
+      out.scenD_afterExit.mtbHidden,
+      false,
+      'Scenario D: inner mtb toolbar hidden must restore to false after exiting fullpage'
+    );
+    assert.ok(out.scenD_afterExit.width > 0 && out.scenD_afterExit.height > 0);
 
-  assert.equal(out.scenE.connected, true, 'Scenario E: classic topbar strip must self-heal after toolbar replacement');
-  assert.equal(out.scenE.hidden, false);
-  assert.equal(out.scenE.badgeQuotaExists, true);
-  assert.ok(out.scenE.width > 0 && out.scenE.height > 0);
+    assert.equal(
+      out.scenE.connected,
+      true,
+      'Scenario E: classic topbar strip must self-heal after toolbar replacement'
+    );
+    assert.equal(out.scenE.hidden, false);
+    assert.equal(out.scenE.badgeQuotaExists, true);
+    assert.ok(out.scenE.width > 0 && out.scenE.height > 0);
 
-  assert.equal(out.scenF.connected, true, 'Scenario F: capsule must remain mounted and visible after async quota snapshot update');
-  assert.equal(out.scenF.hidden, false);
-  assert.ok(out.scenF.width > 0 && out.scenF.height > 0);
-});
+    assert.equal(
+      out.scenF.connected,
+      true,
+      'Scenario F: capsule must remain mounted and visible after async quota snapshot update'
+    );
+    assert.equal(out.scenF.hidden, false);
+    assert.ok(out.scenF.width > 0 && out.scenF.height > 0);
+  }
+);
+
+test(
+  '3. Real Chromium E2E (#507 built lib/meter-renderer.js): deeply nested (7/8/12 wrappers) empty toolbar excludes hidden wrapper on initial selection and cached reuse while preserving visible 0x0 case',
+  { timeout: 90000 },
+  async (t) => {
+    const browser = findBrowserExecutable();
+    if (!browser) {
+      t.skip('No local Chrome/Edge executable found');
+      return;
+    }
+
+    const coreCode = fs.readFileSync(CORE_PATH, 'utf8');
+    const bundleCode = fs.readFileSync(BUNDLE_PATH, 'utf8');
+    const cid = '50705070-5070-4070-8070-507050705071';
+
+    const html = `<!doctype html>
+<html class="dark" data-theme="dark">
+<head><meta charset="utf-8"><style>
+  html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#1e1f24;color:#ececef;font-family:sans-serif}
+  .agy-shell{display:flex;width:100vw;height:100vh}
+  aside{width:220px;height:100%;background:#18191e;border-right:1px solid #2b2d34;padding:12px;box-sizing:border-box}
+  .main-col{flex:1;display:flex;flex-direction:column;position:relative;min-width:0}
+  .header-slot{width:100%;flex:0 0 auto}
+  .titlebar{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #2b2d34;box-sizing:border-box}
+  .toolbar{display:inline-flex;align-items:center;gap:6px}
+  [data-testid="conversation-view"]{flex:1;position:relative;overflow:auto}
+</style></head>
+<body>
+  <div class="agy-shell">
+    <aside data-testid="left-sidebar">
+      <nav role="navigation"><button data-testid="new-conversation-button">New</button></nav>
+      <div class="left-nav-item active" data-session-id="${cid}">Issue 507 Deep Wrapper E2E</div>
+    </aside>
+    <div class="main-col" id="main-col">
+      <div class="header-slot" id="deep-header-slot"></div>
+      <div data-testid="conversation-view" data-focused="true" data-cascade-id="${cid}">
+        <div data-testid="autoscroll-viewport" style="padding:16px">Messages</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    history.replaceState(null, '', '/c/${cid}');
+    window.__APP_CONFIG__ = { csrfToken: 'test-507-deep' };
+    window.__QUOTA_PAYLOAD = { ok: true, snapshot: null };
+    window.__AGContextMeterSettings = {
+      topbarUsageStyle: 'capsule',
+      uiPreferences: { displayMode: 'full', panelDockMode: 'popover', topbarUsageStyle: 'capsule' }
+    };
+    window.contextMeterAPI = {
+      getRuntimeInfo: async () => ({ ok: true, backendVersion: '1.1.12', backendSource: 'live-http' }),
+      getSettings: async () => window.__AGContextMeterSettings,
+      saveSettings: async () => ({ ok: true }),
+      scan: async (id) => ({
+        ok: true,
+        data: {
+          scannedAt: Date.now(),
+          conversation: id || '${cid}',
+          latest: { actual: 42000, budget: 200000, limit: 200000, model: 'gemini-3.1-pro-high', isStreaming: false },
+          session: { id: id || '${cid}', cascadeId: id || '${cid}', title: 'Issue 507 Deep Wrapper E2E', userMessages: 2, assistantMessages: 2 }
+        }
+      }),
+      getTimeline: async () => ({ ok: true, data: { cascadeId: '${cid}', turns: [], requests: [] } }),
+      getSessionTimeline: async () => ({ ok: true, data: { cascadeId: '${cid}', turns: [], requests: [] } }),
+      getTokenHistory: async () => ({ ok: true, loading: false, summary: { grandTotalTokens: 125000, todayTokens: 12000 }, dailyMap: {}, dailyModelMap: {} }),
+      getQuota: async () => window.__QUOTA_PAYLOAD,
+      getHostThemeConfig: async () => ({ ok: true, mode: 'dark', accentDark: '#3274f6', accentLight: '#2563eb' })
+    };
+  </script>
+  <script src="/meter-core.js"></script>
+  <script src="/meter-renderer.js"></script>
+</body></html>`;
+
+    const srv = http.createServer((req, res) => {
+      if (req.url === '/meter-core.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(coreCode);
+        return;
+      }
+      if (req.url === '/meter-renderer.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+        res.end(bundleCode);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+    });
+    await new Promise((resolve, reject) => {
+      srv.once('error', reject);
+      srv.listen(0, '127.0.0.1', resolve);
+    });
+    const port = srv.address().port;
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-507-deep-wrap-e2e-'));
+    const child = spawn(
+      browser,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-timer-throttling',
+        '--window-size=1440,860',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
+    );
+
+    let wsUrl = '';
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(
+        () => reject(new Error('Chromium DevTools endpoint timeout')),
+        15000
+      );
+      child.stderr.on('data', (chunk) => {
+        buf += chunk.toString();
+        const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) {
+          clearTimeout(timer);
+          wsUrl = m[1];
+          resolve();
+        }
+      });
+    });
+
+    const devPort = new URL(wsUrl).port;
+    const list = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
+    const target = list.find((item) => item.type === 'page') || list[0];
+    const cdp = new MiniCdpClient(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 860,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+
+    t.after(async () => {
+      cdp.close();
+      try {
+        child.kill('SIGKILL');
+      } catch {}
+      srv.close();
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {}
+    });
+
+    const out = await cdp.eval(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 60; i++) {
+        if (window.__AGContextMeter) break;
+        await wait(100);
+      }
+      window.__AGContextMeter.setDisplayMode?.('full', { persist: false });
+      await wait(250);
+
+      const slot = document.getElementById('deep-header-slot');
+      const inspectCapsule = () => {
+        const host = document.getElementById('ag-om-main-capsule-host');
+        const rect = host?.getBoundingClientRect?.();
+        return {
+          connected: Boolean(host?.isConnected),
+          hidden: Boolean(host?.hidden),
+          parentId: host?.parentElement?.id || '',
+          headerTag: host?.closest?.('[data-header-tag]')?.getAttribute?.('data-header-tag') || '',
+          width: rect ? Math.round(rect.width) : 0,
+          height: rect ? Math.round(rect.height) : 0
+        };
+      };
+      const waitUntil = async (pred, timeoutMs = 2000, stepMs = 50) => {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+          if (pred()) return true;
+          await wait(stepMs);
+        }
+        return Boolean(pred());
+      };
+
+      const buildHeaderWithNestedToolbar = (tag, tbId, depth, hideOuter) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'titlebar @container/titlebar';
+        hdr.setAttribute('data-testid', 'conversation-header');
+        hdr.setAttribute('data-header-tag', tag);
+        const bc = document.createElement('span');
+        bc.setAttribute('data-testid', 'breadcrumb-segment');
+        bc.textContent = 'repo / ' + tag;
+        hdr.appendChild(bc);
+
+        let outerWrapper = null;
+        let cur = hdr;
+        for (let i = 0; i < depth; i++) {
+          const w = document.createElement('div');
+          w.className = 'wrap-level-' + (i + 1);
+          if (i === 0) {
+            outerWrapper = w;
+            if (hideOuter) w.style.display = 'none';
+          }
+          cur.appendChild(w);
+          cur = w;
+        }
+        const tb = document.createElement('div');
+        tb.className = 'toolbar';
+        tb.id = tbId;
+        tb.setAttribute('data-testid', 'pane-titlebar-toolbar');
+        cur.appendChild(tb);
+        return { hdr, outerWrapper, tb };
+      };
+
+      const initialResults = {};
+      for (const depth of [7, 8, 12]) {
+        slot.replaceChildren();
+        const first = buildHeaderWithNestedToolbar('hdr-hidden-' + depth, 'tb-hidden-' + depth, depth, true);
+        const second = buildHeaderWithNestedToolbar('hdr-visible-' + depth, 'tb-visible-' + depth, 0, false);
+        slot.appendChild(first.hdr);
+        slot.appendChild(second.hdr);
+        const tb2Rect = second.tb.getBoundingClientRect();
+        await waitUntil(() => {
+          const s = inspectCapsule();
+          return s.connected && s.parentId === 'tb-visible-' + depth;
+        });
+        initialResults[depth] = {
+          visibleEmptyInitialSize: { width: Math.round(tb2Rect.width), height: Math.round(tb2Rect.height) },
+          capsule: inspectCapsule()
+        };
+      }
+
+      const cachedResults = {};
+      for (const depth of [7, 8, 12]) {
+        slot.replaceChildren();
+        const first = buildHeaderWithNestedToolbar('hdr-cached-' + depth, 'tb-cached-' + depth, depth, false);
+        const second = buildHeaderWithNestedToolbar('hdr-fallback-' + depth, 'tb-fallback-' + depth, 0, false);
+        slot.appendChild(first.hdr);
+        slot.appendChild(second.hdr);
+        const tb1Rect = first.tb.getBoundingClientRect();
+        await waitUntil(() => {
+          const s = inspectCapsule();
+          return s.connected && s.parentId === 'tb-cached-' + depth;
+        });
+        const beforeHide = inspectCapsule();
+
+        // Hide the outermost wrapper of the cached deeply-nested toolbar
+        first.outerWrapper.style.display = 'none';
+        const poke = document.createElement('span');
+        second.hdr.appendChild(poke);
+        poke.remove();
+        await waitUntil(() => {
+          const s = inspectCapsule();
+          return s.connected && s.parentId === 'tb-fallback-' + depth;
+        });
+        const afterHide = inspectCapsule();
+        cachedResults[depth] = {
+          nestedEmptyInitialSize: { width: Math.round(tb1Rect.width), height: Math.round(tb1Rect.height) },
+          beforeHide,
+          afterHide
+        };
+      }
+
+      return { initialResults, cachedResults };
+    })()`);
+
+    for (const depth of [7, 8, 12]) {
+      const init = out.initialResults[depth];
+      assert.equal(init.visibleEmptyInitialSize.width, 0);
+      assert.equal(init.visibleEmptyInitialSize.height, 0);
+      assert.equal(
+        init.capsule.parentId,
+        `tb-visible-${depth}`,
+        `Initial selection at depth ${depth}: must skip hidden wrapper and mount on second visible 0x0 toolbar`
+      );
+      assert.equal(init.capsule.headerTag, `hdr-visible-${depth}`);
+      assert.ok(init.capsule.width > 0 && init.capsule.height > 0);
+
+      const cached = out.cachedResults[depth];
+      assert.equal(cached.nestedEmptyInitialSize.width, 0);
+      assert.equal(cached.nestedEmptyInitialSize.height, 0);
+      assert.equal(
+        cached.beforeHide.parentId,
+        `tb-cached-${depth}`,
+        `Visible nested 0x0 toolbar at depth ${depth} must be selected initially`
+      );
+      assert.ok(cached.beforeHide.width > 0 && cached.beforeHide.height > 0);
+      assert.equal(
+        cached.afterHide.parentId,
+        `tb-fallback-${depth}`,
+        `Cached reuse at depth ${depth}: hiding outermost wrapper must invalidate cache and switch to second visible toolbar`
+      );
+      assert.equal(cached.afterHide.headerTag, `hdr-fallback-${depth}`);
+      assert.ok(cached.afterHide.width > 0 && cached.afterHide.height > 0);
+    }
+  }
+);
