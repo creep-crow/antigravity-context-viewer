@@ -1932,3 +1932,123 @@ test('18. 统一 Token 归一化跨面一致性：scanCliSessions、getSessionDe
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('parseTranscriptTailSummary normalizes inputIncludesCache, cacheCreationTokensIncluded, and explicit totalTokens via shared canonical spec', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-tail-norm-'));
+  try {
+    // Single inputIncludesCache record -> 10500 total tokens and 80% cache hit rate
+    const singlePath = path.join(tmpDir, 'single-inclusive.jsonl');
+    fs.writeFileSync(
+      singlePath,
+      JSON.stringify({
+        step_index: 1,
+        created_at: '2026-12-27T10:00:00Z',
+        model: 'gemini-2.5-pro',
+        inputTokens: 10000,
+        cacheReadTokens: 8000,
+        outputTokens: 500,
+        inputIncludesCache: true
+      }) + '\n',
+      'utf8'
+    );
+    const singleTail = cliMonitor.parseTranscriptTailSummary(singlePath, {
+      full: true,
+      bypassCache: true
+    });
+    assert.equal(singleTail.lastUsage.inputTokens, 2000);
+    assert.equal(singleTail.lastUsage.cacheCreationTokens, 0);
+    assert.equal(singleTail.lastUsage.cacheTokens, 8000);
+    assert.equal(singleTail.lastUsage.outputTokens, 500);
+    assert.equal(singleTail.lastUsage.totalTokens, 10500);
+    assert.equal(singleTail.sessionUsage.totalTokens, 10500);
+    assert.equal(cliMonitor.computeCacheHitRate(singleTail.lastUsage), 80);
+    assert.equal(metricsSpec.computeTurnCacheHitRate(singleTail.lastUsage).hitPct, 80);
+
+    // Two-record inclusive + cacheCreationTokensIncluded transcript -> 18800 session total, 8300 last turn
+    const twoRecPath = path.join(tmpDir, 'two-record-repro1.jsonl');
+    fs.writeFileSync(
+      twoRecPath,
+      [
+        JSON.stringify({
+          step_index: 1,
+          created_at: '2026-12-27T10:00:00Z',
+          model: 'gemini-2.5-pro',
+          usage: {
+            inputTokens: 10000,
+            cacheReadTokens: 8000,
+            outputTokens: 500,
+            inputIncludesCache: true
+          }
+        }),
+        JSON.stringify({
+          step_index: 2,
+          created_at: '2026-12-27T10:01:00Z',
+          model: 'claude-sonnet-4-6',
+          usage: {
+            inputTokens: 6000,
+            cacheCreationInputTokens: 4000,
+            cacheCreationTokensIncluded: true,
+            cacheReadTokens: 2000,
+            outputTokens: 300
+          }
+        })
+      ].join('\n') + '\n',
+      'utf8'
+    );
+    const twoTail = cliMonitor.parseTranscriptTailSummary(twoRecPath, {
+      full: true,
+      bypassCache: true
+    });
+    assert.equal(twoTail.sessionUsage.totalTokens, 18800);
+    assert.equal(twoTail.lastUsage.totalTokens, 8300);
+    assert.equal(twoTail.lastUsage.inputTokens, 2000);
+    assert.equal(twoTail.lastUsage.cacheCreationTokens, 4000);
+    assert.equal(twoTail.lastUsage.cacheTokens, 2000);
+    assert.equal(twoTail.lastUsage.outputTokens, 300);
+    assert.equal(twoTail.lastModelStep.totalTokens, 8300);
+
+    // Explicit totalTokens override: applied only when >= normalized sum, never using raw sum
+    const explicitPath = path.join(tmpDir, 'explicit-total.jsonl');
+    fs.writeFileSync(
+      explicitPath,
+      [
+        JSON.stringify({
+          step_index: 1,
+          created_at: '2026-12-27T10:00:00Z',
+          model: 'gemini-2.5-pro',
+          inputIncludesCache: true,
+          usage: {
+            inputTokens: 10000,
+            cacheReadTokens: 8000,
+            outputTokens: 500,
+            totalTokens: 11200
+          }
+        }),
+        JSON.stringify({
+          step_index: 2,
+          created_at: '2026-12-27T10:01:00Z',
+          model: 'gemini-2.5-pro',
+          usage: {
+            inputTokens: 10000,
+            cacheReadTokens: 8000,
+            outputTokens: 500,
+            inputIncludesCache: true,
+            totalTokens: 9000
+          }
+        })
+      ].join('\n') + '\n',
+      'utf8'
+    );
+    const explicitTail = cliMonitor.parseTranscriptTailSummary(explicitPath, {
+      full: true,
+      bypassCache: true
+    });
+    // Record 1: explicit 11200 >= normalized 10500 -> 11200; Record 2: explicit 9000 < normalized 10500 -> 10500
+    assert.equal(explicitTail.sessionUsage.totalTokens, 21700);
+    assert.equal(explicitTail.lastUsage.totalTokens, 10500);
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
