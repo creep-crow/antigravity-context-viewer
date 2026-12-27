@@ -591,6 +591,11 @@
     return String(rec.callId || `${resolveRecordSource(rec)}:${rec.cascadeId || ''}:${rec.stepIndex ?? ''}:${rec.timestamp || idx}`);
   }
 
+  function getAnnotationCallKey(rec) {
+    if (!rec || typeof rec !== 'object') return '';
+    return String(rec.callKey || rec.callId || '').trim();
+  }
+
   const REQUESTS_TABLE_CSS = `
     :host {
       display: block !important;
@@ -1803,9 +1808,18 @@
       annotationVersion += 1;
     }
 
-    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary) {
+    function parseAnnStepIndex(raw) {
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return null;
+      const iv = Math.floor(n);
+      return iv >= 0 ? iv : null;
+    }
+
+    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary, clearOpts = null) {
       const ck = String(callKey || '').trim();
       const sk = makeAnnStepKey(cascadeId, stepIndex);
+      const isClearStep = Boolean(clearOpts && clearOpts.clearStep === true);
       if (summary && (summary.count > 0 || summary.booleanValue !== null || summary.numericValue !== null || (summary.labels && summary.labels.length) || summary.note)) {
         if (ck) {
           annotationByCallKey.set(ck, summary);
@@ -1819,6 +1833,38 @@
         } else if (sk) {
           annotationByUnboundStepKey.delete(sk);
           annotationByStepKey.delete(sk);
+          if (isClearStep) {
+            const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
+            const targetStepIdx = parseAnnStepIndex(stepIndex);
+            if (targetCascadeLower && targetStepIdx !== null) {
+              for (const [cachedCk, cachedSummary] of Array.from(annotationByCallKey.entries())) {
+                const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+                if (
+                  anns.some(
+                    (a) =>
+                      String(a?.cascadeIdLower || a?.cascadeId || '').trim().toLowerCase() === targetCascadeLower &&
+                      parseAnnStepIndex(a?.stepIndex) === targetStepIdx
+                  )
+                ) {
+                  annotationByCallKey.delete(cachedCk);
+                }
+              }
+              const recordLists = [latestRecords, remoteState.records];
+              for (const recList of recordLists) {
+                if (!Array.isArray(recList)) continue;
+                for (const rec of recList) {
+                  if (!rec || typeof rec !== 'object') continue;
+                  const recCascadeLower = String(rec.cascadeId || rec.sessionId || '').trim().toLowerCase();
+                  if (recCascadeLower !== targetCascadeLower) continue;
+                  if (parseAnnStepIndex(rec.stepIndex) !== targetStepIdx) continue;
+                  const recCk = String(rec.callKey || '').trim();
+                  const recCid = String(rec.callId || '').trim();
+                  if (recCk) annotationByCallKey.delete(recCk);
+                  if (recCid) annotationByCallKey.delete(recCid);
+                }
+              }
+            }
+          }
         }
       }
       annotationVersion += 1;
@@ -1826,16 +1872,16 @@
 
     function getRecordAnnotationSummary(rec) {
       if (!rec || typeof rec !== 'object') return null;
-      const ck = String(rec.callId || '').trim();
-      const rk = getRecordKey(rec);
-      if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
-      if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
+      const canonicalCk = String(rec.callKey || '').trim();
+      const cid = String(rec.callId || '').trim();
+      if (canonicalCk && annotationByCallKey.has(canonicalCk)) return annotationByCallKey.get(canonicalCk);
+      if (cid && annotationByCallKey.has(cid)) return annotationByCallKey.get(cid);
       const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
       if (sk) {
         if (annotationByUnboundStepKey.has(sk)) {
           return annotationByUnboundStepKey.get(sk);
         }
-        if (!ck && annotationByStepKey.has(sk)) {
+        if (!(canonicalCk || cid) && annotationByStepKey.has(sk)) {
           return annotationByStepKey.get(sk);
         }
       }
@@ -1864,10 +1910,10 @@
       if (Array.isArray(recs)) {
         for (const rec of recs) {
           if (!rec || typeof rec !== 'object') continue;
-          const ck = String(rec.callId || '').trim();
-          const rk = getRecordKey(rec);
-          if (ck && callKeySet.size < 500) callKeySet.add(ck);
-          if (rk && callKeySet.size < 500) callKeySet.add(rk);
+          const canonicalCk = String(rec.callKey || '').trim();
+          const cid = String(rec.callId || '').trim();
+          if (canonicalCk && callKeySet.size < 500) callKeySet.add(canonicalCk);
+          if (cid && callKeySet.size < 500) callKeySet.add(cid);
           const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
           if (sk && stepKeySet.size < 200) stepKeySet.add(sk);
         }
@@ -1941,7 +1987,9 @@
           render({ force: true, preserveScroll: true });
         }
       } else if (d && (d.callKey || d.cascadeId)) {
-        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null);
+        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null, {
+          clearStep: Boolean(d.clearStep === true)
+        });
         if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
           void runRemoteQuery();
         } else {
@@ -3433,7 +3481,7 @@
       annPanel.setAttribute('data-rt-ann-panel', 'true');
       annPanel.addEventListener('click', (ev) => ev.stopPropagation());
 
-      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
+      const targetCallKey = getAnnotationCallKey(rec);
       const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
       const targetStepIndex = rec?.stepIndex ?? null;
       const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
@@ -3814,12 +3862,17 @@
       });
       delBtn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
+        const isStepWideClear = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
         const delPayload = {
           action: 'delete',
           callKey: targetCallKey,
           cascadeId: targetCascadeId,
           stepIndex: targetStepIndex
         };
+        if (isStepWideClear) {
+          delPayload.clearStep = true;
+          delPayload.scope = 'step';
+        }
         try {
           let res = null;
           if (typeof options.onDeleteAnnotation === 'function') {
@@ -3838,13 +3891,16 @@
             noteArea.value = '';
             syncScoreButtons();
             renderChips();
-            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null);
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null, {
+              clearStep: isStepWideClear
+            });
             broadcastAnnotationsUpdated({
               sourceId: hostEl,
               callKey: targetCallKey,
               cascadeId: targetCascadeId,
               stepIndex: targetStepIndex,
-              summary: null
+              summary: null,
+              ...(isStepWideClear ? { clearStep: true } : {})
             });
             showToast('ok', rtT('reqTable.annDeleted'));
             if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
