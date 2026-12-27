@@ -12,7 +12,11 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 const { buildRenderer } = require('../scripts/build-renderer');
 const { createCloudCodeContextProxy } = require('../lib/cloudcode-proxy');
-const { CdpClient, findBrowserExecutable, waitForPageReady } = require('./host-settings-browser-fixture');
+const {
+  CdpClient,
+  findBrowserExecutable,
+  waitForPageReady
+} = require('./host-settings-browser-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE_CODE = fs.readFileSync(path.join(ROOT, 'lib', 'meter-core.js'), 'utf8');
@@ -33,7 +37,9 @@ function getTempRendererBundleCode() {
 
 after(() => {
   if (cachedBundle?.tmpDir) {
-    try { fs.rmSync(cachedBundle.tmpDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(cachedBundle.tmpDir, { recursive: true, force: true });
+    } catch {}
     cachedBundle = null;
   }
 });
@@ -254,16 +260,20 @@ async function withChromiumHarness(fn) {
   let cdp = null;
 
   try {
-    proc = spawn(browserExe, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-dev-shm-usage',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${userDataDir}`,
-      '--window-size=1280,800',
-      `http://127.0.0.1:${port}/c/${cid}`
-    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    proc = spawn(
+      browserExe,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${userDataDir}`,
+        '--window-size=1280,800',
+        `http://127.0.0.1:${port}/c/${cid}`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
 
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
@@ -309,16 +319,28 @@ async function withChromiumHarness(fn) {
     await delay(200);
     return await fn({ cdp, cid });
   } finally {
-    try { cdp?.close(); } catch { }
-    try { proc?.kill(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc?.kill();
+    } catch {}
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((r) => server.close(r));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   }
 }
 
-test('1. 账号页刷新额度乱序回包竞态防护：慢后台请求与反向陈旧账号刷新均不得覆盖最新代次额度', { timeout: 60000 }, async () => {
-  await withChromiumHarness(async ({ cdp }) => {
-    const res = await cdp.evaluate(`(async () => {
+test(
+  '1. 账号页刷新额度乱序回包竞态防护：慢后台请求与反向陈旧账号刷新均不得覆盖最新代次额度',
+  { timeout: 60000 },
+  async () => {
+    await withChromiumHarness(async ({ cdp }) => {
+      const res = await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
       const h = window.__testHarness;
 
@@ -380,20 +402,24 @@ test('1. 账号页刷新额度乱序回包竞态防护：慢后台请求与反�
       };
     })()`);
 
-    assert.equal(res.pendingBgCount, 1);
-    assert.equal(res.pendingAcctCount, 1);
-    assert.equal(res.afterAcctFrac, 0.91);
-    assert.equal(res.afterAcctCommitted, res.afterAcctGen);
-    assert.equal(res.afterStaleBgFrac, 0.91);
-    assert.equal(res.afterNewerManualFrac, 0.88);
-    assert.equal(res.afterStaleAcctFrac, 0.88);
-    assert.ok(res.afterStaleAcctCommitted > res.afterAcctCommitted);
-  });
-});
+      assert.equal(res.pendingBgCount, 1);
+      assert.equal(res.pendingAcctCount, 1);
+      assert.equal(res.afterAcctFrac, 0.91);
+      assert.equal(res.afterAcctCommitted, res.afterAcctGen);
+      assert.equal(res.afterStaleBgFrac, 0.91);
+      assert.equal(res.afterNewerManualFrac, 0.88);
+      assert.equal(res.afterStaleAcctFrac, 0.88);
+      assert.ok(res.afterStaleAcctCommitted > res.afterAcctCommitted);
+    });
+  }
+);
 
-test('2. 拖拽指针移出与失焦防护：tablist 横滑、悬浮额度窗拖拽与缩放均捕获指针并在 buttons===0 / blur / lostpointercapture 时立即收尾', { timeout: 60000 }, async () => {
-  await withChromiumHarness(async ({ cdp }) => {
-    const res = await cdp.evaluate(`(async () => {
+test(
+  '2. 拖拽指针移出与失焦防护：tablist 横滑、悬浮额度窗拖拽与缩放均捕获指针并在 buttons===0 / blur / lostpointercapture 时立即收尾',
+  { timeout: 60000 },
+  async () => {
+    await withChromiumHarness(async ({ cdp }) => {
+      const res = await cdp.evaluate(`(async () => {
       const api = window.__AGContextMeter;
 
       const mainCol = document.getElementById('main-col');
@@ -545,36 +571,40 @@ test('2. 拖拽指针移出与失焦防护：tablist 横滑、悬浮额度窗拖
       return { tablistRes, dragRes, resizeRes };
     })()`);
 
-    assert.ok(res.tablistRes, 'tablist overflow scenario must execute');
-    assert.ok(res.tablistRes.captureCount >= 3);
-    assert.ok(res.tablistRes.releaseCount >= 3);
-    assert.ok(res.tablistRes.scrolledOnce > 0);
-    assert.equal(res.tablistRes.afterButtonsZero, res.tablistRes.scrolledOnce);
-    assert.equal(res.tablistRes.afterPostZeroMove, res.tablistRes.scrolledOnce);
-    assert.equal(res.tablistRes.afterPostBlurMove, res.tablistRes.beforePostBlurMove);
-    assert.equal(res.tablistRes.afterPostLostCapMove, res.tablistRes.beforePostLostCapMove);
-    assert.equal(res.tablistRes.activeTabAfterClick, 'trace');
+      assert.ok(res.tablistRes, 'tablist overflow scenario must execute');
+      assert.ok(res.tablistRes.captureCount >= 3);
+      assert.ok(res.tablistRes.releaseCount >= 3);
+      assert.ok(res.tablistRes.scrolledOnce > 0);
+      assert.equal(res.tablistRes.afterButtonsZero, res.tablistRes.scrolledOnce);
+      assert.equal(res.tablistRes.afterPostZeroMove, res.tablistRes.scrolledOnce);
+      assert.equal(res.tablistRes.afterPostBlurMove, res.tablistRes.beforePostBlurMove);
+      assert.equal(res.tablistRes.afterPostLostCapMove, res.tablistRes.beforePostLostCapMove);
+      assert.equal(res.tablistRes.activeTabAfterClick, 'trace');
 
-    assert.ok(res.dragRes, 'quota floating window drag scenario must execute');
-    assert.equal(res.dragRes.draggingDuringDown, 'true');
-    assert.equal(res.dragRes.draggingAfterZero, null);
-    assert.equal(res.dragRes.leftAfterPostZero, res.dragRes.leftAfterZero);
-    assert.equal(res.dragRes.draggingAfterBlur, null);
-    assert.equal(res.dragRes.leftAfterPostBlur, res.dragRes.leftAfterBlur);
-    assert.equal(res.dragRes.draggingAfterLostCap, null);
+      assert.ok(res.dragRes, 'quota floating window drag scenario must execute');
+      assert.equal(res.dragRes.draggingDuringDown, 'true');
+      assert.equal(res.dragRes.draggingAfterZero, null);
+      assert.equal(res.dragRes.leftAfterPostZero, res.dragRes.leftAfterZero);
+      assert.equal(res.dragRes.draggingAfterBlur, null);
+      assert.equal(res.dragRes.leftAfterPostBlur, res.dragRes.leftAfterBlur);
+      assert.equal(res.dragRes.draggingAfterLostCap, null);
 
-    assert.ok(res.resizeRes, 'quota floating window resize scenario must execute');
-    assert.equal(res.resizeRes.resizingDuringDown, 'true');
-    assert.equal(res.resizeRes.resizingAfterZero, null);
-    assert.equal(res.resizeRes.widthAfterPostZero, res.resizeRes.widthAfterZero);
-    assert.equal(res.resizeRes.resizingAfterBlur, null);
-    assert.equal(res.resizeRes.resizingAfterLostCap, null);
-  });
-});
+      assert.ok(res.resizeRes, 'quota floating window resize scenario must execute');
+      assert.equal(res.resizeRes.resizingDuringDown, 'true');
+      assert.equal(res.resizeRes.resizingAfterZero, null);
+      assert.equal(res.resizeRes.widthAfterPostZero, res.resizeRes.widthAfterZero);
+      assert.equal(res.resizeRes.resizingAfterBlur, null);
+      assert.equal(res.resizeRes.resizingAfterLostCap, null);
+    });
+  }
+);
 
-test('3. 通用确认弹窗重入单次 Escape、Tab 焦点陷阱、关闭焦点还原与按钮交互样式', { timeout: 60000 }, async () => {
-  await withChromiumHarness(async ({ cdp }) => {
-    const res = await cdp.evaluate(`(() => {
+test(
+  '3. 通用确认弹窗重入单次 Escape、Tab 焦点陷阱、关闭焦点还原与按钮交互样式',
+  { timeout: 60000 },
+  async () => {
+    await withChromiumHarness(async ({ cdp }) => {
+      const res = await cdp.evaluate(`(() => {
       const api = window.__AGContextMeter;
       const triggerBtn = document.getElementById('host-trigger-btn');
       triggerBtn.focus();
@@ -633,29 +663,33 @@ test('3. 通用确认弹窗重入单次 Escape、Tab 焦点陷阱、关闭焦点
       };
     })()`);
 
-    assert.equal(res.btnCount, 2);
-    assert.equal(res.initialFocusInsideModal, true);
-    assert.equal(res.initialFocusIdx, 0);
-    assert.equal(res.afterTab1Idx, 1);
-    assert.equal(res.afterTab2Idx, 0);
-    assert.equal(res.afterShiftTabIdx, 1);
-    assert.equal(res.allHaveBtnClass, true);
-    assert.equal(res.hasHoverStyle, true);
-    assert.equal(res.hasActiveScaleStyle, true);
-    assert.equal(res.hasFocusVisibleStyle, true);
-    assert.equal(res.cancel1, 0);
-    assert.equal(res.cancel2, 1);
-    assert.equal(res.modalRemovedAfterEsc, true);
-    assert.equal(res.restoredFocusId, 'host-trigger-btn');
-    assert.equal(res.nestedModalPresent, true);
-    assert.equal(res.nestedCancel, 1);
-    assert.equal(res.restoredAfterNestedEsc, 'host-trigger-btn');
-  });
-});
+      assert.equal(res.btnCount, 2);
+      assert.equal(res.initialFocusInsideModal, true);
+      assert.equal(res.initialFocusIdx, 0);
+      assert.equal(res.afterTab1Idx, 1);
+      assert.equal(res.afterTab2Idx, 0);
+      assert.equal(res.afterShiftTabIdx, 1);
+      assert.equal(res.allHaveBtnClass, true);
+      assert.equal(res.hasHoverStyle, true);
+      assert.equal(res.hasActiveScaleStyle, true);
+      assert.equal(res.hasFocusVisibleStyle, true);
+      assert.equal(res.cancel1, 0);
+      assert.equal(res.cancel2, 1);
+      assert.equal(res.modalRemovedAfterEsc, true);
+      assert.equal(res.restoredFocusId, 'host-trigger-btn');
+      assert.equal(res.nestedModalPresent, true);
+      assert.equal(res.nestedCancel, 1);
+      assert.equal(res.restoredAfterNestedEsc, 'host-trigger-btn');
+    });
+  }
+);
 
-test('4. bgPaneSyncLastAt 有界修剪：compactIdleSessionCaches 清理过期并按容量上限裁剪同时保留活跃路由', { timeout: 60000 }, async () => {
-  await withChromiumHarness(async ({ cdp, cid }) => {
-    const res = await cdp.evaluate(`(() => {
+test(
+  '4. bgPaneSyncLastAt 有界修剪：compactIdleSessionCaches 清理过期并按容量上限裁剪同时保留活跃路由',
+  { timeout: 60000 },
+  async () => {
+    await withChromiumHarness(async ({ cdp, cid }) => {
+      const res = await cdp.evaluate(`(() => {
       const api = window.__AGContextMeter;
       const now = Date.now();
       const entries = [
@@ -683,115 +717,125 @@ test('4. bgPaneSyncLastAt 有界修剪：compactIdleSessionCaches 清理过期�
       };
     })()`);
 
-    assert.equal(res.beforeSize, 93);
-    assert.ok(res.afterSize <= res.max);
-    assert.ok(res.afterSeqSize <= res.max);
-    assert.ok(res.bgPaneEvicted >= 29);
-    assert.equal(res.keepsActive, true);
-    assert.equal(res.evictedExpired, true);
-    assert.equal(res.evictedOldest, true);
-    assert.equal(res.keptNewest, true);
-  });
-});
-
-test('5. cloudcode-proxy 超过阈值切换流式转发背压保护：慢消费端触发暂停与 drain 恢复且 16MB+ 大响应逐字节完整', { timeout: 60000 }, async () => {
-  const proxySource = fs.readFileSync(path.join(ROOT, 'lib', 'cloudcode-proxy.js'), 'utf8');
-  assert.match(proxySource, /upstreamRes\.pause\?\.\(\)/);
-  assert.match(proxySource, /clientRes\.once\('drain',\s*onBypassClientDrain\)/);
-  assert.match(proxySource, /upstreamRes\.resume\?\.\(\)/);
-
-  const chunkPayload = Buffer.alloc(64 * 1024, 0x61);
-  const totalChunks = 264;
-  const expectedHasher = crypto.createHash('sha256');
-  for (let i = 0; i < totalChunks; i++) {
-    const tag = Buffer.from(`chunk-${String(i).padStart(4, '0')}-`);
-    const buf = Buffer.concat([tag, chunkPayload.subarray(tag.length)]);
-    expectedHasher.update(buf);
-  }
-  const expectedSha = expectedHasher.digest('hex');
-  const expectedTotalBytes = totalChunks * chunkPayload.length;
-
-  let upstreamSawBackpressure = false;
-  const upstream = http.createServer((req, res) => {
-    req.resume();
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    let idx = 0;
-    const pump = () => {
-      while (idx < totalChunks) {
-        const tag = Buffer.from(`chunk-${String(idx).padStart(4, '0')}-`);
-        const buf = Buffer.concat([tag, chunkPayload.subarray(tag.length)]);
-        idx += 1;
-        if (!res.write(buf)) {
-          upstreamSawBackpressure = true;
-          res.once('drain', pump);
-          return;
-        }
-      }
-      res.end();
-    };
-    pump();
-  });
-
-  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
-  const upstreamUrl = `http://127.0.0.1:${upstream.address().port}`;
-  const proxy = createCloudCodeContextProxy({
-    upstreamUrl,
-    allowLoopbackUpstreamForTest: true,
-    proxyOptions: { _env: {} },
-    autoRebind: false
-  });
-
-  try {
-    const started = await proxy.applyConfig({
-      enabled: true,
-      overrides: { '*': 800000 },
-      syncLs: false,
-      skipProbe: true
+      assert.equal(res.beforeSize, 93);
+      assert.ok(res.afterSize <= res.max);
+      assert.ok(res.afterSeqSize <= res.max);
+      assert.ok(res.bgPaneEvicted >= 29);
+      assert.equal(res.keepsActive, true);
+      assert.equal(res.evictedExpired, true);
+      assert.equal(res.evictedOldest, true);
+      assert.equal(res.keptNewest, true);
     });
-    assert.equal(started.ok, true);
-    const proxyPort = proxy.getStatus().port;
-    assert.ok(proxyPort > 0);
+  }
+);
 
-    const got = await new Promise((resolve, reject) => {
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port: proxyPort,
-        path: '/v1internal:fetchAvailableModels',
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Content-Length': '2' }
-      }, (res) => {
-        const hasher = crypto.createHash('sha256');
-        let bytes = 0;
-        let pauseCycles = 0;
-        res.on('data', (chunk) => {
-          bytes += chunk.length;
-          hasher.update(chunk);
-          if (pauseCycles < 6 && bytes >= (pauseCycles + 1) * 1024 * 1024) {
-            pauseCycles += 1;
-            res.pause();
-            setTimeout(() => res.resume(), 20);
+test(
+  '5. cloudcode-proxy 超过阈值切换流式转发背压保护：慢消费端触发暂停与 drain 恢复且 16MB+ 大响应逐字节完整',
+  { timeout: 60000 },
+  async () => {
+    const proxySource = fs.readFileSync(path.join(ROOT, 'lib', 'cloudcode-proxy.js'), 'utf8');
+    assert.match(proxySource, /upstreamRes\.pause\?\.\(\)/);
+    assert.match(proxySource, /clientRes\.once\('drain',\s*onBypassClientDrain\)/);
+    assert.match(proxySource, /upstreamRes\.resume\?\.\(\)/);
+
+    const chunkPayload = Buffer.alloc(64 * 1024, 0x61);
+    const totalChunks = 264;
+    const expectedHasher = crypto.createHash('sha256');
+    for (let i = 0; i < totalChunks; i++) {
+      const tag = Buffer.from(`chunk-${String(i).padStart(4, '0')}-`);
+      const buf = Buffer.concat([tag, chunkPayload.subarray(tag.length)]);
+      expectedHasher.update(buf);
+    }
+    const expectedSha = expectedHasher.digest('hex');
+    const expectedTotalBytes = totalChunks * chunkPayload.length;
+
+    let upstreamSawBackpressure = false;
+    const upstream = http.createServer((req, res) => {
+      req.resume();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      let idx = 0;
+      const pump = () => {
+        while (idx < totalChunks) {
+          const tag = Buffer.from(`chunk-${String(idx).padStart(4, '0')}-`);
+          const buf = Buffer.concat([tag, chunkPayload.subarray(tag.length)]);
+          idx += 1;
+          if (!res.write(buf)) {
+            upstreamSawBackpressure = true;
+            res.once('drain', pump);
+            return;
           }
-        });
-        res.on('end', () => resolve({
-          status: res.statusCode,
-          bytes,
-          sha: hasher.digest('hex'),
-          pauseCycles
-        }));
-        res.on('error', reject);
-      });
-      req.on('error', reject);
-      req.end('{}');
+        }
+        res.end();
+      };
+      pump();
     });
 
-    assert.equal(got.status, 200);
-    assert.equal(got.bytes, expectedTotalBytes);
-    assert.equal(got.sha, expectedSha);
-    assert.ok(got.bytes > 16 * 1024 * 1024);
-    assert.ok(got.pauseCycles >= 6);
-    assert.equal(upstreamSawBackpressure, true);
-  } finally {
-    await proxy.stop({ restoreLs: false });
-    await new Promise((r) => upstream.close(r));
+    await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+    const upstreamUrl = `http://127.0.0.1:${upstream.address().port}`;
+    const proxy = createCloudCodeContextProxy({
+      upstreamUrl,
+      allowLoopbackUpstreamForTest: true,
+      proxyOptions: { _env: {} },
+      autoRebind: false
+    });
+
+    try {
+      const started = await proxy.applyConfig({
+        enabled: true,
+        overrides: { '*': 800000 },
+        syncLs: false,
+        skipProbe: true
+      });
+      assert.equal(started.ok, true);
+      const proxyPort = proxy.getStatus().port;
+      assert.ok(proxyPort > 0);
+
+      const got = await new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: proxyPort,
+            path: '/v1internal:fetchAvailableModels',
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Content-Length': '2' }
+          },
+          (res) => {
+            const hasher = crypto.createHash('sha256');
+            let bytes = 0;
+            let pauseCycles = 0;
+            res.on('data', (chunk) => {
+              bytes += chunk.length;
+              hasher.update(chunk);
+              if (pauseCycles < 6 && bytes >= (pauseCycles + 1) * 1024 * 1024) {
+                pauseCycles += 1;
+                res.pause();
+                setTimeout(() => res.resume(), 20);
+              }
+            });
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode,
+                bytes,
+                sha: hasher.digest('hex'),
+                pauseCycles
+              })
+            );
+            res.on('error', reject);
+          }
+        );
+        req.on('error', reject);
+        req.end('{}');
+      });
+
+      assert.equal(got.status, 200);
+      assert.equal(got.bytes, expectedTotalBytes);
+      assert.equal(got.sha, expectedSha);
+      assert.ok(got.bytes > 16 * 1024 * 1024);
+      assert.ok(got.pauseCycles >= 6);
+      assert.equal(upstreamSawBackpressure, true);
+    } finally {
+      await proxy.stop({ restoreLs: false });
+      await new Promise((r) => upstream.close(r));
+    }
   }
-});
+);

@@ -604,7 +604,7 @@ function buildEmbeddedPackJs(packName, rawJs) {
     throw new Error(`[总装中止] ${packName}.js 国际化转换后存在语法错误: ${err.message}`);
   }
 
-  return `  // --- Embedded ${packName}.js ---\n${code.trim()}\n`;
+  return `${code.trim()}\n`;
 }
 
 function buildHostBridgeCss() {
@@ -775,7 +775,7 @@ function assembleFspProtos(opts = {}) {
 
   const fspBefore = fs.readFileSync(FSP_JS_PATH, 'utf8');
   const trHelper =
-    `(function __initFspProtoPacks() {\n` +
+    `(function __initFspProtoPacks(module) {\n` +
     `  const __AG_TR__ = (typeof globalThis !== 'undefined' && typeof globalThis.__AG_TR__ === 'function')\n` +
     `    ? globalThis.__AG_TR__\n` +
     `    : function __agTrFallback(lang, zhCn, zhTw, en, vars) {\n` +
@@ -788,7 +788,7 @@ function assembleFspProtos(opts = {}) {
     `        return out;\n` +
     `      };\n` +
     `${jsParts.join('\n')}\n` +
-    `})();`;
+    `})(undefined);`;
 
   const fspAfter = upsertManagedSection(fspBefore, JS_BEGIN, JS_END, trHelper, true);
   new vm.Script(fspAfter, { filename: 'full-session-panel.js' });

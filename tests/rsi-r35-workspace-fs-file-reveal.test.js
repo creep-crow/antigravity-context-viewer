@@ -14,7 +14,9 @@ const fileReveal = require('../lib/meter-file-reveal');
 function createIsolatedDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
   });
   return dir;
 }
@@ -77,7 +79,11 @@ test('R35-03.1: loopback HTML preview server closes cleanly after last in-flight
   const htmlPath = path.join(base, 'player.html');
   const mediaPath = path.join(base, 'video.mp4');
   const mediaPayload = Buffer.alloc(16 * 1024 * 1024, 0x5a);
-  fs.writeFileSync(htmlPath, '<!doctype html><html><body><video src="video.mp4"></video></body></html>', 'utf8');
+  fs.writeFileSync(
+    htmlPath,
+    '<!doctype html><html><body><video src="video.mp4"></video></body></html>',
+    'utf8'
+  );
   fs.writeFileSync(mediaPath, mediaPayload);
 
   const ticket = await wsFs.createHtmlPreviewTicket(htmlPath, {
@@ -94,34 +100,39 @@ test('R35-03.1: loopback HTML preview server closes cleanly after last in-flight
   const mediaParsed = new URL(mediaUrl);
 
   const pausedStreamResult = await new Promise((resolve, reject) => {
-    const req = http.get({
-      host: '127.0.0.1',
-      port: previewPort,
-      path: mediaParsed.pathname,
-      headers: {
-        Host: `127.0.0.1:${previewPort}`,
-        Connection: 'close'
-      }
-    }, (res) => {
-      res.pause();
-      res.socket?.pause();
-      setTimeout(() => {
-        const expiredCount = wsFs.getHtmlPreviewTicketCount();
-        const stillRunningMidStream = wsFs.isHtmlPreviewServerRunning();
-        let receivedBytes = 0;
-        res.on('data', (c) => { receivedBytes += c.length; });
-        res.on('end', () => {
-          resolve({
-            statusCode: res.statusCode,
-            expiredCount,
-            stillRunningMidStream,
-            receivedBytes
+    const req = http.get(
+      {
+        host: '127.0.0.1',
+        port: previewPort,
+        path: mediaParsed.pathname,
+        headers: {
+          Host: `127.0.0.1:${previewPort}`,
+          Connection: 'close'
+        }
+      },
+      (res) => {
+        res.pause();
+        res.socket?.pause();
+        setTimeout(() => {
+          const expiredCount = wsFs.getHtmlPreviewTicketCount();
+          const stillRunningMidStream = wsFs.isHtmlPreviewServerRunning();
+          let receivedBytes = 0;
+          res.on('data', (c) => {
+            receivedBytes += c.length;
           });
-        });
-        res.socket?.resume();
-        res.resume();
-      }, 220);
-    });
+          res.on('end', () => {
+            resolve({
+              statusCode: res.statusCode,
+              expiredCount,
+              stillRunningMidStream,
+              receivedBytes
+            });
+          });
+          res.socket?.resume();
+          res.resume();
+        }, 220);
+      }
+    );
     req.on('error', reject);
   });
 
@@ -144,27 +155,32 @@ test('R35-03.1: loopback HTML preview server closes cleanly after last in-flight
   const mediaParsed2 = new URL(`${ticket2.origin}/preview/${ticket2.token}/video.mp4`);
 
   const releaseMidFlight = await new Promise((resolve, reject) => {
-    const req = http.get({
-      host: '127.0.0.1',
-      port: port2,
-      path: mediaParsed2.pathname,
-      headers: {
-        Host: `127.0.0.1:${port2}`,
-        Connection: 'close'
+    const req = http.get(
+      {
+        host: '127.0.0.1',
+        port: port2,
+        path: mediaParsed2.pathname,
+        headers: {
+          Host: `127.0.0.1:${port2}`,
+          Connection: 'close'
+        }
+      },
+      (res) => {
+        res.pause();
+        res.socket?.pause();
+        wsFs.releaseHtmlPreviewTicket(ticket2.token);
+        setTimeout(() => {
+          const runningAfterIdleTimerFired = wsFs.isHtmlPreviewServerRunning();
+          let receivedBytes = 0;
+          res.on('data', (c) => {
+            receivedBytes += c.length;
+          });
+          res.on('end', () => resolve({ runningAfterIdleTimerFired, receivedBytes }));
+          res.socket?.resume();
+          res.resume();
+        }, 1700);
       }
-    }, (res) => {
-      res.pause();
-      res.socket?.pause();
-      wsFs.releaseHtmlPreviewTicket(ticket2.token);
-      setTimeout(() => {
-        const runningAfterIdleTimerFired = wsFs.isHtmlPreviewServerRunning();
-        let receivedBytes = 0;
-        res.on('data', (c) => { receivedBytes += c.length; });
-        res.on('end', () => resolve({ runningAfterIdleTimerFired, receivedBytes }));
-        res.socket?.resume();
-        res.resume();
-      }, 1700);
-    });
+    );
     req.on('error', reject);
   });
 
@@ -183,7 +199,11 @@ test('R35-03.2: preview static media serving emits Accept-Ranges: bytes and hand
   const mp4Path = path.join(base, 'demo.mp4');
   const mp3Path = path.join(base, 'empty.mp3');
   const sampleBytes = Buffer.from(Array.from({ length: 200 }, (_, i) => i & 0xff));
-  fs.writeFileSync(htmlPath, '<!doctype html><html><body><video src="demo.mp4"></video></body></html>', 'utf8');
+  fs.writeFileSync(
+    htmlPath,
+    '<!doctype html><html><body><video src="demo.mp4"></video></body></html>',
+    'utf8'
+  );
   fs.writeFileSync(mp4Path, sampleBytes);
   fs.writeFileSync(mp3Path, Buffer.alloc(0));
 
@@ -234,7 +254,14 @@ test('R35-03.2: preview static media serving emits Accept-Ranges: bytes and hand
   assert.equal(suffixRes.headers.get('content-length'), '16');
   assert.deepEqual(Buffer.from(await suffixRes.arrayBuffer()), sampleBytes.subarray(184));
 
-  for (const invalidRange of ['bytes=200-250', 'bytes=500-', 'bytes=50-20', 'bytes=-0', 'bytes=abc-def', 'bytes=']) {
+  for (const invalidRange of [
+    'bytes=200-250',
+    'bytes=500-',
+    'bytes=50-20',
+    'bytes=-0',
+    'bytes=abc-def',
+    'bytes='
+  ]) {
     const errRes = await fetch(mp4Url, { headers: { Range: invalidRange } });
     assert.equal(errRes.status, 416, `expected 416 for ${invalidRange}`);
     assert.equal(errRes.headers.get('content-range'), 'bytes */200');
@@ -271,7 +298,12 @@ test('R35-03.3: readWorkspaceFile decodes UTF-16LE (FF FE) and UTF-16BE (FE FF) 
   fs.writeFileSync(beFile, encodeUtf16BeWithBom(sampleText));
   fs.writeFileSync(emptyLeFile, Buffer.from([0xff, 0xfe]));
   fs.writeFileSync(emptyBeFile, Buffer.from([0xfe, 0xff]));
-  fs.writeFileSync(utf16HtmlSpa, encodeUtf16LeWithBom('<!doctype html><html><body><div id="root"></div><script type="module">console.log(1)</script></body></html>'));
+  fs.writeFileSync(
+    utf16HtmlSpa,
+    encodeUtf16LeWithBom(
+      '<!doctype html><html><body><div id="root"></div><script type="module">console.log(1)</script></body></html>'
+    )
+  );
   fs.writeFileSync(utf32BinFile, Buffer.from([0xff, 0xfe, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00]));
   fs.writeFileSync(nulInUtf16File, Buffer.from([0xff, 0xfe, 0x41, 0x00, 0x00, 0x00, 0x42, 0x00]));
   fs.writeFileSync(oddLenFakeUtf16, Buffer.from([0xff, 0xfe, 0x41]));
@@ -333,7 +365,11 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
   const snippetDir = path.join(base, 'snippets');
 
   for (const ext of ['.ts', '.mts', '.cts', '.tsx', '.jsx']) {
-    assert.equal(fileReveal.SCRIPT_AS_TEXT_EXTENSIONS.has(ext), true, `${ext} must be in SCRIPT_AS_TEXT_EXTENSIONS`);
+    assert.equal(
+      fileReveal.SCRIPT_AS_TEXT_EXTENSIONS.has(ext),
+      true,
+      `${ext} must be in SCRIPT_AS_TEXT_EXTENSIONS`
+    );
     const clean = ext.slice(1);
     const sanitized = fileReveal.sanitizeCodeSnippetExtension(clean);
     assert.equal(sanitized.ext, clean);
@@ -346,13 +382,19 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
 
     let shellOpenCount = 0;
     const fakeShell = {
-      openPath: async () => { shellOpenCount += 1; return ''; },
-      openExternal: async () => { shellOpenCount += 1; }
+      openPath: async () => {
+        shellOpenCount += 1;
+        return '';
+      },
+      openExternal: async () => {
+        shellOpenCount += 1;
+      }
     };
 
     const blockedTestEnvRes = await fileReveal.openLocalFileSafe(localTs, {
       mode: 'default',
       platform: 'win32',
+      allowSimulatedPosixPath: process.platform !== 'win32',
       env: { AG_METER_TEST_MODE: '1', NODE_TEST_CONTEXT: '' },
       electronShell: fakeShell
     });
@@ -364,9 +406,13 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
     const winRes = await fileReveal.openLocalFileSafe(localTs, {
       mode: 'default',
       platform: 'win32',
+      allowSimulatedPosixPath: process.platform !== 'win32',
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
       electronShell: fakeShell,
-      spawnProcess: (cmd, args) => { winSpawns.push({ cmd, args }); return { unref() {} }; }
+      spawnProcess: (cmd, args) => {
+        winSpawns.push({ cmd, args });
+        return { unref() {} };
+      }
     });
     assert.equal(winRes.ok, true);
     assert.equal(winRes.status, 'opened_as_text');
@@ -385,7 +431,10 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
       },
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
       electronShell: fakeShell,
-      spawnProcess: (cmd, args) => { macSpawns.push({ cmd, args }); return { unref() {} }; }
+      spawnProcess: (cmd, args) => {
+        macSpawns.push({ cmd, args });
+        return { unref() {} };
+      }
     });
     assert.equal(macRes.ok, true);
     assert.equal(macRes.status, 'opened_as_text');
@@ -397,8 +446,13 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
 
   let leakedShellCalls = 0;
   const trapShell = {
-    openPath: async () => { leakedShellCalls += 1; return ''; },
-    openExternal: async () => { leakedShellCalls += 1; }
+    openPath: async () => {
+      leakedShellCalls += 1;
+      return '';
+    },
+    openExternal: async () => {
+      leakedShellCalls += 1;
+    }
   };
 
   const blockedByAgTestMode = await fileReveal.openCodeSnippetSafe(
@@ -438,7 +492,10 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
         env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
         electronShell: trapShell,
         ideCommand: path.join(base, 'nonexistent-ide-bin.exe'),
-        spawnProcess: (cmd, args) => { winCalls.push({ cmd, args }); return { unref() {} }; }
+        spawnProcess: (cmd, args) => {
+          winCalls.push({ cmd, args });
+          return { unref() {} };
+        }
       }
     );
     assert.equal(winSnippet.ok, true);
@@ -447,7 +504,10 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
     assert.equal(leakedShellCalls, 0);
     assert.equal(winCalls.length, 1);
     assert.equal(winCalls[0].cmd, 'notepad.exe');
-    assert.equal(winCalls[0].args.some((a) => String(a).includes('FileProtocolHandler')), false);
+    assert.equal(
+      winCalls[0].args.some((a) => String(a).includes('FileProtocolHandler')),
+      false
+    );
 
     const macCalls = [];
     const macSnippet = await fileReveal.openCodeSnippetSafe(
@@ -458,7 +518,10 @@ test('R35-04.1: .ts/.mts/.cts/.tsx/.jsx protected in SCRIPT_AS_TEXT_EXTENSIONS, 
         env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
         electronShell: trapShell,
         openInIde: async () => false,
-        spawnProcess: (cmd, args) => { macCalls.push({ cmd, args }); return { unref() {} }; }
+        spawnProcess: (cmd, args) => {
+          macCalls.push({ cmd, args });
+          return { unref() {} };
+        }
       }
     );
     assert.equal(macSnippet.ok, true);
@@ -551,7 +614,10 @@ test('R35-04.2: openCodeSnippetSafe uses random suffix with atomic wx flag again
 
   const racedSymlinkFs = Object.assign(Object.create(fs), {
     lstatSync(p) {
-      if (racedSymlinkFs._racedPath && path.resolve(p) === path.resolve(racedSymlinkFs._racedPath)) {
+      if (
+        racedSymlinkFs._racedPath &&
+        path.resolve(p) === path.resolve(racedSymlinkFs._racedPath)
+      ) {
         return { isSymbolicLink: () => true, isFile: () => false, isDirectory: () => false };
       }
       return fs.lstatSync(p);
@@ -571,31 +637,45 @@ test('R35-04.2: openCodeSnippetSafe uses random suffix with atomic wx flag again
   assert.equal(racedSymlinkRes.ok, false);
   assert.equal(racedSymlinkRes.error, 'symlink_blocked');
 
-  const winSingleParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42)', { platform: 'win32' });
+  const winSingleParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42)', {
+    platform: 'win32'
+  });
   assert.equal(winSingleParen.ok, true);
   assert.equal(winSingleParen.localPath, 'C:\\repo\\src\\Program.cs');
 
-  const posixSingleParen = fileReveal.parseLocalFileTarget('/workspace/app/Program.cs(42)', { platform: 'linux' });
+  const posixSingleParen = fileReveal.parseLocalFileTarget('/workspace/app/Program.cs(42)', {
+    platform: 'linux'
+  });
   assert.equal(posixSingleParen.ok, true);
   assert.equal(posixSingleParen.localPath, '/workspace/app/Program.cs');
 
-  const uriSingleParen = fileReveal.parseLocalFileTarget('file:///C:/repo/src/Program.cs%2842%29', { platform: 'win32' });
+  const uriSingleParen = fileReveal.parseLocalFileTarget('file:///C:/repo/src/Program.cs%2842%29', {
+    platform: 'win32'
+  });
   assert.equal(uriSingleParen.ok, true);
   assert.equal(uriSingleParen.localPath, 'C:\\repo\\src\\Program.cs');
 
-  const doubleParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42, 8)', { platform: 'win32' });
+  const doubleParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42, 8)', {
+    platform: 'win32'
+  });
   assert.equal(doubleParen.ok, true);
   assert.equal(doubleParen.localPath, 'C:\\repo\\src\\Program.cs');
 
-  const quadParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42,8,45,12)', { platform: 'win32' });
+  const quadParen = fileReveal.parseLocalFileTarget('C:\\repo\\src\\Program.cs(42,8,45,12)', {
+    platform: 'win32'
+  });
   assert.equal(quadParen.ok, true);
   assert.equal(quadParen.localPath, 'C:\\repo\\src\\Program.cs');
 
-  const copyFolderWithSpace = fileReveal.parseLocalFileTarget('C:\\repo\\New folder (2)', { platform: 'win32' });
+  const copyFolderWithSpace = fileReveal.parseLocalFileTarget('C:\\repo\\New folder (2)', {
+    platform: 'win32'
+  });
   assert.equal(copyFolderWithSpace.ok, true);
   assert.equal(copyFolderWithSpace.localPath, 'C:\\repo\\New folder (2)');
 
-  const copyFileNoExtWithSpace = fileReveal.parseLocalFileTarget('/workspace/Makefile (1)', { platform: 'linux' });
+  const copyFileNoExtWithSpace = fileReveal.parseLocalFileTarget('/workspace/Makefile (1)', {
+    platform: 'linux'
+  });
   assert.equal(copyFileNoExtWithSpace.ok, true);
   assert.equal(copyFileNoExtWithSpace.localPath, '/workspace/Makefile (1)');
 });
