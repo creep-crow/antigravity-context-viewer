@@ -1307,3 +1307,249 @@ test('resolveNormalizedLedgerTokens and buildExportLedgerRow match shared metric
     assert.equal(row.cacheHitRate, fx.expectedRate, `${fx.name}: cacheHitRate must match`);
   }
 });
+
+test('buildExportLedgerRow classifies isInFlight, queued, pending, and streaming via shared resolveRecordStatus', () => {
+  const { buildExportLedgerRow } = require('../lib/meter-ledger-export');
+  const baseTs = Date.UTC(2026, 9, 12, 10, 0, 0);
+
+  const activeCases = [
+    { name: 'isInFlight_true', rec: { callId: 'c-inflight', isInFlight: true, timestamp: baseTs } },
+    { name: 'status_queued', rec: { callId: 'c-queued', status: 'queued', timestamp: baseTs } },
+    { name: 'status_pending', rec: { callId: 'c-pending', status: 'pending', timestamp: baseTs } },
+    {
+      name: 'status_streaming',
+      rec: { callId: 'c-streaming', status: 'streaming', timestamp: baseTs }
+    },
+    {
+      name: 'outcome_streaming',
+      rec: { callId: 'c-out-streaming', outcomeStatus: 'streaming', timestamp: baseTs }
+    },
+    {
+      name: 'active_with_zero_tokens',
+      rec: {
+        callId: 'c-zero',
+        status: 'queued',
+        inputTokens: 0,
+        outputTokens: 0,
+        timestamp: baseTs
+      }
+    },
+    {
+      name: 'active_precedes_error',
+      rec: {
+        callId: 'c-active-err',
+        isInFlight: true,
+        error: 'transient_retry',
+        outcomeStatus: 'error',
+        timestamp: baseTs
+      }
+    }
+  ];
+
+  for (const tc of activeCases) {
+    const row = buildExportLedgerRow(tc.rec, tc.rec.callId);
+    assert.equal(row.status, 'streaming', `${tc.name}: status must be streaming`);
+    assert.equal(row._isInFlight, true, `${tc.name}: _isInFlight must be true`);
+  }
+
+  const completedSuccess = buildExportLedgerRow(
+    {
+      callId: 'c-ok',
+      outcomeStatus: 'final',
+      inputTokens: 100,
+      outputTokens: 20,
+      timestamp: baseTs
+    },
+    'c-ok'
+  );
+  assert.equal(completedSuccess.status, 'success');
+  assert.equal(completedSuccess._isInFlight, false);
+
+  const completedError = buildExportLedgerRow(
+    {
+      callId: 'c-err',
+      outcomeStatus: 'error',
+      error: 'rate_limit',
+      inputTokens: 100,
+      outputTokens: 0,
+      timestamp: baseTs
+    },
+    'c-err'
+  );
+  assert.equal(completedError.status, 'error');
+  assert.equal(completedError._isInFlight, false);
+});
+
+test('queryFilteredLedgerRecords, CSV/JSON export, and querySqliteLedgerPageSync pin active isInFlight/queued/pending rows ahead of newer completed rows', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = makeTempDir('ag-ledger-active-parity-');
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = Date.UTC(2026, 9, 12, 12, 0, 0);
+
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-queued',
+        cascadeId: 'sess-active',
+        sessionTitle: 'Queued active call',
+        source: 'desktop',
+        accountScopeKey: 'user@example.com',
+        model: 'claude-sonnet-4-5',
+        status: 'queued',
+        inputTokens: 0,
+        outputTokens: 0,
+        timestamp: baseTs + 1000
+      },
+      {
+        callId: 'call-pending',
+        cascadeId: 'sess-active',
+        sessionTitle: 'Pending active call',
+        source: 'desktop',
+        accountScopeKey: 'user@example.com',
+        model: 'claude-sonnet-4-5',
+        status: 'pending',
+        inputTokens: 50,
+        outputTokens: 0,
+        timestamp: baseTs + 2000
+      },
+      {
+        callId: 'call-inflight',
+        cascadeId: 'sess-active',
+        sessionTitle: 'In-flight active call',
+        source: 'desktop',
+        accountScopeKey: 'user@example.com',
+        model: 'claude-sonnet-4-5',
+        isInFlight: true,
+        inputTokens: 100,
+        outputTokens: 10,
+        timestamp: baseTs + 3000
+      },
+      {
+        callId: 'call-completed',
+        cascadeId: 'sess-done',
+        sessionTitle: 'Newer completed call',
+        source: 'desktop',
+        accountScopeKey: 'user@example.com',
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'final',
+        inputTokens: 400,
+        outputTokens: 120,
+        timestamp: baseTs + 9000
+      },
+      {
+        callId: 'call-error',
+        cascadeId: 'sess-err',
+        sessionTitle: 'Newest error call',
+        source: 'desktop',
+        accountScopeKey: 'user@example.com',
+        model: 'claude-sonnet-4-5',
+        outcomeStatus: 'error',
+        error: 'rate_limit',
+        inputTokens: 200,
+        outputTokens: 0,
+        timestamp: baseTs + 10000
+      }
+    ]);
+
+    const expectedOrderDesc = [
+      'call-inflight',
+      'call-pending',
+      'call-queued',
+      'call-error',
+      'call-completed'
+    ];
+    const expectedStatusesDesc = ['streaming', 'streaming', 'streaming', 'error', 'success'];
+
+    const sqlitePage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      status: 'all',
+      source: 'all',
+      sortBy: 'time_desc',
+      limit: 20
+    });
+    assert.equal(sqlitePage.ok, true);
+    assert.deepEqual(
+      sqlitePage.records.map((r) => r.callId),
+      expectedOrderDesc,
+      'querySqliteLedgerPageSync must pin active rows ahead of newer completed rows'
+    );
+
+    const exportQuery = queryFilteredLedgerRecords(
+      { status: 'all', source: 'all', sortBy: 'time_desc' },
+      { ledgerJsonPath }
+    );
+    assert.equal(exportQuery.ok, true);
+    assert.deepEqual(
+      exportQuery.records.map((r) => r.callId),
+      expectedOrderDesc,
+      'queryFilteredLedgerRecords must match querySqliteLedgerPageSync order'
+    );
+    assert.deepEqual(
+      exportQuery.records.map((r) => r.status),
+      expectedStatusesDesc
+    );
+
+    const csvRes = await exportLedgerContentAsync(
+      { format: 'csv', status: 'all', source: 'all', sortBy: 'time_desc' },
+      { ledgerJsonPath }
+    );
+    assert.equal(csvRes.ok, true);
+    const csvRows = parseCsvRows(csvRes.content);
+    const callIdIdx = csvRows[0].indexOf('callId');
+    const statusIdx = csvRows[0].indexOf('status');
+    assert.deepEqual(
+      csvRows.slice(1).map((r) => r[callIdIdx]),
+      expectedOrderDesc,
+      'CSV export must preserve pinned active row order'
+    );
+    assert.deepEqual(
+      csvRows.slice(1).map((r) => r[statusIdx]),
+      expectedStatusesDesc,
+      'CSV export must label isInFlight/queued/pending rows as streaming'
+    );
+
+    const jsonRes = await exportLedgerContentAsync(
+      { format: 'json', status: 'all', source: 'all', sortBy: 'time_desc' },
+      { ledgerJsonPath }
+    );
+    assert.equal(jsonRes.ok, true);
+    const jsonPayload = JSON.parse(jsonRes.content);
+    assert.deepEqual(
+      jsonPayload.records.map((r) => r.callId),
+      expectedOrderDesc,
+      'JSON export must preserve pinned active row order'
+    );
+    assert.deepEqual(
+      jsonPayload.records.map((r) => r.status),
+      expectedStatusesDesc,
+      'JSON export must label isInFlight/queued/pending rows as streaming'
+    );
+
+    const expectedOrderAsc = [
+      'call-queued',
+      'call-pending',
+      'call-inflight',
+      'call-completed',
+      'call-error'
+    ];
+    const sqliteAsc = querySqliteLedgerPageSync(ledgerJsonPath, {
+      status: 'all',
+      source: 'all',
+      sortBy: 'time_asc',
+      limit: 20
+    });
+    const exportAsc = queryFilteredLedgerRecords(
+      { status: 'all', source: 'all', sortBy: 'time_asc' },
+      { ledgerJsonPath }
+    );
+    assert.deepEqual(
+      sqliteAsc.records.map((r) => r.callId),
+      expectedOrderAsc
+    );
+    assert.deepEqual(
+      exportAsc.records.map((r) => r.callId),
+      expectedOrderAsc
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
