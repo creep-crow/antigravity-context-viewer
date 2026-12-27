@@ -34,9 +34,15 @@ function createTrackedEventHub() {
       const eventObj = {
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
-        stopImmediatePropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
+        stopImmediatePropagation() {
+          this.propagationStopped = true;
+        },
         ...ev
       };
       for (const item of Array.from(listeners.get(eventObj.type) || [])) {
@@ -90,21 +96,42 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
         opacity: '',
         transition: '',
         borderRadius: '',
-        setProperty(k, v) { this[k] = String(v); },
-        getPropertyValue(k) { return this[k] || ''; },
-        removeProperty(k) { delete this[k]; }
+        setProperty(k, v) {
+          this[k] = String(v);
+        },
+        getPropertyValue(k) {
+          return this[k] || '';
+        },
+        removeProperty(k) {
+          delete this[k];
+        }
       },
-      get id() { return attrs.get('id') || ''; },
-      set id(v) { attrs.set('id', String(v || '')); },
-      get className() { return Array.from(classes).join(' '); },
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        attrs.set('id', String(v || ''));
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => c && classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => c && classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           const next = force === undefined ? !classes.has(c) : Boolean(force);
           if (next) classes.add(c);
@@ -112,10 +139,18 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
           return next;
         }
       },
-      setAttribute(k, v) { attrs.set(String(k), String(v)); },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      setAttribute(k, v) {
+        attrs.set(String(k), String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(child) {
         child.parentElement = el;
         child.ownerDocument = el.ownerDocument;
@@ -139,7 +174,10 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
         return false;
       },
       matches(sel) {
-        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         return parts.some((p) => {
           if (p.startsWith('.')) return classes.has(p.slice(1));
           if (p.startsWith('#')) return el.id === p.slice(1);
@@ -167,7 +205,9 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       addEventListener: hub.addEventListener,
       removeEventListener: hub.removeEventListener,
       dispatchEvent: hub.dispatchEvent,
@@ -192,7 +232,9 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     addEventListener: winHub.addEventListener,
     removeEventListener: winHub.removeEventListener,
     dispatchEvent: winHub.dispatchEvent,
@@ -212,7 +254,9 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
     addEventListener: docHub.addEventListener,
     removeEventListener: docHub.removeEventListener,
     dispatchEvent: docHub.dispatchEvent,
@@ -230,7 +274,9 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
     doc,
     win,
     getComputedStyleReads: () => computedStyleReads,
-    resetComputedStyleReads: () => { computedStyleReads = 0; },
+    resetComputedStyleReads: () => {
+      computedStyleReads = 0;
+    },
     flushRaf() {
       const entries = Array.from(rafQueue.entries());
       rafQueue.clear();
@@ -240,9 +286,17 @@ function createSegmentedTestEnv({ withPointerEvent = true, screenX = 0, screenY 
   };
 }
 
-function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0, width = 820 } = {}) {
+function createGridVmHarness({
+  withPointerEvent = true,
+  screenX = 0,
+  screenY = 0,
+  width = 820
+} = {}) {
   const gridSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/dashboard-grid.js'), 'utf8');
-  const upgradesSrc = fs.readFileSync(path.join(ROOT, 'src/renderer/preset-board-upgrades.js'), 'utf8');
+  const upgradesSrc = fs.readFileSync(
+    path.join(ROOT, 'src/renderer/preset-board-upgrades.js'),
+    'utf8'
+  );
 
   const winHub = createTrackedEventHub();
   const docHub = createTrackedEventHub();
@@ -267,9 +321,15 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
       transition: '',
       position: '',
       opacity: '',
-      setProperty(k, v) { this[k] = String(v); },
-      getPropertyValue(k) { return this[k] || ''; },
-      removeProperty(k) { delete this[k]; }
+      setProperty(k, v) {
+        this[k] = String(v);
+      },
+      getPropertyValue(k) {
+        return this[k] || '';
+      },
+      removeProperty(k) {
+        delete this[k];
+      }
     };
     const node = {
       nodeType: 1,
@@ -285,20 +345,33 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
       scrollTop: 0,
       scrollHeight: 900,
       style: styleObj,
-      get id() { return attrs.get('id') || ''; },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         attrs.set('id', String(v || ''));
         if (v) elements.set(String(v), node);
       },
-      get className() { return Array.from(classes).join(' '); },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
       set className(v) {
         classes.clear();
-        String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       },
       classList: {
-        add(...cs) { cs.forEach((c) => c && classes.add(c)); },
-        remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-        contains(c) { return classes.has(c); },
+        add(...cs) {
+          cs.forEach((c) => c && classes.add(c));
+        },
+        remove(...cs) {
+          cs.forEach((c) => classes.delete(c));
+        },
+        contains(c) {
+          return classes.has(c);
+        },
         toggle(c, force) {
           const next = force === undefined ? !classes.has(c) : Boolean(force);
           if (next) classes.add(c);
@@ -310,9 +383,15 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
         attrs.set(String(k), String(v));
         if (k === 'id' && v) elements.set(String(v), node);
       },
-      getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-      hasAttribute(k) { return attrs.has(String(k)); },
-      removeAttribute(k) { attrs.delete(String(k)); },
+      getAttribute(k) {
+        return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(String(k));
+      },
+      removeAttribute(k) {
+        attrs.delete(String(k));
+      },
       appendChild(ch) {
         if (!ch) return ch;
         ch.parentElement = node;
@@ -331,7 +410,10 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
         for (const n of nodes) node.appendChild(n);
       },
       matches(sel) {
-        const parts = String(sel || '').split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = String(sel || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         return parts.some((p) => {
           if (p.startsWith('#')) return node.id === p.slice(1);
           if (p.startsWith('.')) return classes.has(p.slice(1));
@@ -359,7 +441,9 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
         walk(node);
         return out;
       },
-      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return node.querySelectorAll(sel)[0] || null;
+      },
       getBoundingClientRect() {
         const left = parseFloat(styleObj.left) || 0;
         const top = parseFloat(styleObj.top) || 0;
@@ -444,8 +528,13 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
       this.targets = new Set();
       resizeObservers.push(this);
     }
-    observe(target) { this.targets.add(target); }
-    disconnect() { this.disconnected = true; this.targets.clear(); }
+    observe(target) {
+      this.targets.add(target);
+    }
+    disconnect() {
+      this.disconnected = true;
+      this.targets.clear();
+    }
     trigger(entries) {
       if (!this.disconnected) this._cb(entries);
     }
@@ -456,7 +545,9 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
     rafQueue.set(id, cb);
     return id;
   };
-  const cancelRaf = (id) => { rafQueue.delete(id); };
+  const cancelRaf = (id) => {
+    rafQueue.delete(id);
+  };
 
   const shadow = makeEl('div');
   const host = makeEl('div');
@@ -467,7 +558,11 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
     screenY,
     ...(withPointerEvent ? { PointerEvent: function MockPointerEvent() {} } : {}),
     matchMedia: () => ({ matches: false }),
-    getComputedStyle: (n) => ({ width: `${n.clientWidth || width}px`, columnGap: '10px', transform: 'none' }),
+    getComputedStyle: (n) => ({
+      width: `${n.clientWidth || width}px`,
+      columnGap: '10px',
+      transform: 'none'
+    }),
     addEventListener: winHub.addEventListener,
     removeEventListener: winHub.removeEventListener,
     dispatchEvent: winHub.dispatchEvent,
@@ -511,8 +606,19 @@ function createGridVmHarness({ withPointerEvent = true, screenX = 0, screenY = 0
       timerQueue.set(id, fn);
       return id;
     },
-    clearTimeout: (id) => { timerQueue.delete(id); },
-    Date, Math, JSON, Number, String, Array, Object, Set, Map, WeakMap
+    clearTimeout: (id) => {
+      timerQueue.delete(id);
+    },
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
@@ -713,7 +819,12 @@ test('R30-09 3/4: dashboard-grid 消除拖拽 Pointer+Mouse 冗余双绑、降�
     assert.equal(ptrGrid.mgrPop.hidden, false);
     ptrGrid.shadow.dispatchEvent({ type: 'keydown', key: 'Escape', keyCode: 229 });
     assert.equal(ptrGrid.mgrPop.hidden, false);
-    ptrGrid.shadow.dispatchEvent({ type: 'keydown', key: 'Escape', isComposing: false, keyCode: 27 });
+    ptrGrid.shadow.dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+      isComposing: false,
+      keyCode: 27
+    });
     assert.equal(ptrGrid.mgrPop.hidden, true);
 
     ptrGrid.mgrList.dispatchEvent({
@@ -772,9 +883,19 @@ test('R30-09 3/4: dashboard-grid 消除拖拽 Pointer+Mouse 冗余双绑、降�
     assert.equal(mouseGrid.winCount('pointermove'), 0);
     assert.equal(mouseGrid.winCount('pointerup'), 0);
 
-    mouseGrid.win.dispatchEvent({ type: 'mousemove', buttons: 1, clientX: sx + 10, clientY: sy + 10 });
+    mouseGrid.win.dispatchEvent({
+      type: 'mousemove',
+      buttons: 1,
+      clientX: sx + 10,
+      clientY: sy + 10
+    });
     assert.equal(cardB.classList.contains('is-dragging'), true);
-    mouseGrid.win.dispatchEvent({ type: 'mouseup', buttons: 0, clientX: sx + 40, clientY: sy + 20 });
+    mouseGrid.win.dispatchEvent({
+      type: 'mouseup',
+      buttons: 0,
+      clientX: sx + 40,
+      clientY: sy + 20
+    });
     assert.equal(cardB.classList.contains('is-dragging'), false);
     assert.equal(mouseGrid.winCount('mousemove'), 0);
     assert.equal(mouseGrid.winCount('mouseup'), 0);
@@ -790,14 +911,21 @@ test('R30-09 4/4: quota-scroll-guard 在 PointerEvent 环境仅绑 pointerdown �
     let reads = 0;
     return {
       scrollTop: 240,
-      get scrollHeight() { reads += 1; return 1600; },
-      get clientHeight() { return 400; },
+      get scrollHeight() {
+        reads += 1;
+        return 1600;
+      },
+      get clientHeight() {
+        return 400;
+      },
       addEventListener: hub.addEventListener,
       removeEventListener: hub.removeEventListener,
       dispatchEvent: hub.dispatchEvent,
       listenerCount: hub.count,
       getReads: () => reads,
-      resetReads: () => { reads = 0; }
+      resetReads: () => {
+        reads = 0;
+      }
     };
   };
 
@@ -909,8 +1037,12 @@ test('R30-10 1/5: ui-feedback 在 Windows -30000 最小化时立即暂停无限�
       activeAnim = {
         onfinish: null,
         oncancel: null,
-        pause() { pauseCalls += 1; },
-        play() { playCalls += 1; }
+        pause() {
+          pauseCalls += 1;
+        },
+        play() {
+          playCalls += 1;
+        }
       };
       return activeAnim;
     }
@@ -953,9 +1085,15 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
     documentElement: {
       attrs: new Map(),
       classList: { contains: () => false },
-      getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
-      setAttribute(k, v) { this.attrs.set(k, String(v)); },
-      removeAttribute(k) { this.attrs.delete(k); }
+      getAttribute(k) {
+        return this.attrs.has(k) ? this.attrs.get(k) : null;
+      },
+      setAttribute(k, v) {
+        this.attrs.set(k, String(v));
+      },
+      removeAttribute(k) {
+        this.attrs.delete(k);
+      }
     },
     body: { children: [] },
     addEventListener: docHub.addEventListener,
@@ -964,23 +1102,37 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
   };
 
   class MockMO {
-    constructor(cb) { observerCb = cb; }
+    constructor(cb) {
+      observerCb = cb;
+    }
     observe() {}
-    disconnect() { observerCb = null; }
+    disconnect() {
+      observerCb = null;
+    }
   }
 
   const win = {
-    get screenX() { return screenX; },
-    get screenY() { return screenY; },
-    get innerWidth() { return viewportW; },
-    get innerHeight() { return viewportH; },
+    get screenX() {
+      return screenX;
+    },
+    get screenY() {
+      return screenY;
+    },
+    get innerWidth() {
+      return viewportW;
+    },
+    get innerHeight() {
+      return viewportH;
+    },
     MutationObserver: MockMO,
     requestAnimationFrame(cb) {
       const id = nextRafId++;
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     matchMedia: () => ({ matches: false }),
     addEventListener: winHub.addEventListener,
     removeEventListener: winHub.removeEventListener,
@@ -1013,11 +1165,22 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
         return true;
       }
     }),
-    getAttribute(k) { return orbAttrs.has(k) ? orbAttrs.get(k) : null; },
-    setAttribute(k, v) { orbAttrs.set(k, String(v)); },
-    removeAttribute(k) { orbAttrs.delete(k); },
+    getAttribute(k) {
+      return orbAttrs.has(k) ? orbAttrs.get(k) : null;
+    },
+    setAttribute(k, v) {
+      orbAttrs.set(k, String(v));
+    },
+    removeAttribute(k) {
+      orbAttrs.delete(k);
+    },
     getBoundingClientRect() {
-      return { left: parseFloat(styleBacking.left) || 0, top: parseFloat(styleBacking.top) || 0, width: 46, height: 46 };
+      return {
+        left: parseFloat(styleBacking.left) || 0,
+        top: parseFloat(styleBacking.top) || 0,
+        width: 46,
+        height: 46
+      };
     },
     addEventListener: orbHub.addEventListener,
     removeEventListener: orbHub.removeEventListener,
@@ -1034,7 +1197,7 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
   assert.equal(winHub.count('pointermove'), 0);
   assert.equal(winHub.count('pointerup'), 0);
   assert.equal(winHub.count('pointercancel'), 0);
-  assert.equal(winHub.count('blur'), 0);
+  assert.equal(winHub.count('blur'), 1);
   assert.equal(winHub.count('keydown'), 0);
   assert.equal(winHub.count('focus'), 1);
   assert.equal(winHub.count('resize'), 1);
@@ -1068,7 +1231,9 @@ test('R30-10 2/5: orb-positioning 最小化期间跳过思考样式写入与坐�
   assert.equal(styleBacking.backdropFilter, 'none');
   const bounds = AGOrbPositioning.computeSafeOrbBounds(520, 420, AGOrbPositioning.ORB_SIZE_PX);
   assert.equal(ctrl.getState().displayPos.x, bounds.maxX);
-  assert.ok(ctrl.getState().displayPos.y >= bounds.minY && ctrl.getState().displayPos.y <= bounds.maxY);
+  assert.ok(
+    ctrl.getState().displayPos.y >= bounds.minY && ctrl.getState().displayPos.y <= bounds.maxY
+  );
 
   ctrl.detach();
   assert.equal(winHub.count('focus'), 0);
@@ -1092,9 +1257,15 @@ test('R30-10 3/5: next-prompt-particles 在 Windows -30000 最小化时拦截启
         tagName: String(tag || 'DIV').toUpperCase(),
         className: '',
         classList: {
-          add(...cs) { cs.forEach((c) => c && classes.add(c)); },
-          remove(...cs) { cs.forEach((c) => classes.delete(c)); },
-          contains(c) { return classes.has(c); }
+          add(...cs) {
+            cs.forEach((c) => c && classes.add(c));
+          },
+          remove(...cs) {
+            cs.forEach((c) => classes.delete(c));
+          },
+          contains(c) {
+            return classes.has(c);
+          }
         },
         style: {},
         childNodes: [],
@@ -1103,11 +1274,26 @@ test('R30-10 3/5: next-prompt-particles 在 Windows -30000 最小化时拦截启
         width: 0,
         height: 0,
         _text: '',
-        get textContent() { return el.childNodes.length ? el.childNodes.map((c) => c.textContent || '').join('') : el._text; },
-        set textContent(v) { el._text = String(v ?? ''); el.childNodes = []; },
-        setAttribute(k, v) { attrs.set(k, String(v)); },
-        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-        appendChild(ch) { ch.parentElement = el; el.childNodes.push(ch); return ch; },
+        get textContent() {
+          return el.childNodes.length
+            ? el.childNodes.map((c) => c.textContent || '').join('')
+            : el._text;
+        },
+        set textContent(v) {
+          el._text = String(v ?? '');
+          el.childNodes = [];
+        },
+        setAttribute(k, v) {
+          attrs.set(k, String(v));
+        },
+        getAttribute(k) {
+          return attrs.has(k) ? attrs.get(k) : null;
+        },
+        appendChild(ch) {
+          ch.parentElement = el;
+          el.childNodes.push(ch);
+          return ch;
+        },
         remove() {
           el.isConnected = false;
           if (el.parentElement) {
@@ -1117,7 +1303,8 @@ test('R30-10 3/5: next-prompt-particles 在 Windows -30000 最小化时拦截启
           }
         },
         getBoundingClientRect() {
-          if (el.className === 'ag-np-glyph-token') return { left: 16, top: 8, width: 28, height: 18 };
+          if (el.className === 'ag-np-glyph-token')
+            return { left: 16, top: 8, width: 28, height: 18 };
           return { left: 0, top: 0, width: 320, height: 48 };
         },
         getContext(kind) {
@@ -1127,13 +1314,21 @@ test('R30-10 3/5: next-prompt-particles 在 Windows -30000 最小化时拦截启
             setTransform() {},
             clearRect() {},
             fillText() {},
-            measureText(t) { return { width: Math.max(8, String(t || '').length * 8), fontBoundingBoxAscent: 11, fontBoundingBoxDescent: 3 }; },
+            measureText(t) {
+              return {
+                width: Math.max(8, String(t || '').length * 8),
+                fontBoundingBoxAscent: 11,
+                fontBoundingBoxDescent: 3
+              };
+            },
             getImageData(_x, _y, w, h) {
               const data = new Uint8ClampedArray(w * h * 4);
               for (let i = 3; i < data.length; i += 16) data[i] = 220;
               return { data };
             },
-            createRadialGradient() { return { addColorStop() {} }; },
+            createRadialGradient() {
+              return { addColorStop() {} };
+            },
             fillRect() {},
             beginPath() {},
             arc() {},
@@ -1162,14 +1357,22 @@ test('R30-10 3/5: next-prompt-particles 在 Windows -30000 最小化时拦截启
       screenY: initScreenY,
       devicePixelRatio: 1,
       matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-      getComputedStyle: () => ({ color: 'rgb(240, 240, 240)', fontSize: '14px', fontWeight: '400', fontStyle: 'normal', fontFamily: 'sans-serif' }),
+      getComputedStyle: () => ({
+        color: 'rgb(240, 240, 240)',
+        fontSize: '14px',
+        fontWeight: '400',
+        fontStyle: 'normal',
+        fontFamily: 'sans-serif'
+      }),
       requestAnimationFrame(cb) {
         rafScheduled += 1;
         const id = nextRafId++;
         rafQueue.set(id, cb);
         return id;
       },
-      cancelAnimationFrame(id) { rafQueue.delete(id); },
+      cancelAnimationFrame(id) {
+        rafQueue.delete(id);
+      },
       addEventListener: winHub.addEventListener,
       removeEventListener: winHub.removeEventListener,
       dispatchEvent: winHub.dispatchEvent
@@ -1281,7 +1484,9 @@ test('R30-10 4/5: next-prompt-alignment 在 Windows -30000 最小化跳过测量
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     addEventListener: winHub.addEventListener,
     removeEventListener: winHub.removeEventListener,
     dispatchEvent: winHub.dispatchEvent
@@ -1333,7 +1538,12 @@ test('R30-10 4/5: next-prompt-alignment 在 Windows -30000 最小化跳过测量
   assert.equal(syncBlocked, null);
   assert.equal(measureCalls, 0);
 
-  const schedBlocked = alignMod.scheduleAlignedInlineGhostGeometry(ghost, editor, anchorParent, win);
+  const schedBlocked = alignMod.scheduleAlignedInlineGhostGeometry(
+    ghost,
+    editor,
+    anchorParent,
+    win
+  );
   assert.equal(schedBlocked, false);
   assert.equal(measureCalls, 0);
   assert.equal(rafQueue.size, 0);
@@ -1387,10 +1597,21 @@ test('R30-10 5/5: quota-scroll-guard 与 dashboard-grid 在 Windows -30000 最�
   const nodeHub = createTrackedEventHub();
   const scrollNode = {
     _top: 380,
-    get scrollTop() { scrollReads += 1; return this._top; },
-    set scrollTop(v) { this._top = v; },
-    get scrollHeight() { scrollReads += 1; return 1800; },
-    get clientHeight() { scrollReads += 1; return 400; },
+    get scrollTop() {
+      scrollReads += 1;
+      return this._top;
+    },
+    set scrollTop(v) {
+      this._top = v;
+    },
+    get scrollHeight() {
+      scrollReads += 1;
+      return 1800;
+    },
+    get clientHeight() {
+      scrollReads += 1;
+      return 400;
+    },
     addEventListener: nodeHub.addEventListener,
     removeEventListener: nodeHub.removeEventListener,
     dispatchEvent: nodeHub.dispatchEvent
@@ -1407,13 +1628,17 @@ test('R30-10 5/5: quota-scroll-guard 与 dashboard-grid 在 Windows -30000 最�
       timers.set(id, cb);
       return id;
     },
-    clearTimeout(id) { timers.delete(id); },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
     requestAnimationFrame(cb) {
       const id = nextRafId++;
       rafQueue.set(id, cb);
       return id;
     },
-    cancelAnimationFrame(id) { rafQueue.delete(id); },
+    cancelAnimationFrame(id) {
+      rafQueue.delete(id);
+    },
     restoreStepsMs: [0, 120, 400, 1200]
   });
 

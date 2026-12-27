@@ -5791,12 +5791,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annUpBtn.type = 'button';
       annUpBtn.className = `om-tl-ann-btn is-pos${annDraft.booleanValue === true ? ' is-active' : ''}`;
       annUpBtn.setAttribute('data-om-tl-ann-bool', 'true');
-      annUpBtn.textContent = `👍 ${copy.tlAnnThumbsUp}`;
+      annUpBtn.textContent = copy.tlAnnThumbsUp;
       const annDownBtn = doc.createElement('button');
       annDownBtn.type = 'button';
       annDownBtn.className = `om-tl-ann-btn is-neg${annDraft.booleanValue === false ? ' is-active' : ''}`;
       annDownBtn.setAttribute('data-om-tl-ann-bool', 'false');
-      annDownBtn.textContent = `👎 ${copy.tlAnnThumbsDown}`;
+      annDownBtn.textContent = copy.tlAnnThumbsDown;
       annScoreRow.appendChild(annUpBtn);
       annScoreRow.appendChild(annDownBtn);
 
