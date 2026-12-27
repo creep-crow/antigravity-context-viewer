@@ -801,7 +801,9 @@ test('4. Live-host HTTP API supports POST /v1/request/:callKey/score (loopback s
     assert.equal(listJson.ok, true);
     assert.equal(listJson.count, 3);
     assert.equal(listJson.byCallKey['http-call-42'].sentiment, 'positive');
-    assert.equal(listJson.byCallKey['http-call-42'].numericValue, 4);
+    assert.equal(listJson.byCallKey['http-call-42'].booleanValue, true);
+    assert.equal(listJson.byCallKey['http-call-42'].numericValue, null);
+    assert.equal(listJson.byCallKey['http-call-42'].scores.quality_rating, 4);
     assert.ok(listJson.byCallKey['http-call-42'].labels.includes('accurate'));
   } finally {
     if (prevAgDir === undefined) delete process.env.AG_DIR;
@@ -2337,6 +2339,497 @@ test('12. ExecutionTrace loads event annotations past 1,000 cascade rows, reject
     );
 
     traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('13. Custom rubric scores stay in scores/scoreSummary without overriding user_feedback sentiment or UI drafts', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-sentiment-scope-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 10, 10, 0, 0);
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-rated-5',
+        cascadeId: 'sess-scope',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 1000,
+        outputTokens: 200,
+        timestamp: now
+      },
+      {
+        callId: 'call-custom-only',
+        cascadeId: 'sess-scope',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 800,
+        outputTokens: 150,
+        timestamp: now - 1000
+      }
+    ]);
+
+    // Human rates call-rated-5 as 5/5 under user_feedback
+    const ufRes = upsertRequestAnnotation(
+      {
+        callKey: 'call-rated-5',
+        scoreNumeric: 5,
+        labels: ['helpful'],
+        note: 'Great answer'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(ufRes.ok, true);
+    assert.equal(ufRes.summary.sentiment, 'positive');
+    assert.equal(ufRes.summary.numericValue, 5);
+
+    // Automated evaluator posts accuracy: 0.95 after the human rating
+    const scoreRes = submitHttpRequestScores(
+      'call-rated-5',
+      { scores: { accuracy: 0.95 } },
+      { ledgerJsonPath }
+    );
+    assert.equal(scoreRes.ok, true);
+    assert.equal(scoreRes.summary.sentiment, 'positive');
+    assert.equal(scoreRes.summary.numericValue, 5);
+    assert.equal(scoreRes.summary.scores.accuracy, 0.95);
+    assert.ok(scoreRes.summary.scoreSummary.includes('5/5'));
+    assert.ok(scoreRes.summary.scoreSummary.includes('accuracy:0.95'));
+
+    // Automated evaluator posts accuracy: 0.95 on a request with NO user_feedback -> neutral, numericValue null
+    const customOnlyRes = submitHttpRequestScores(
+      'call-custom-only',
+      { scores: { accuracy: 0.95 } },
+      { ledgerJsonPath }
+    );
+    assert.equal(customOnlyRes.ok, true);
+    assert.equal(customOnlyRes.summary.sentiment, 'neutral');
+    assert.equal(customOnlyRes.summary.numericValue, null);
+    assert.equal(customOnlyRes.summary.booleanValue, null);
+    assert.equal(customOnlyRes.summary.scores.accuracy, 0.95);
+    assert.equal(customOnlyRes.summary.scoreSummary, 'accuracy:0.95');
+
+    // SQLite queries keep positiveFilterCount === 1 and negativeFilterCount === 0
+    const posPage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 20,
+      annotationFilter: 'positive'
+    });
+    const negPage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 20,
+      annotationFilter: 'negative'
+    });
+    const annPage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 20,
+      annotationFilter: 'annotated'
+    });
+    assert.equal(posPage.totalCount, 1);
+    assert.equal(posPage.records[0].callId, 'call-rated-5');
+    assert.equal(negPage.totalCount, 0);
+    assert.equal(annPage.totalCount, 2);
+
+    // Ledger exports match SQLite query counts
+    const expPos = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'positive' },
+      { ledgerJsonPath }
+    );
+    const expNeg = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'negative' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expPos.count, 1);
+    assert.equal(expNeg.count, 0);
+
+    // UI drafts in RequestsTable must not inherit custom rubric score 0.95 into numeric buttons
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+    const uiRecords = [
+      {
+        callId: 'call-custom-only',
+        cascadeId: 'sess-scope',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 800,
+        outputTokens: 150,
+        totalTokens: 950,
+        timestamp: now - 1000
+      }
+    ];
+    const tbl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => uiRecords,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      initialAnnotations: listRequestAnnotations({}, { ledgerJsonPath }),
+      annotationsApi: {
+        list: async (q) => listRequestAnnotations(q, { ledgerJsonPath }),
+        upsert: async (p) => upsertRequestAnnotation(p, { ledgerJsonPath }),
+        delete: async (p) => deleteRequestAnnotation(p, { ledgerJsonPath })
+      }
+    });
+    const tableRoot = tbl.shadow;
+    const row = tableRoot.querySelector('.rt-row');
+    assert.ok(row);
+    row.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const activeNumBtns = tableRoot.querySelectorAll('[data-rt-ann-num].is-active');
+    assert.equal(activeNumBtns.length, 0, 'custom rubric 0.95 must not activate any 1-5 button');
+    tbl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('14. Partial HTTP score updates preserve existing booleanValue, labels, and note', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-http-patch-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-patch-1',
+        cascadeId: 'sess-patch',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        timestamp: Date.UTC(2026, 9, 11, 10, 0, 0)
+      }
+    ]);
+
+    const initial = upsertRequestAnnotation(
+      {
+        callKey: 'call-patch-1',
+        booleanValue: true,
+        labels: ['helpful', 'accurate'],
+        note: 'Initial human review'
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(initial.ok, true);
+
+    const patchRes = submitHttpRequestScores(
+      'call-patch-1',
+      { name: 'user_feedback', value: 5 },
+      { ledgerJsonPath }
+    );
+    assert.equal(patchRes.ok, true);
+    assert.equal(patchRes.count, 1);
+    assert.equal(patchRes.annotations[0].booleanValue, true);
+    assert.equal(patchRes.annotations[0].numericValue, 5);
+    assert.deepEqual(patchRes.annotations[0].labels, ['helpful', 'accurate']);
+    assert.equal(patchRes.annotations[0].note, 'Initial human review');
+    assert.equal(patchRes.annotations[0].scoreType, 'composite');
+    assert.equal(patchRes.summary.sentiment, 'positive');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('15. Mid-batch error in submitHttpRequestScores rolls back the entire SQLite transaction', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-tx-rollback-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-tx-1',
+        cascadeId: 'sess-tx',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        timestamp: Date.UTC(2026, 9, 12, 10, 0, 0)
+      }
+    ]);
+
+    // Install a SQLite trigger that aborts on the 2nd score entry
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      db.exec(`
+        CREATE TRIGGER fail_second_score
+        BEFORE INSERT ON request_annotations
+        WHEN NEW.score_name = 'fail_me'
+        BEGIN
+          SELECT RAISE(ABORT, 'injected_mid_batch_failure');
+        END;
+      `);
+    });
+
+    const batchRes = submitHttpRequestScores(
+      'call-tx-1',
+      {
+        scores: {
+          accuracy: 0.92,
+          fail_me: 0.5,
+          completeness: 0.8
+        }
+      },
+      { ledgerJsonPath }
+    );
+    assert.equal(batchRes.ok, false);
+    assert.equal(batchRes.statusCode, 500);
+    assert.match(String(batchRes.error), /injected_mid_batch_failure/);
+
+    // Zero partial rows must be committed in request_annotations
+    const rawCount = withPricingDatabaseSync(ledgerJsonPath, true, (db) => {
+      return db
+        .prepare('SELECT COUNT(*) AS cnt FROM request_annotations WHERE call_key = ?')
+        .get('call-tx-1').cnt;
+    });
+    assert.equal(rawCount, 0, 'failed multi-entry batch must leave zero partial rows');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('16. Toggling off the only rating in RequestsTable and ExecutionTrace deletes the empty row and clears filters/badges', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-toggle-prune-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 13, 10, 0, 0);
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-toggle-rt',
+        cascadeId: 'sess-toggle',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        timestamp: now
+      },
+      {
+        callId: 'call-toggle-trace',
+        cascadeId: 'sess-toggle',
+        stepIndex: 1,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 600,
+        outputTokens: 120,
+        timestamp: now - 1000
+      }
+    ]);
+
+    upsertRequestAnnotation({ callKey: 'call-toggle-rt', booleanValue: true }, { ledgerJsonPath });
+    upsertRequestAnnotation({ callKey: 'call-toggle-trace', numericValue: 5 }, { ledgerJsonPath });
+
+    const annotationsApi = {
+      list: async (q) => listRequestAnnotations(q, { ledgerJsonPath }),
+      upsert: async (p) => upsertRequestAnnotation(p, { ledgerJsonPath }),
+      delete: async (p) => deleteRequestAnnotation(p, { ledgerJsonPath })
+    };
+
+    // 1) Toggle off thumbs-up in RequestsTable
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+    const rtRecords = [
+      {
+        callId: 'call-toggle-rt',
+        cascadeId: 'sess-toggle',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        timestamp: now
+      }
+    ];
+    const tbl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => rtRecords,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      initialAnnotations: listRequestAnnotations({}, { ledgerJsonPath }),
+      annotationsApi
+    });
+    const tableRoot = tbl.shadow;
+    assert.ok(tableRoot.querySelector('.rt-ann-badge'), 'badge must exist before toggle-off');
+    const row = tableRoot.querySelector('.rt-row');
+    assert.ok(row);
+    row.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const upBtn = tableRoot.querySelector('[data-rt-ann-bool="true"]');
+    assert.ok(upBtn && upBtn.classList.contains('is-active'));
+    upBtn.click();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const rtDbCount = withPricingDatabaseSync(ledgerJsonPath, true, (db) => {
+      return db
+        .prepare('SELECT COUNT(*) AS cnt FROM request_annotations WHERE call_key = ?')
+        .get('call-toggle-rt').cnt;
+    });
+    assert.equal(rtDbCount, 0, 'toggling off the only rating in RequestsTable must delete the row');
+    assert.equal(
+      tableRoot.querySelector('.rt-ann-badge'),
+      null,
+      'badge must be cleared after toggle-off'
+    );
+    tbl.destroy();
+
+    // 2) Toggle off star rating in ExecutionTrace
+    const traceCode = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const traceDom = createMockDom();
+    const sandbox = {
+      window: traceDom.win,
+      document: traceDom.doc,
+      console,
+      setTimeout,
+      clearTimeout,
+      Map,
+      Set,
+      Promise,
+      Date,
+      Math,
+      JSON,
+      Object,
+      Array,
+      Number,
+      String,
+      Boolean,
+      Error
+    };
+    sandbox.window.document = traceDom.doc;
+    vm.runInNewContext(traceCode, sandbox);
+
+    const traceMount = traceDom.doc.createElement('div');
+    traceDom.doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'sess-toggle',
+        executionTrace: {
+          totalSpanSec: 2,
+          nodes: [
+            {
+              id: 'node-toggle',
+              callId: 'call-toggle-trace',
+              cascadeId: 'sess-toggle',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now - 1000,
+              endMs: now,
+              durationSec: 1,
+              inputTokens: 600,
+              outputTokens: 120,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            }
+          ]
+        }
+      },
+      {
+        lang: 'en',
+        active: true,
+        annotationsApi
+      }
+    );
+    await new Promise((r) => setTimeout(r, 25));
+    traceCtrl.openEventDrawer('node-toggle');
+    await new Promise((r) => setTimeout(r, 20));
+    const num5Btn = traceMount.querySelector('[data-om-tl-ann-num="5"]');
+    assert.ok(num5Btn && num5Btn.classList.contains('is-active'));
+    num5Btn.click();
+    await new Promise((r) => setTimeout(r, 30));
+    traceCtrl.destroy();
+
+    const traceDbCount = withPricingDatabaseSync(ledgerJsonPath, true, (db) => {
+      return db
+        .prepare('SELECT COUNT(*) AS cnt FROM request_annotations WHERE call_key = ?')
+        .get('call-toggle-trace').cnt;
+    });
+    assert.equal(
+      traceDbCount,
+      0,
+      'toggling off the only rating in ExecutionTrace must delete the row'
+    );
+
+    // SQLite annotated filter and export must yield count: 0
+    const annPage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 20,
+      annotationFilter: 'annotated'
+    });
+    assert.equal(annPage.totalCount, 0);
+    assert.equal(annPage.summary.count, 0);
+
+    const expAnn = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expAnn.count, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('17. Legacy pre-existing empty ghost rows in SQLite are excluded from annotated filters and exports', async () => {
+  const { querySqliteLedgerPageSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-legacy-ghost-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const now = Date.UTC(2026, 9, 14, 10, 0, 0);
+    seedSqliteLedger(ledgerJsonPath, [
+      {
+        callId: 'call-ghost-1',
+        cascadeId: 'sess-ghost',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 400,
+        outputTokens: 80,
+        timestamp: now
+      }
+    ]);
+
+    // Insert a legacy empty ghost row directly into request_annotations
+    withPricingDatabaseSync(ledgerJsonPath, false, (db) => {
+      db.prepare(
+        `
+        INSERT INTO request_annotations (
+          annotation_id, call_key, cascade_id_lower, step_index,
+          config_key, score_name, score_type,
+          boolean_value, numeric_value, string_value,
+          labels_json, note, source, created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, '[]', '', 'ui', ?, ?)
+      `
+      ).run(
+        'ann_legacy_ghost',
+        'call-ghost-1',
+        'sess-ghost',
+        0,
+        'user_feedback',
+        'user_feedback',
+        'note',
+        now,
+        now
+      );
+    });
+
+    const listRes = listRequestAnnotations({ status: 'annotated' }, { ledgerJsonPath });
+    assert.equal(listRes.ok, true);
+    assert.equal(listRes.count, 0);
+    assert.equal(listRes.byCallKey['call-ghost-1'], undefined);
+
+    const annPage = querySqliteLedgerPageSync(ledgerJsonPath, {
+      offset: 0,
+      limit: 20,
+      annotationFilter: 'annotated'
+    });
+    assert.equal(annPage.ok, true);
+    assert.equal(annPage.totalCount, 0);
+    assert.equal(annPage.summary.count, 0);
+
+    const expAnn = await exportLedgerContentAsync(
+      { format: 'json', annotationFilter: 'annotated' },
+      { ledgerJsonPath }
+    );
+    assert.equal(expAnn.ok, true);
+    assert.equal(expAnn.count, 0);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
