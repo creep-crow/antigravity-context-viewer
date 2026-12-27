@@ -98,6 +98,35 @@ function forEachIdentifier(text, callback) {
   }
 }
 
+function canPrevTokenStartRegex(prevToken) {
+  return (
+    !prevToken || /^[(\[{,;=!&|?:+\-~*%^<>]$/.test(prevToken) || REGEX_PREV_KEYWORDS.has(prevToken)
+  );
+}
+
+function skipJsRegexLiteral(source, start) {
+  const len = source.length;
+  let i = start + 1;
+  let inClass = false;
+  while (i < len && source[i] !== '\n') {
+    if (source[i] === '\\') {
+      i += 2;
+      continue;
+    }
+    if (source[i] === '[') {
+      inClass = true;
+    } else if (source[i] === ']') {
+      inClass = false;
+    } else if (source[i] === '/' && !inClass) {
+      i += 1;
+      break;
+    }
+    i += 1;
+  }
+  while (i < len && /[a-z]/i.test(source[i])) i += 1;
+  return i;
+}
+
 function stripJsComments(source) {
   const len = source.length;
   const out = [];
@@ -187,33 +216,15 @@ function stripJsComments(source) {
       continue;
     }
 
-    if (ch === '/' && source[i + 1] !== '/' && source[i + 1] !== '*') {
-      const canStartRegex =
-        !prevToken ||
-        /^[(\[{,;=!&|?:+\-~*%^<>]$/.test(prevToken) ||
-        REGEX_PREV_KEYWORDS.has(prevToken);
-      if (canStartRegex) {
-        i += 1;
-        let inClass = false;
-        while (i < len && source[i] !== '\n') {
-          if (source[i] === '\\') {
-            i += 2;
-            continue;
-          }
-          if (source[i] === '[') {
-            inClass = true;
-          } else if (source[i] === ']') {
-            inClass = false;
-          } else if (source[i] === '/' && !inClass) {
-            i += 1;
-            break;
-          }
-          i += 1;
-        }
-        while (i < len && /[a-z]/i.test(source[i])) i += 1;
-        prevToken = 'REGEX';
-        continue;
-      }
+    if (
+      ch === '/' &&
+      source[i + 1] !== '/' &&
+      source[i + 1] !== '*' &&
+      canPrevTokenStartRegex(prevToken)
+    ) {
+      i = skipJsRegexLiteral(source, i);
+      prevToken = 'REGEX';
+      continue;
     }
 
     if (ch === '{') {
@@ -667,18 +678,43 @@ function skipJsTemplateLiteral(source, start) {
     if (ch === '$' && source[i + 1] === '{') {
       i += 2;
       let depth = 1;
+      let prevToken = '{';
       while (i < len && depth > 0) {
         const c = source[i];
+        if (c === ' ' || c === '\t' || c === '\r' || c === '\n' || c === '\f') {
+          i += 1;
+          continue;
+        }
         if (c === '"' || c === "'") {
           i = skipJsStringLiteral(source, i);
+          prevToken = 'STRING';
           continue;
         }
         if (c === '`') {
           i = skipJsTemplateLiteral(source, i);
+          prevToken = 'TEMPLATE';
+          continue;
+        }
+        if (
+          c === '/' &&
+          source[i + 1] !== '/' &&
+          source[i + 1] !== '*' &&
+          canPrevTokenStartRegex(prevToken)
+        ) {
+          i = skipJsRegexLiteral(source, i);
+          prevToken = 'REGEX';
+          continue;
+        }
+        if (isIdentStart(c)) {
+          const identStart = i;
+          i += 1;
+          while (i < len && isIdentPart(source[i])) i += 1;
+          prevToken = source.slice(identStart, i);
           continue;
         }
         if (c === '{') depth += 1;
         else if (c === '}') depth -= 1;
+        prevToken = c;
         i += 1;
       }
       continue;
@@ -695,16 +731,40 @@ function splitTopLevelObjectEntries(body) {
   let braceDepth = 0;
   let parenDepth = 0;
   let bracketDepth = 0;
+  let prevToken = '{';
   let i = 0;
 
   while (i < len) {
     const ch = body[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n' || ch === '\f') {
+      i += 1;
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       i = skipJsStringLiteral(body, i);
+      prevToken = 'STRING';
       continue;
     }
     if (ch === '`') {
       i = skipJsTemplateLiteral(body, i);
+      prevToken = 'TEMPLATE';
+      continue;
+    }
+    if (
+      ch === '/' &&
+      body[i + 1] !== '/' &&
+      body[i + 1] !== '*' &&
+      canPrevTokenStartRegex(prevToken)
+    ) {
+      i = skipJsRegexLiteral(body, i);
+      prevToken = 'REGEX';
+      continue;
+    }
+    if (isIdentStart(ch)) {
+      const identStart = i;
+      i += 1;
+      while (i < len && isIdentPart(body[i])) i += 1;
+      prevToken = body.slice(identStart, i);
       continue;
     }
     if (ch === '{') braceDepth += 1;
@@ -718,6 +778,7 @@ function splitTopLevelObjectEntries(body) {
       if (part) entries.push(part);
       start = i + 1;
     }
+    prevToken = ch;
     i += 1;
   }
 
@@ -726,6 +787,17 @@ function splitTopLevelObjectEntries(body) {
   return entries;
 }
 
+/**
+ * Extracts top-level functions exported via CommonJS syntax:
+ * - `module.exports = { fn, alias: fn, 'alias': fn }`
+ * - `module.exports = fn`
+ * - `module.exports.<prop> = fn`
+ * - `exports.<prop> = fn`
+ *
+ * Known limitations: dynamic export patterns such as `Object.assign(module.exports, ...)`,
+ * `Object.assign(exports, ...)`, `Object.defineProperty(module.exports, ...)`, and
+ * computed bracket assignments (`exports[key] = fn`) are not statically parsed.
+ */
 function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
   const declByName = new Map();
   for (const decl of topLevelDecls) {
@@ -744,11 +816,15 @@ function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
       entry = {
         ...decl,
         exportNames: new Set(),
+        aliasKeyCounts: new Map(),
         selfOccurrences: 0
       };
       aggregated.set(localName, entry);
     }
     entry.exportNames.add(exportName);
+    if (exportName !== localName) {
+      entry.aliasKeyCounts.set(exportName, (entry.aliasKeyCounts.get(exportName) || 0) + 1);
+    }
     entry.selfOccurrences += selfOccurrences;
   }
 
@@ -794,6 +870,22 @@ function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
     );
   }
 
+  function tryParsePropertyExportAssignment(dotPos) {
+    let p = skipWs(dotPos + 1);
+    const propIdent = readIdent(p);
+    if (!propIdent) return null;
+    p = skipWs(propIdent.end);
+    if (strippedSource[p] === '=' && strippedSource[p + 1] !== '=') {
+      p = skipWs(p + 1);
+      const rhs = readIdent(p);
+      if (rhs && isSimpleStmtTerminator(rhs.end)) {
+        recordExport(rhs.name, propIdent.name, propIdent.name === rhs.name ? 2 : 1);
+        return rhs;
+      }
+    }
+    return null;
+  }
+
   while (i < len) {
     const ch = strippedSource[i];
     if (ch === '"' || ch === "'") {
@@ -804,6 +896,16 @@ function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
     if (ch === '`') {
       i = skipJsTemplateLiteral(strippedSource, i);
       prevNonWs = 'TEMPLATE';
+      continue;
+    }
+    if (
+      ch === '/' &&
+      strippedSource[i + 1] !== '/' &&
+      strippedSource[i + 1] !== '*' &&
+      canPrevTokenStartRegex(prevNonWs)
+    ) {
+      i = skipJsRegexLiteral(strippedSource, i);
+      prevNonWs = 'REGEX';
       continue;
     }
     if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n' || ch === '\f') {
@@ -826,18 +928,42 @@ function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
                 const bodyStart = p + 1;
                 let depth = 1;
                 let j = bodyStart;
+                let innerPrevToken = '{';
                 while (j < len && depth > 0) {
                   const c = strippedSource[j];
+                  if (c === ' ' || c === '\t' || c === '\r' || c === '\n' || c === '\f') {
+                    j += 1;
+                    continue;
+                  }
                   if (c === '"' || c === "'") {
                     j = skipJsStringLiteral(strippedSource, j);
+                    innerPrevToken = 'STRING';
                     continue;
                   }
                   if (c === '`') {
                     j = skipJsTemplateLiteral(strippedSource, j);
+                    innerPrevToken = 'TEMPLATE';
+                    continue;
+                  }
+                  if (
+                    c === '/' &&
+                    strippedSource[j + 1] !== '/' &&
+                    strippedSource[j + 1] !== '*' &&
+                    canPrevTokenStartRegex(innerPrevToken)
+                  ) {
+                    j = skipJsRegexLiteral(strippedSource, j);
+                    innerPrevToken = 'REGEX';
+                    continue;
+                  }
+                  if (isIdentStart(c)) {
+                    const innerIdent = readIdent(j);
+                    innerPrevToken = innerIdent.name;
+                    j = innerIdent.end;
                     continue;
                   }
                   if (c === '{') depth += 1;
                   else if (c === '}') depth -= 1;
+                  innerPrevToken = c;
                   j += 1;
                 }
                 if (depth === 0) {
@@ -879,22 +1005,23 @@ function findCommonJsExportedFunctions(strippedSource, topLevelDecls) {
                 }
               }
             } else if (strippedSource[p] === '.') {
-              p = skipWs(p + 1);
-              const propIdent = readIdent(p);
-              if (propIdent) {
-                p = skipWs(propIdent.end);
-                if (strippedSource[p] === '=' && strippedSource[p + 1] !== '=') {
-                  p = skipWs(p + 1);
-                  const rhs = readIdent(p);
-                  if (rhs && isSimpleStmtTerminator(rhs.end)) {
-                    recordExport(rhs.name, propIdent.name, propIdent.name === rhs.name ? 2 : 1);
-                    i = rhs.end;
-                    prevNonWs = rhs.name;
-                    continue;
-                  }
-                }
+              const rhs = tryParsePropertyExportAssignment(p);
+              if (rhs) {
+                i = rhs.end;
+                prevNonWs = rhs.name;
+                continue;
               }
             }
+          }
+        }
+      } else if (ident.name === 'exports' && prevNonWs !== '.') {
+        const p = skipWs(ident.end);
+        if (strippedSource[p] === '.') {
+          const rhs = tryParsePropertyExportAssignment(p);
+          if (rhs) {
+            i = rhs.end;
+            prevNonWs = rhs.name;
+            continue;
           }
         }
       }
@@ -956,10 +1083,11 @@ function findDeadExportedFunctions(rootDir = DEFAULT_ROOT, options = {}) {
         expDecl.name,
         (exportSelfCountByName.get(expDecl.name) || 0) + expDecl.selfOccurrences
       );
-      for (const expName of expDecl.exportNames) {
-        if (expName !== expDecl.name) {
-          exportAliasKeyCountByName.set(expName, (exportAliasKeyCountByName.get(expName) || 0) + 1);
-        }
+      for (const [expName, count] of expDecl.aliasKeyCounts.entries()) {
+        exportAliasKeyCountByName.set(
+          expName,
+          (exportAliasKeyCountByName.get(expName) || 0) + count
+        );
       }
     }
   }
@@ -980,6 +1108,14 @@ function findDeadExportedFunctions(rootDir = DEFAULT_ROOT, options = {}) {
     });
   }
 
+  function getNonReferenceBaseline(name) {
+    return (
+      (declCountByName.get(name) || 0) +
+      (exportSelfCountByName.get(name) || 0) +
+      (exportAliasKeyCountByName.get(name) || 0)
+    );
+  }
+
   const dead = [];
   const deadKeys = new Set();
   let changed = true;
@@ -988,14 +1124,14 @@ function findDeadExportedFunctions(rootDir = DEFAULT_ROOT, options = {}) {
     for (const decl of exportedDecls) {
       const key = `${decl.file}:${decl.line}:${decl.name}`;
       if (deadKeys.has(key)) continue;
-      const localBaseline =
-        (declCountByName.get(decl.name) || 0) + (exportSelfCountByName.get(decl.name) || 0);
+      const localBaseline = getNonReferenceBaseline(decl.name);
       if (totalCounts.get(decl.name) > localBaseline) continue;
 
       let aliasReferenced = false;
       for (const expName of decl.exportNames) {
         if (expName === decl.name) continue;
-        if (totalCounts.get(expName) > (exportAliasKeyCountByName.get(expName) || 0)) {
+        const aliasBaseline = getNonReferenceBaseline(expName);
+        if (totalCounts.get(expName) > aliasBaseline) {
           aliasReferenced = true;
           break;
         }

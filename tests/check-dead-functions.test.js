@@ -221,3 +221,124 @@ test('findDeadExportedFunctions flags uncalled module.exports functions and allo
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('findDeadExportedFunctions deducts decl and self-export counts from alias export baselines', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/mod-a.js': [
+      "'use strict';",
+      'function deadAliasedToPrivateDecl() { return 1; }',
+      'function deadAliasedToDeadExport() { return 2; }',
+      'function liveAliasedToReferencedName() { return 3; }',
+      'module.exports = {',
+      '  collidingPrivateName: deadAliasedToPrivateDecl,',
+      '  collidingExportName: deadAliasedToDeadExport,',
+      '  collidingLiveName: liveAliasedToReferencedName',
+      '};',
+      ''
+    ].join('\n'),
+    'lib/mod-b.js': [
+      "'use strict';",
+      'function collidingPrivateName() { return 10; }',
+      'function collidingExportName() { return 20; }',
+      'function collidingLiveName() { return 30; }',
+      'module.exports = { collidingExportName, collidingLiveName };',
+      ''
+    ].join('\n'),
+    'scripts/consumer.js': [
+      "'use strict';",
+      "const { collidingLiveName } = require('../lib/mod-a');",
+      'console.log(collidingLiveName());',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadExportedFunctions(tmpDir);
+    const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
+    assert.deepEqual(deadNames, [
+      'lib/mod-a.js:deadAliasedToPrivateDecl',
+      'lib/mod-a.js:deadAliasedToDeadExport',
+      'lib/mod-b.js:collidingExportName'
+    ]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('findDeadExportedFunctions skips regex literals containing quotes, commas, and braces', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/regex-heavy.js': [
+      "'use strict';",
+      'const quoteRegex = /[\'"`{},]/g;',
+      "const singleQuoteRegex = /'/;",
+      'const backtickRegex = /`/;',
+      "const tplWithRegex = `${/['\"`}]/.test('a')}`;",
+      'function deadAfterRegex() { return quoteRegex.source + singleQuoteRegex.source + backtickRegex.source + tplWithRegex; }',
+      'function liveAfterRegex() { return 42; }',
+      'module.exports = {',
+      '  inlineRegex: /[\'"`},]/,',
+      '  inlineGetter() { return /}/; },',
+      '  deadAfterRegex,',
+      '  liveAfterRegex',
+      '};',
+      ''
+    ].join('\n'),
+    'scripts/consumer.js': [
+      "'use strict';",
+      "const { liveAfterRegex } = require('../lib/regex-heavy');",
+      'console.log(liveAfterRegex());',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadExportedFunctions(tmpDir);
+    const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
+    assert.deepEqual(deadNames, ['lib/regex-heavy.js:deadAfterRegex']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('findDeadExportedFunctions detects exports.<prop> and module.exports.<prop> assignments', () => {
+  const tmpDir = createTempWorkspace({
+    'lib/exports-prop.js': [
+      "'use strict';",
+      'function deadShortExportsProp() { return 1; }',
+      'function deadAliasedTarget() { return 2; }',
+      'function liveExportsProp() { return 3; }',
+      'function liveAliasedTarget() { return 4; }',
+      'function deadModuleExportsProp() { return 5; }',
+      'function liveModuleExportsProp() { return 6; }',
+      'function notExportedHelper() { return 7; }',
+      'const other = { exports: {} };',
+      'other.exports.notAnExport = notExportedHelper;',
+      'exports.deadShortExportsProp = deadShortExportsProp;',
+      'exports.deadAliasedExportsProp = deadAliasedTarget;',
+      'exports.liveExportsProp = liveExportsProp;',
+      'exports.liveAliasedExportsProp = liveAliasedTarget;',
+      'module.exports.deadModuleExportsProp = deadModuleExportsProp;',
+      'module.exports.liveModuleExportsProp = liveModuleExportsProp;',
+      'void other;',
+      ''
+    ].join('\n'),
+    'scripts/consumer.js': [
+      "'use strict';",
+      "const mod = require('../lib/exports-prop');",
+      'console.log(mod.liveExportsProp(), mod.liveAliasedExportsProp(), mod.liveModuleExportsProp());',
+      ''
+    ].join('\n')
+  });
+
+  try {
+    const result = findDeadExportedFunctions(tmpDir);
+    const deadNames = result.dead.map((d) => `${d.file}:${d.name}`);
+    assert.deepEqual(deadNames, [
+      'lib/exports-prop.js:deadShortExportsProp',
+      'lib/exports-prop.js:deadAliasedTarget',
+      'lib/exports-prop.js:deadModuleExportsProp'
+    ]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
