@@ -2341,3 +2341,598 @@ test('12. ExecutionTrace loads event annotations past 1,000 cascade rows, reject
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('13. Shared AGAnnotationStateController rolls back failed saves/deletes, preserves explicit unsaved note edits, and guards concurrent writes with a busy lock', async () => {
+  const annControllerMod = require('../src/renderer/annotation-state-controller');
+  assert.equal(typeof annControllerMod.createAnnotationStateController, 'function');
+
+  let releaseSave = null;
+  let saveCalls = 0;
+  let saveMode = 'fail_res';
+  let deleteCalls = 0;
+  let deleteMode = 'fail_throw';
+  const saveErrors = [];
+  const deleteErrors = [];
+  const busyTransitions = [];
+
+  const ctrl = annControllerMod.createAnnotationStateController({
+    callKey: 'ctrl-call-1',
+    cascadeId: 'sess-ctrl-1',
+    stepIndex: 3,
+    source: 'ui',
+    hydrated: true,
+    initialSummary: {
+      booleanValue: true,
+      numericValue: 4,
+      labels: ['helpful'],
+      note: 'Committed note'
+    },
+    save: async (payload) => {
+      saveCalls += 1;
+      if (saveMode === 'pending_fail') {
+        await new Promise((resolve) => {
+          releaseSave = resolve;
+        });
+        return { ok: false, error: 'disk_full' };
+      }
+      if (saveMode === 'fail_throw') {
+        throw new Error('network_down');
+      }
+      if (saveMode === 'fail_res') {
+        return { ok: false, error: 'write_denied' };
+      }
+      return {
+        ok: true,
+        summary: {
+          count: 1,
+          booleanValue: payload.booleanValue ?? true,
+          numericValue: payload.numericValue ?? 4,
+          labels: payload.labels || ['helpful'],
+          note: payload.note ?? 'Committed note'
+        }
+      };
+    },
+    delete: async () => {
+      deleteCalls += 1;
+      if (deleteMode === 'fail_throw') {
+        throw new Error('delete_locked');
+      }
+      return { ok: false, error: 'delete_denied' };
+    },
+    onStateChange: (snap) => {
+      busyTransitions.push({ busy: snap.busy, action: snap.busyAction });
+    },
+    onSaveError: (msg) => saveErrors.push(msg),
+    onDeleteError: (msg) => deleteErrors.push(msg)
+  });
+
+  // 1) Busy lock prevents duplicate concurrent writes while a save is pending
+  saveMode = 'pending_fail';
+  const p1 = ctrl.toggleNumeric(2);
+  assert.equal(ctrl.isBusy(), true, 'controller must enter busy state immediately');
+  assert.equal(ctrl.getState().draft.numericValue, 2, 'optimistic draft updates while pending');
+
+  const dupBool = await ctrl.toggleBoolean(false);
+  const dupLabel = await ctrl.toggleLabel('slow');
+  const dupDel = await ctrl.remove();
+  assert.equal(dupBool.ignored, true);
+  assert.equal(dupLabel.ignored, true);
+  assert.equal(dupDel.ignored, true);
+  assert.equal(saveCalls, 1, 'duplicate save clicks must not fire extra save calls');
+  assert.equal(deleteCalls, 0, 'delete click while saving must be ignored');
+
+  releaseSave();
+  const r1 = await p1;
+  assert.equal(r1.ok, false);
+  assert.equal(ctrl.isBusy(), false, 'busy lock must release in finally after failure');
+  assert.equal(
+    ctrl.getState().draft.numericValue,
+    4,
+    'failed save must revert numericValue to last committed snapshot'
+  );
+  assert.equal(ctrl.getState().draft.note, 'Committed note');
+  assert.deepEqual(saveErrors, ['disk_full']);
+
+  // 2) Explicitly edited unsaved note is preserved when a rating save fails (rejected promise)
+  saveMode = 'fail_throw';
+  ctrl.setNoteDraft('Unsaved user draft note');
+  const r2 = await ctrl.toggleBoolean(false);
+  assert.equal(r2.ok, false);
+  assert.equal(ctrl.isBusy(), false);
+  assert.equal(ctrl.getState().draft.booleanValue, true, 'booleanValue must revert to committed');
+  assert.equal(
+    ctrl.getState().draft.note,
+    'Unsaved user draft note',
+    'explicitly edited unsaved note must be preserved on save failure'
+  );
+  assert.equal(ctrl.getState().dirty.note, true);
+  assert.deepEqual(saveErrors, ['disk_full', 'network_down']);
+
+  // 3) Failed delete keeps committed annotation intact and preserves explicit unsaved note
+  deleteMode = 'fail_throw';
+  const d1 = await ctrl.remove();
+  assert.equal(d1.ok, false);
+  assert.equal(ctrl.isBusy(), false);
+  assert.equal(ctrl.getState().committed.booleanValue, true);
+  assert.equal(ctrl.getState().committed.numericValue, 4);
+  assert.deepEqual(ctrl.getState().committed.labels, ['helpful']);
+  assert.equal(ctrl.getState().draft.note, 'Unsaved user draft note');
+  assert.deepEqual(deleteErrors, ['delete_locked']);
+  assert.ok(busyTransitions.some((t) => t.busy === true && t.action === 'save'));
+  assert.ok(busyTransitions.some((t) => t.busy === true && t.action === 'delete'));
+});
+
+test('14. Execution Trace reverts optimistic controls on save failure, preserves state on delete failure, locks controls while busy, and localizes errors', async () => {
+  const annControllerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'annotation-state-controller.js'),
+    'utf8'
+  );
+  const traceSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+    'utf8'
+  );
+
+  for (const langCase of [
+    {
+      lang: 'en',
+      savePrefix: 'Failed to save annotation',
+      delPrefix: 'Failed to clear annotation',
+      saving: 'Saving…',
+      clearing: 'Clearing…'
+    },
+    {
+      lang: 'zh-CN',
+      savePrefix: '保存标注失败',
+      delPrefix: '清除标注失败',
+      saving: '保存中…',
+      clearing: '清除中…'
+    },
+    {
+      lang: 'zh-TW',
+      savePrefix: '儲存標註失敗',
+      delPrefix: '清除標註失敗',
+      saving: '儲存中…',
+      clearing: '清除中…'
+    }
+  ]) {
+    const { doc, win } = createMockDom();
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(annControllerSrc, sandbox);
+    vm.runInNewContext(traceSrc, sandbox);
+
+    const broadcasted = [];
+    win.addEventListener('ag:annotations-updated', (ev) => broadcasted.push(ev.detail));
+
+    let saveCallCount = 0;
+    let deleteCallCount = 0;
+    let releasePendingSave = null;
+    let releasePendingDelete = null;
+    let nextSaveBehavior = 'pending_fail_res';
+    let nextDeleteBehavior = 'pending_fail_throw';
+
+    const now = Date.UTC(2026, 9, 7, 10, 0, 0);
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'sess-trace-err',
+        executionTrace: {
+          totalSpanSec: 2,
+          nodes: [
+            {
+              id: 'node-err-1',
+              callId: 'trace-err-call-1',
+              cascadeId: 'sess-trace-err',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: now,
+              endMs: now + 1000,
+              durationSec: 1.0,
+              inputTokens: 500,
+              outputTokens: 100,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 1
+            }
+          ]
+        }
+      },
+      {
+        lang: langCase.lang,
+        active: true,
+        initialAnnotations: {
+          byCallKey: {
+            'trace-err-call-1': {
+              count: 1,
+              booleanValue: true,
+              numericValue: 5,
+              labels: ['accurate'],
+              note: 'Saved trace note'
+            }
+          }
+        },
+        onSaveAnnotation: async () => {
+          saveCallCount += 1;
+          if (nextSaveBehavior === 'pending_fail_res') {
+            await new Promise((resolve) => {
+              releasePendingSave = resolve;
+            });
+            return { ok: false, error: 'sqlite_readonly' };
+          }
+          if (nextSaveBehavior === 'fail_throw') {
+            throw new Error('ipc_disconnected');
+          }
+          return { ok: true };
+        },
+        onDeleteAnnotation: async () => {
+          deleteCallCount += 1;
+          if (nextDeleteBehavior === 'pending_fail_throw') {
+            await new Promise((resolve) => {
+              releasePendingDelete = resolve;
+            });
+            throw new Error('delete_io_error');
+          }
+          return { ok: false, error: 'delete_rejected' };
+        }
+      }
+    );
+
+    traceCtrl.openEventDrawer('node-err-1');
+    const annSec = traceMount.querySelector('[data-om-tl-ann-sec="true"]');
+    const statusEl = traceMount.querySelector('[data-om-tl-ann-status="true"]');
+    const upBtn = traceMount.querySelector('[data-om-tl-ann-bool="true"]');
+    const downBtn = traceMount.querySelector('[data-om-tl-ann-bool="false"]');
+    const num2Btn = traceMount.querySelector('[data-om-tl-ann-num="2"]');
+    const num5Btn = traceMount.querySelector('[data-om-tl-ann-num="5"]');
+    const slowChip = traceMount.querySelector('[data-om-tl-ann-chip="slow"]');
+    const accChip = traceMount.querySelector('[data-om-tl-ann-chip="accurate"]');
+    const customIn = traceMount.querySelector('[data-om-tl-ann-custom-label="true"]');
+    const addLblBtn = traceMount.querySelector('[data-om-tl-ann-add-label="true"]');
+    const noteEl = traceMount.querySelector('[data-om-tl-ann-note="true"]');
+    const saveBtn = traceMount.querySelector('[data-om-tl-ann-save="true"]');
+    const clearBtn = traceMount.querySelector('[data-om-tl-ann-delete="true"]');
+
+    assert.equal(upBtn.classList.contains('is-active'), true);
+    assert.equal(num5Btn.classList.contains('is-active'), true);
+    assert.equal(accChip.classList.contains('is-active'), true);
+    assert.equal(noteEl.value, 'Saved trace note');
+
+    // Trigger save failure (ok: false) with pending busy check
+    num2Btn.click();
+    assert.equal(annSec.getAttribute('aria-busy'), 'true');
+    assert.equal(num2Btn.disabled, true);
+    assert.equal(upBtn.disabled, true);
+    assert.equal(slowChip.disabled, true);
+    assert.equal(customIn.disabled, true);
+    assert.equal(addLblBtn.disabled, true);
+    assert.equal(noteEl.disabled, true);
+    assert.equal(saveBtn.disabled, true);
+    assert.equal(clearBtn.disabled, true);
+    assert.equal(statusEl.textContent, langCase.saving);
+
+    // Duplicate click while busy must be ignored
+    downBtn.click();
+    slowChip.click();
+    clearBtn.click();
+    assert.equal(saveCallCount, 1);
+    assert.equal(deleteCallCount, 0);
+
+    releasePendingSave();
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Controls re-enabled & reverted to committed state
+    assert.equal(annSec.getAttribute('aria-busy'), 'false');
+    assert.equal(num2Btn.disabled, false);
+    assert.equal(saveBtn.disabled, false);
+    assert.equal(clearBtn.disabled, false);
+    assert.equal(
+      num2Btn.classList.contains('is-active'),
+      false,
+      'failed numeric toggle must revert'
+    );
+    assert.equal(
+      num5Btn.classList.contains('is-active'),
+      true,
+      'committed numeric score must stay active'
+    );
+    assert.equal(upBtn.classList.contains('is-active'), true);
+    assert.equal(statusEl.classList.contains('is-error'), true);
+    assert.ok(
+      statusEl.textContent.includes(langCase.savePrefix),
+      `expected "${langCase.savePrefix}" in "${statusEl.textContent}"`
+    );
+    assert.equal(broadcasted.length, 0, 'failed save must not broadcast ag:annotations-updated');
+
+    // Explicit unsaved note edit preserved when chip save throws
+    nextSaveBehavior = 'fail_throw';
+    noteEl.value = 'Draft note kept on error';
+    noteEl.dispatchEvent({ type: 'input' });
+    slowChip.click();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(slowChip.classList.contains('is-active'), false, 'failed chip toggle must revert');
+    assert.equal(accChip.classList.contains('is-active'), true, 'committed chip must stay active');
+    assert.equal(
+      noteEl.value,
+      'Draft note kept on error',
+      'explicit unsaved note must be preserved'
+    );
+    assert.equal(statusEl.classList.contains('is-error'), true);
+    assert.ok(statusEl.textContent.includes(langCase.savePrefix));
+
+    // Failed delete (rejected promise) keeps annotation intact, does NOT broadcast null, shows delete error
+    clearBtn.click();
+    assert.equal(annSec.getAttribute('aria-busy'), 'true');
+    assert.equal(clearBtn.disabled, true);
+    assert.equal(statusEl.textContent, langCase.clearing);
+    // Duplicate delete click ignored
+    clearBtn.click();
+    assert.equal(deleteCallCount, 1);
+
+    releasePendingDelete();
+    await new Promise((r) => setTimeout(r, 15));
+
+    assert.equal(annSec.getAttribute('aria-busy'), 'false');
+    assert.equal(clearBtn.disabled, false);
+    assert.equal(
+      upBtn.classList.contains('is-active'),
+      true,
+      'failed delete must keep thumbs active'
+    );
+    assert.equal(
+      num5Btn.classList.contains('is-active'),
+      true,
+      'failed delete must keep rating active'
+    );
+    assert.equal(
+      accChip.classList.contains('is-active'),
+      true,
+      'failed delete must keep chip active'
+    );
+    assert.equal(statusEl.classList.contains('is-error'), true);
+    assert.ok(
+      statusEl.textContent.includes(langCase.delPrefix),
+      `expected "${langCase.delPrefix}" in "${statusEl.textContent}"`
+    );
+    assert.equal(broadcasted.length, 0, 'failed delete must not broadcast null');
+
+    traceCtrl.destroy();
+  }
+});
+
+test('15. Request Ledger reverts optimistic controls on save failure, shows distinct delete-failure toast on delete error, and locks controls while busy', async () => {
+  for (const langCase of [
+    {
+      lang: 'en',
+      saveFailPrefix: 'Failed to save annotation:',
+      delFailPrefix: 'Failed to clear annotation:',
+      saving: 'Saving…',
+      deleting: 'Clearing…'
+    },
+    {
+      lang: 'zh-CN',
+      saveFailPrefix: '保存标注失败：',
+      delFailPrefix: '清除标注失败：',
+      saving: '保存中…',
+      deleting: '清除中…'
+    },
+    {
+      lang: 'zh-TW',
+      saveFailPrefix: '儲存標註失敗：',
+      delFailPrefix: '清除標註失敗：',
+      saving: '儲存中…',
+      deleting: '清除中…'
+    }
+  ]) {
+    const { doc, win } = createMockDom();
+    const mount = doc.createElement('div');
+    doc.body.appendChild(mount);
+
+    const broadcasted = [];
+    win.addEventListener('ag:annotations-updated', (ev) => broadcasted.push(ev.detail));
+
+    let saveCalls = 0;
+    let deleteCalls = 0;
+    let releaseSave = null;
+    let releaseDelete = null;
+    let saveMode = 'pending_fail_res';
+    let deleteMode = 'pending_fail_res';
+
+    const rec = {
+      callId: 'rt-err-call-1',
+      cascadeId: 'sess-rt-err',
+      stepIndex: 2,
+      sessionTitle: 'Error Handling Session',
+      model: 'claude-sonnet-4-5',
+      inputTokens: 1000,
+      outputTokens: 200,
+      totalTokens: 1200,
+      durationSec: 1.2,
+      outcomeStatus: 'final',
+      timestamp: Date.UTC(2026, 9, 7, 11, 0, 0)
+    };
+
+    const tableCtrl = requestsTable.createRequestsTable(mount, {
+      document: doc,
+      window: win,
+      lang: langCase.lang,
+      initialWidth: 1200,
+      pageSize: 10,
+      debounceMs: 0,
+      getRecords: () => [rec],
+      resolveUnifiedSpeed: (r, opts) => core.computeUnifiedDisplaySpeed(r, opts),
+      initialAnnotations: {
+        byCallKey: {
+          'rt-err-call-1': {
+            count: 1,
+            booleanValue: true,
+            numericValue: 4,
+            labels: ['helpful'],
+            note: 'Committed ledger note',
+            sentiment: 'positive'
+          }
+        }
+      },
+      onSaveAnnotation: async () => {
+        saveCalls += 1;
+        if (saveMode === 'pending_fail_res') {
+          await new Promise((resolve) => {
+            releaseSave = resolve;
+          });
+          return { ok: false, error: 'db_busy' };
+        }
+        if (saveMode === 'fail_throw') {
+          throw new Error('save_crashed');
+        }
+        return { ok: true };
+      },
+      onDeleteAnnotation: async () => {
+        deleteCalls += 1;
+        if (deleteMode === 'pending_fail_res') {
+          await new Promise((resolve) => {
+            releaseDelete = resolve;
+          });
+          return { ok: false, error: 'delete_blocked' };
+        }
+        throw new Error('delete_crashed');
+      }
+    });
+
+    // Expand row to render inline annotation panel
+    const row = tableCtrl.shadow.querySelector('.rt-row');
+    assert.ok(row);
+    row.click();
+
+    const annPanel = tableCtrl.shadow.querySelector('[data-rt-ann-panel="true"]');
+    const upBtn = tableCtrl.shadow.querySelector('[data-rt-ann-bool="true"]');
+    const downBtn = tableCtrl.shadow.querySelector('[data-rt-ann-bool="false"]');
+    const num1Btn = tableCtrl.shadow.querySelector('[data-rt-ann-num="1"]');
+    const num4Btn = tableCtrl.shadow.querySelector('[data-rt-ann-num="4"]');
+    const helpfulChip = tableCtrl.shadow.querySelector('[data-rt-ann-chip="helpful"]');
+    const slowChip = tableCtrl.shadow.querySelector('[data-rt-ann-chip="slow"]');
+    const customIn = tableCtrl.shadow.querySelector('[data-rt-ann-custom-label="true"]');
+    const addLblBtn = tableCtrl.shadow.querySelector('[data-rt-ann-add-label="true"]');
+    const noteArea = tableCtrl.shadow.querySelector('[data-rt-ann-note="true"]');
+    const saveBtn = tableCtrl.shadow.querySelector('[data-rt-ann-save="true"]');
+    const delBtn = tableCtrl.shadow.querySelector('[data-rt-ann-delete="true"]');
+
+    assert.equal(upBtn.classList.contains('is-active'), true);
+    assert.equal(num4Btn.classList.contains('is-active'), true);
+    assert.equal(helpfulChip.classList.contains('is-active'), true);
+    assert.equal(noteArea.value, 'Committed ledger note');
+
+    // Click thumbs down -> enters busy state and disables all annotation controls
+    downBtn.click();
+    assert.equal(annPanel.getAttribute('aria-busy'), 'true');
+    assert.equal(upBtn.disabled, true);
+    assert.equal(downBtn.disabled, true);
+    assert.equal(num1Btn.disabled, true);
+    assert.equal(slowChip.disabled, true);
+    assert.equal(customIn.disabled, true);
+    assert.equal(addLblBtn.disabled, true);
+    assert.equal(noteArea.disabled, true);
+    assert.equal(saveBtn.disabled, true);
+    assert.equal(delBtn.disabled, true);
+    assert.equal(saveBtn.textContent, langCase.saving);
+
+    // Duplicate clicks while pending are ignored
+    num1Btn.click();
+    delBtn.click();
+    assert.equal(saveCalls, 1);
+    assert.equal(deleteCalls, 0);
+
+    releaseSave();
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Re-enabled, reverted to committed state, and shows save-failure toast
+    assert.equal(annPanel.getAttribute('aria-busy'), 'false');
+    assert.equal(downBtn.disabled, false);
+    assert.equal(saveBtn.disabled, false);
+    assert.equal(downBtn.classList.contains('is-active'), false, 'failed thumbs down must revert');
+    assert.equal(
+      upBtn.classList.contains('is-active'),
+      true,
+      'committed thumbs up must remain active'
+    );
+    assert.equal(num4Btn.classList.contains('is-active'), true);
+    const toastAfterSaveFail = tableCtrl.shadow.querySelector('.rt-toast-bar.is-err');
+    assert.ok(toastAfterSaveFail, 'error toast must appear on save failure');
+    assert.ok(
+      toastAfterSaveFail.textContent.includes(langCase.saveFailPrefix),
+      `expected "${langCase.saveFailPrefix}" in "${toastAfterSaveFail.textContent}"`
+    );
+    assert.equal(broadcasted.length, 0);
+
+    // Explicit unsaved note edit preserved when label chip save rejects
+    saveMode = 'fail_throw';
+    noteArea.value = 'Unsaved ledger note';
+    noteArea.dispatchEvent({ type: 'input' });
+    slowChip.click();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(slowChip.classList.contains('is-active'), false, 'failed chip toggle must revert');
+    assert.equal(helpfulChip.classList.contains('is-active'), true);
+    assert.equal(noteArea.value, 'Unsaved ledger note');
+
+    // Failed delete keeps state intact, shows distinct delete-failure toast (NOT save-failure toast)
+    delBtn.click();
+    assert.equal(annPanel.getAttribute('aria-busy'), 'true');
+    assert.equal(delBtn.disabled, true);
+    assert.equal(delBtn.textContent, langCase.deleting);
+    delBtn.click();
+    assert.equal(deleteCalls, 1);
+
+    releaseDelete();
+    await new Promise((r) => setTimeout(r, 15));
+
+    assert.equal(annPanel.getAttribute('aria-busy'), 'false');
+    assert.equal(delBtn.disabled, false);
+    assert.equal(
+      upBtn.classList.contains('is-active'),
+      true,
+      'failed delete must keep thumbs active'
+    );
+    assert.equal(
+      num4Btn.classList.contains('is-active'),
+      true,
+      'failed delete must keep rating active'
+    );
+    assert.equal(
+      helpfulChip.classList.contains('is-active'),
+      true,
+      'failed delete must keep chip active'
+    );
+    const toastAfterDelFail = tableCtrl.shadow.querySelector('.rt-toast-bar.is-err');
+    assert.ok(toastAfterDelFail, 'error toast must appear on delete failure');
+    assert.ok(
+      toastAfterDelFail.textContent.includes(langCase.delFailPrefix),
+      `expected "${langCase.delFailPrefix}" in "${toastAfterDelFail.textContent}"`
+    );
+    assert.ok(
+      !toastAfterDelFail.textContent.includes(langCase.saveFailPrefix),
+      'delete failure toast must not use save failure copy'
+    );
+    assert.equal(broadcasted.length, 0, 'failed delete must not broadcast null');
+
+    tableCtrl.destroy();
+  }
+});

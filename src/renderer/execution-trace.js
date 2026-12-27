@@ -300,8 +300,12 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlAnnNotePlaceholder: __AG_TR__('添加步骤评审备注（最多 4000 字）…', '新增步驟評審備註（最多 4000 字）…', 'Add step review note (up to 4000 chars)…'),
     tlAnnSave: __AG_TR__('保存标注', '儲存標註', 'Save'),
     tlAnnClear: __AG_TR__('清除', '清除', 'Clear'),
+    tlAnnSaving: __AG_TR__('保存中…', '儲存中…', 'Saving…'),
+    tlAnnClearing: __AG_TR__('清除中…', '清除中…', 'Clearing…'),
     tlAnnSaved: __AG_TR__('已保存', '已儲存', 'Saved'),
-    tlAnnCleared: __AG_TR__('已清除', '已清除', 'Cleared')
+    tlAnnCleared: __AG_TR__('已清除', '已清除', 'Cleared'),
+    tlAnnSaveFail: __AG_TR__('保存标注失败', '儲存標註失敗', 'Failed to save annotation'),
+    tlAnnDeleteFail: __AG_TR__('清除标注失败', '清除標註失敗', 'Failed to clear annotation')
   };
   if (OM_TRACE_EXT_COPY_CACHE.size > 32) OM_TRACE_EXT_COPY_CACHE.clear();
   OM_TRACE_EXT_COPY_CACHE.set(l, out);
@@ -1729,6 +1733,7 @@ function omTraceEnsureStyles(containerEl) {
       background: rgba(148, 163, 184, 0.08); color: var(--om-text); font-size: 10.5px; cursor: pointer;
     }
     .om-tl-ann-btn:hover { background: rgba(148, 163, 184, 0.16); }
+    .om-tl-ann-btn:disabled, .om-tl-ann-chip:disabled, .om-tl-ann-input:disabled, .om-tl-ann-note:disabled { opacity: 0.55; cursor: not-allowed; }
     .om-tl-ann-btn.is-active { border-color: #60A5FA; background: rgba(96, 165, 250, 0.18); font-weight: 500; }
     .om-tl-ann-btn.is-pos.is-active { border-color: #49B49B; background: rgba(73, 180, 155, 0.18); color: #49B49B; }
     .om-tl-ann-btn.is-neg.is-active { border-color: #F87171; background: rgba(248, 113, 113, 0.18); color: #F87171; }
@@ -1748,6 +1753,7 @@ function omTraceEnsureStyles(containerEl) {
       box-sizing: border-box;
     }
     .om-tl-ann-status { font-size: 10px; color: var(--om-muted); margin-left: auto; }
+    .om-tl-ann-status.is-error { color: #F87171; }
     .om-trace-empty {
       padding: 32px 18px;
       text-align: center;
@@ -5760,18 +5766,11 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         || (typeof st.opts?.getAnnotation === 'function'
           ? st.opts.getAnnotation({ callKey: traceCallKey, cascadeId: traceCascadeId, stepIndex: traceStepIdx })
           : null);
-      let traceRecordHydrated = Boolean(existingAnn)
+      const traceRecordHydrated = Boolean(existingAnn)
         || (traceCallKey
           ? st.hydratedAnnCallKeys.has(traceCallKey)
           : Boolean(traceStepMapKey && st.hydratedAnnStepKeys.has(traceStepMapKey)));
-      const annDirty = {
-        booleanValue: false,
-        numericValue: false,
-        labels: false,
-        note: false
-      };
-      let traceCommitSeq = 0;
-      const annDraft = {
+      const initialTraceDraft = {
         booleanValue: typeof existingAnn?.booleanValue === 'boolean' ? existingAnn.booleanValue : null,
         numericValue: typeof existingAnn?.numericValue === 'number' && Number.isFinite(existingAnn.numericValue)
           ? existingAnn.numericValue
@@ -5781,6 +5780,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       };
       const annSec = mkSec(copy.tlAnnSection, traceStepIdx !== null ? `S${traceStepIdx}` : (traceCallKey ? traceCallKey.slice(0, 10) : ''));
       annSec.setAttribute('data-om-tl-ann-sec', 'true');
+      annSec.setAttribute('aria-busy', 'false');
       const annStatusEl = doc.createElement('span');
       annStatusEl.className = 'om-tl-ann-status';
       annStatusEl.setAttribute('data-om-tl-ann-status', 'true');
@@ -5789,12 +5789,12 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annScoreRow.className = 'om-tl-ann-row';
       const annUpBtn = doc.createElement('button');
       annUpBtn.type = 'button';
-      annUpBtn.className = `om-tl-ann-btn is-pos${annDraft.booleanValue === true ? ' is-active' : ''}`;
+      annUpBtn.className = `om-tl-ann-btn is-pos${initialTraceDraft.booleanValue === true ? ' is-active' : ''}`;
       annUpBtn.setAttribute('data-om-tl-ann-bool', 'true');
       annUpBtn.textContent = `👍 ${copy.tlAnnThumbsUp}`;
       const annDownBtn = doc.createElement('button');
       annDownBtn.type = 'button';
-      annDownBtn.className = `om-tl-ann-btn is-neg${annDraft.booleanValue === false ? ' is-active' : ''}`;
+      annDownBtn.className = `om-tl-ann-btn is-neg${initialTraceDraft.booleanValue === false ? ' is-active' : ''}`;
       annDownBtn.setAttribute('data-om-tl-ann-bool', 'false');
       annDownBtn.textContent = `👎 ${copy.tlAnnThumbsDown}`;
       annScoreRow.appendChild(annUpBtn);
@@ -5804,7 +5804,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       for (let n = 1; n <= 5; n += 1) {
         const nb = doc.createElement('button');
         nb.type = 'button';
-        nb.className = `om-tl-ann-btn${annDraft.numericValue === n ? ' is-active' : ''}`;
+        nb.className = `om-tl-ann-btn${initialTraceDraft.numericValue === n ? ' is-active' : ''}`;
         nb.setAttribute('data-om-tl-ann-num', String(n));
         nb.textContent = String(n);
         annNumBtns.push({ n, btn: nb });
@@ -5815,7 +5815,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       const annLabelRow = doc.createElement('div');
       annLabelRow.className = 'om-tl-ann-row';
       const defaultLabels = ['hallucination', 'wrong_tool', 'slow', 'incomplete', 'helpful', 'accurate'];
-      const labelSet = new Set([...defaultLabels, ...annDraft.labels]);
+      const labelSet = new Set([...defaultLabels, ...initialTraceDraft.labels]);
       const chipMap = new Map();
       const annCustomIn = doc.createElement('input');
       annCustomIn.type = 'text';
@@ -5829,13 +5829,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annAddLblBtn.setAttribute('data-om-tl-ann-add-label', 'true');
       annAddLblBtn.textContent = copy.tlAnnAddLabel;
 
-      const syncTraceChips = () => {
-        for (const [lbl, cbtn] of chipMap.entries()) {
-          const active = annDraft.labels.some((x) => x.toLowerCase() === lbl.toLowerCase());
-          cbtn.classList.toggle('is-active', active);
-          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        }
-      };
+      let annCtrl = null;
       const ensureTraceChip = (lbl) => {
         if (chipMap.has(lbl)) return;
         const cb = doc.createElement('button');
@@ -5844,12 +5838,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         cb.setAttribute('data-om-tl-ann-chip', lbl);
         cb.textContent = lbl;
         cb.addEventListener('click', () => {
-          const idx = annDraft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
-          if (idx >= 0) annDraft.labels.splice(idx, 1);
-          else annDraft.labels.push(lbl);
-          annDirty.labels = true;
-          syncTraceChips();
-          void commitTraceAnnotation({ mode: 'labels' });
+          if (annCtrl) void annCtrl.toggleLabel(lbl);
         });
         chipMap.set(lbl, cb);
         annLabelRow.insertBefore(cb, annCustomIn);
@@ -5857,7 +5846,6 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annLabelRow.appendChild(annCustomIn);
       annLabelRow.appendChild(annAddLblBtn);
       for (const lbl of labelSet) ensureTraceChip(lbl);
-      syncTraceChips();
       annSec.appendChild(annLabelRow);
 
       const annNoteEl = doc.createElement('textarea');
@@ -5865,10 +5853,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annNoteEl.maxLength = 4000;
       annNoteEl.setAttribute('data-om-tl-ann-note', 'true');
       annNoteEl.placeholder = copy.tlAnnNotePlaceholder;
-      annNoteEl.value = annDraft.note;
+      annNoteEl.value = initialTraceDraft.note;
       annNoteEl.addEventListener('input', () => {
-        annDirty.note = true;
-        annDraft.note = String(annNoteEl.value || '').slice(0, 4000);
+        if (annCtrl) annCtrl.setNoteDraft(annNoteEl.value);
       });
       annSec.appendChild(annNoteEl);
 
@@ -5889,76 +5876,49 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       annFootRow.appendChild(annStatusEl);
       annSec.appendChild(annFootRow);
 
-      const syncTraceAnnBtns = () => {
-        annUpBtn.classList.toggle('is-active', annDraft.booleanValue === true);
-        annDownBtn.classList.toggle('is-active', annDraft.booleanValue === false);
-        for (const item of annNumBtns) item.btn.classList.toggle('is-active', annDraft.numericValue === item.n);
-      };
-      const applyFetchedTraceSummary = (fetchedSummary) => {
-        if (!fetchedSummary || typeof fetchedSummary !== 'object') return;
-        if (!annDirty.booleanValue && typeof fetchedSummary.booleanValue === 'boolean') {
-          annDraft.booleanValue = fetchedSummary.booleanValue;
+      const syncTraceAnnUi = (snap) => {
+        const d = snap && snap.draft ? snap.draft : initialTraceDraft;
+        const busy = Boolean(snap && snap.busy);
+        const busyStr = busy ? 'true' : 'false';
+        annUpBtn.classList.toggle('is-active', d.booleanValue === true);
+        annDownBtn.classList.toggle('is-active', d.booleanValue === false);
+        for (const item of annNumBtns) {
+          item.btn.classList.toggle('is-active', d.numericValue === item.n);
         }
-        if (!annDirty.numericValue && typeof fetchedSummary.numericValue === 'number' && Number.isFinite(fetchedSummary.numericValue)) {
-          annDraft.numericValue = fetchedSummary.numericValue;
+        const activeLabels = Array.isArray(d.labels) ? d.labels : [];
+        for (const lbl of activeLabels) ensureTraceChip(lbl);
+        for (const [lbl, cbtn] of chipMap.entries()) {
+          const active = activeLabels.some((x) => x.toLowerCase() === lbl.toLowerCase());
+          cbtn.classList.toggle('is-active', active);
+          cbtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          cbtn.disabled = busy;
+          cbtn.setAttribute('aria-busy', busyStr);
         }
-        if (!annDirty.labels && Array.isArray(fetchedSummary.labels)) {
-          annDraft.labels = fetchedSummary.labels.slice();
-          for (const lbl of annDraft.labels) ensureTraceChip(lbl);
-          syncTraceChips();
+        const nextNote = String(d.note || '');
+        if (annNoteEl.value !== nextNote) {
+          annNoteEl.value = nextNote;
         }
-        if (!annDirty.note && typeof fetchedSummary.note === 'string') {
-          annDraft.note = fetchedSummary.note;
-          annNoteEl.value = fetchedSummary.note;
+        annSec.setAttribute('aria-busy', busyStr);
+        const controls = [
+          annUpBtn,
+          annDownBtn,
+          ...annNumBtns.map((item) => item.btn),
+          annCustomIn,
+          annAddLblBtn,
+          annNoteEl,
+          annSaveBtn,
+          annClearBtn
+        ];
+        for (const ctrlEl of controls) {
+          ctrlEl.disabled = busy;
+          ctrlEl.setAttribute('aria-busy', busyStr);
         }
-        syncTraceAnnBtns();
-      };
-      const fetchExistingTraceRecordAnnotation = async () => {
-        const api = st.opts?.annotationsApi;
-        if (!api || typeof api.list !== 'function') return null;
-        if (!traceCallKey && !(traceCascadeId && traceStepIdx !== null)) return null;
-        const myDrawerSeq = ++st.drawerAnnFetchSeq;
-        const query = { limit: 50 };
-        if (traceCallKey) query.callKey = traceCallKey;
-        if (traceCascadeId && traceStepIdx !== null) {
-          query.cascadeId = traceCascadeId;
-          query.stepIndex = traceStepIdx;
-        }
-        try {
-          const res = await api.list(query);
-          if (st.disposed || myDrawerSeq !== st.drawerAnnFetchSeq || !st.drawerOpen || st.selectedEventId !== ev.id) {
-            return null;
-          }
-          if (!res || res.ok === false) return null;
-          const fetchedSummary = (traceCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, traceCallKey)
-            ? res.byCallKey[traceCallKey]
-            : null)
-            || (traceStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, traceStepMapKey)
-              ? res.byUnboundCascadeStep[traceStepMapKey]
-              : null)
-            || (!traceCallKey && traceStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, traceStepMapKey)
-              ? res.byCascadeStep[traceStepMapKey]
-              : null);
-          traceRecordHydrated = true;
-          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
-          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
-          if (fetchedSummary) {
-            if (traceCallKey) {
-              st.annotationsByCallKey.set(traceCallKey, fetchedSummary);
-            } else if (traceStepMapKey) {
-              st.annotationsByUnboundStepKey.set(traceStepMapKey, fetchedSummary);
-              st.annotationsByStepKey.set(traceStepMapKey, fetchedSummary);
-            }
-            applyFetchedTraceSummary(fetchedSummary);
-          }
-          return fetchedSummary || null;
-        } catch {
-          return null;
+        if (busy) {
+          annStatusEl.classList.remove('is-error');
+          annStatusEl.textContent = snap.busyAction === 'delete' ? copy.tlAnnClearing : copy.tlAnnSaving;
         }
       };
-      if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
-        void fetchExistingTraceRecordAnnotation();
-      }
+
       const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
         const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
         if (summary) {
@@ -5990,107 +5950,340 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           }
         } catch { }
       };
-      const commitTraceAnnotation = async (editOpts = {}) => {
-        const myCommitSeq = ++traceCommitSeq;
-        const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
-        if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
-          await fetchExistingTraceRecordAnnotation();
-          if (st.disposed || myCommitSeq !== traceCommitSeq) return;
+
+      const annCtrlMod = st.opts?.annotationControllerMod
+        || (typeof globalThis !== 'undefined' && globalThis.AGAnnotationStateController)
+        || (typeof win !== 'undefined' && win && win.AGAnnotationStateController)
+        || (typeof window !== 'undefined' && window.AGAnnotationStateController)
+        || (typeof require === 'function' ? (() => { try { return require('./annotation-state-controller'); } catch { return null; } })() : null);
+
+      const createTraceAnnController = (annOpts) => {
+        if (annCtrlMod && typeof annCtrlMod.createAnnotationStateController === 'function') {
+          return annCtrlMod.createAnnotationStateController(annOpts);
         }
-        const cleanNote = String(annNoteEl.value || '').slice(0, 4000).trim();
-        if (mode === 'full' || annDirty.note) {
-          annDraft.note = cleanNote;
-        }
-        const payload = {
-          action: 'upsert',
-          callKey: traceCallKey,
-          cascadeId: traceCascadeId,
-          stepIndex: traceStepIdx,
-          configKey: 'user_feedback',
-          scoreName: 'user_feedback',
-          source: 'trace'
+        const cloneSnap = (s) => ({
+          booleanValue: typeof s?.booleanValue === 'boolean' ? s.booleanValue : null,
+          numericValue: typeof s?.numericValue === 'number' && Number.isFinite(s.numericValue) ? s.numericValue : null,
+          labels: Array.isArray(s?.labels) ? s.labels.slice() : [],
+          note: String(s?.note || '')
+        });
+        const state = {
+          committed: cloneSnap(annOpts.initialSummary),
+          draft: cloneSnap(annOpts.initialSummary),
+          dirty: { booleanValue: false, numericValue: false, labels: false, note: false },
+          hydrated: Boolean(annOpts.hydrated),
+          busy: false,
+          busyAction: null,
+          commitSeq: 0
         };
-        if (mode === 'full') {
-          payload.booleanValue = annDraft.booleanValue;
-          payload.numericValue = annDraft.numericValue;
-          payload.labels = annDraft.labels.slice();
-          payload.note = cleanNote;
-        } else {
-          if (mode === 'boolean' || annDirty.booleanValue) payload.booleanValue = annDraft.booleanValue;
-          if (mode === 'numeric' || annDirty.numericValue) payload.numericValue = annDraft.numericValue;
-          if (mode === 'labels' || annDirty.labels) payload.labels = annDraft.labels.slice();
-          if (annDirty.note) payload.note = cleanNote;
-        }
-        let res = null;
-        try {
-          if (typeof st.opts?.onSaveAnnotation === 'function') {
-            res = await st.opts.onSaveAnnotation(payload);
-          } else if (typeof st.opts?.annotationsApi?.upsert === 'function') {
-            res = await st.opts.annotationsApi.upsert(payload);
-          } else {
-            res = {
-              ok: true,
-              summary: {
-                count: 1,
-                booleanValue: annDraft.booleanValue,
-                numericValue: annDraft.numericValue,
-                labels: annDraft.labels.slice(),
-                note: annDraft.note,
-                updatedAtMs: Date.now()
-              }
-            };
+        const emitState = () => {
+          if (annOpts.isActive()) {
+            annOpts.onStateChange({
+              committed: cloneSnap(state.committed),
+              draft: cloneSnap(state.draft),
+              dirty: { ...state.dirty },
+              hydrated: state.hydrated,
+              busy: state.busy,
+              busyAction: state.busyAction
+            });
           }
-        } catch (err) {
-          res = { ok: false, error: err?.message || 'save_failed' };
-        }
-        if (st.disposed || myCommitSeq !== traceCommitSeq) return;
-        if (res && res.ok !== false) {
-          traceRecordHydrated = true;
+        };
+        const rollback = () => {
+          const keepNote = Boolean(state.dirty.note);
+          const noteVal = keepNote ? state.draft.note : state.committed.note;
+          state.draft = cloneSnap(state.committed);
+          if (keepNote) state.draft.note = noteVal;
+          state.dirty.booleanValue = false;
+          state.dirty.numericValue = false;
+          state.dirty.labels = false;
+          if (!keepNote) state.dirty.note = false;
+        };
+        const hydrate = async () => {
+          if (typeof annOpts.hydrate !== 'function') return null;
+          const fetched = await annOpts.hydrate();
+          if (!annOpts.isActive()) return null;
+          if (fetched && fetched.ok === false) return null;
+          const summary = fetched && Object.hasOwn(fetched, 'summary') ? fetched.summary : fetched;
+          state.hydrated = true;
+          if (summary && typeof summary === 'object') {
+            state.committed = cloneSnap(summary);
+            if (!state.dirty.booleanValue && typeof summary.booleanValue === 'boolean') state.draft.booleanValue = summary.booleanValue;
+            if (!state.dirty.numericValue && typeof summary.numericValue === 'number' && Number.isFinite(summary.numericValue)) state.draft.numericValue = summary.numericValue;
+            if (!state.dirty.labels && Array.isArray(summary.labels)) state.draft.labels = summary.labels.slice();
+            if (!state.dirty.note && typeof summary.note === 'string') state.draft.note = summary.note;
+          }
+          emitState();
+          return summary || null;
+        };
+        const save = async (editOpts = {}) => {
+          if (state.busy) return { ok: false, ignored: true, busy: true };
+          const mode = editOpts && editOpts.mode ? editOpts.mode : 'full';
+          const mySeq = ++state.commitSeq;
+          state.busy = true;
+          state.busyAction = 'save';
+          emitState();
+          try {
+            if (!state.hydrated && typeof annOpts.hydrate === 'function') {
+              await hydrate();
+              if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
+            }
+            const cleanNote = String(annOpts.getNoteText ? annOpts.getNoteText() : state.draft.note).slice(0, 4000).trim();
+            if (mode === 'full' || state.dirty.note) state.draft.note = cleanNote;
+            const payload = {
+              action: 'upsert',
+              callKey: annOpts.callKey,
+              cascadeId: annOpts.cascadeId,
+              stepIndex: annOpts.stepIndex,
+              configKey: 'user_feedback',
+              scoreName: 'user_feedback',
+              source: annOpts.source || 'trace'
+            };
+            if (mode === 'full') {
+              payload.booleanValue = state.draft.booleanValue;
+              payload.numericValue = state.draft.numericValue;
+              payload.labels = state.draft.labels.slice();
+              payload.note = cleanNote;
+            } else {
+              if (mode === 'boolean' || state.dirty.booleanValue) payload.booleanValue = state.draft.booleanValue;
+              if (mode === 'numeric' || state.dirty.numericValue) payload.numericValue = state.draft.numericValue;
+              if (mode === 'labels' || state.dirty.labels) payload.labels = state.draft.labels.slice();
+              if (state.dirty.note) payload.note = cleanNote;
+            }
+            const res = await annOpts.save(payload);
+            if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
+            if (res && res.ok !== false) {
+              state.hydrated = true;
+              const summary = res.summary || {
+                count: 1,
+                booleanValue: state.draft.booleanValue,
+                numericValue: state.draft.numericValue,
+                labels: state.draft.labels.slice(),
+                note: state.draft.note,
+                updatedAtMs: Date.now()
+              };
+              state.committed = cloneSnap(summary);
+              state.draft = cloneSnap(summary);
+              state.dirty = { booleanValue: false, numericValue: false, labels: false, note: false };
+              annOpts.onSaveSuccess(res, summary);
+              return { ...res, ok: true, summary };
+            }
+            rollback();
+            annOpts.onSaveError(String(res?.error || res?.message || '').trim(), res);
+            return { ok: false, error: res?.error || 'save_failed' };
+          } catch (err) {
+            if (annOpts.isActive() && mySeq === state.commitSeq) {
+              rollback();
+              annOpts.onSaveError(String(err?.message || '').trim(), err);
+            }
+            return { ok: false, error: err?.message || 'save_failed' };
+          } finally {
+            state.busy = false;
+            state.busyAction = null;
+            emitState();
+          }
+        };
+        const remove = async () => {
+          if (state.busy) return { ok: false, ignored: true, busy: true };
+          const mySeq = ++state.commitSeq;
+          state.busy = true;
+          state.busyAction = 'delete';
+          emitState();
+          try {
+            const res = await annOpts.delete({
+              action: 'delete',
+              callKey: annOpts.callKey,
+              cascadeId: annOpts.cascadeId,
+              stepIndex: annOpts.stepIndex
+            });
+            if (!annOpts.isActive() || mySeq !== state.commitSeq) return { ok: false, ignored: true };
+            if (res && res.ok !== false) {
+              state.committed = cloneSnap(null);
+              state.draft = cloneSnap(null);
+              state.dirty = { booleanValue: false, numericValue: false, labels: false, note: false };
+              annOpts.onDeleteSuccess(res);
+              return { ...res, ok: true };
+            }
+            rollback();
+            annOpts.onDeleteError(String(res?.error || res?.message || '').trim(), res);
+            return { ok: false, error: res?.error || 'delete_failed' };
+          } catch (err) {
+            if (annOpts.isActive() && mySeq === state.commitSeq) {
+              rollback();
+              annOpts.onDeleteError(String(err?.message || '').trim(), err);
+            }
+            return { ok: false, error: err?.message || 'delete_failed' };
+          } finally {
+            state.busy = false;
+            state.busyAction = null;
+            emitState();
+          }
+        };
+        return {
+          isBusy: () => state.busy,
+          hydrate,
+          setNoteDraft: (txt) => {
+            state.dirty.note = true;
+            state.draft.note = String(txt || '').slice(0, 4000);
+          },
+          toggleBoolean: (v) => {
+            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
+            state.draft.booleanValue = state.draft.booleanValue === v ? null : v;
+            state.dirty.booleanValue = true;
+            emitState();
+            return save({ mode: 'boolean' });
+          },
+          toggleNumeric: (v) => {
+            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
+            state.draft.numericValue = state.draft.numericValue === v ? null : v;
+            state.dirty.numericValue = true;
+            emitState();
+            return save({ mode: 'numeric' });
+          },
+          toggleLabel: (lbl) => {
+            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
+            const idx = state.draft.labels.findIndex((x) => x.toLowerCase() === lbl.toLowerCase());
+            if (idx >= 0) state.draft.labels.splice(idx, 1);
+            else state.draft.labels.push(lbl);
+            state.dirty.labels = true;
+            emitState();
+            return save({ mode: 'labels' });
+          },
+          addCustomLabel: (lbl) => {
+            if (state.busy) return Promise.resolve({ ok: false, ignored: true, busy: true });
+            const clean = String(lbl || '').trim().slice(0, 64);
+            if (!clean) return Promise.resolve({ ok: false, ignored: true });
+            if (!state.draft.labels.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+              state.draft.labels.push(clean);
+            }
+            state.dirty.labels = true;
+            emitState();
+            return save({ mode: 'labels' });
+          },
+          save,
+          remove
+        };
+      };
+
+      annCtrl = createTraceAnnController({
+        callKey: traceCallKey,
+        cascadeId: traceCascadeId,
+        stepIndex: traceStepIdx,
+        source: 'trace',
+        initialSummary: existingAnn,
+        hydrated: traceRecordHydrated,
+        isActive: () => !st.disposed && st.drawerOpen && st.selectedEventId === ev.id,
+        getNoteText: () => annNoteEl.value,
+        hydrate: async () => {
+          const api = st.opts?.annotationsApi;
+          if (!api || typeof api.list !== 'function') return null;
+          if (!traceCallKey && !(traceCascadeId && traceStepIdx !== null)) return null;
+          const myDrawerSeq = ++st.drawerAnnFetchSeq;
+          const query = { limit: 50 };
+          if (traceCallKey) query.callKey = traceCallKey;
+          if (traceCascadeId && traceStepIdx !== null) {
+            query.cascadeId = traceCascadeId;
+            query.stepIndex = traceStepIdx;
+          }
+          const res = await api.list(query);
+          if (st.disposed || myDrawerSeq !== st.drawerAnnFetchSeq || !st.drawerOpen || st.selectedEventId !== ev.id) {
+            return { ok: false };
+          }
+          if (!res || res.ok === false) return { ok: false };
+          const fetchedSummary = (traceCallKey && res.byCallKey && Object.hasOwn(res.byCallKey, traceCallKey)
+            ? res.byCallKey[traceCallKey]
+            : null)
+            || (traceStepMapKey && res.byUnboundCascadeStep && Object.hasOwn(res.byUnboundCascadeStep, traceStepMapKey)
+              ? res.byUnboundCascadeStep[traceStepMapKey]
+              : null)
+            || (!traceCallKey && traceStepMapKey && res.byCascadeStep && Object.hasOwn(res.byCascadeStep, traceStepMapKey)
+              ? res.byCascadeStep[traceStepMapKey]
+              : null);
           if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
           if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
-          const summary = res.summary || {
-            count: 1,
-            booleanValue: annDraft.booleanValue,
-            numericValue: annDraft.numericValue,
-            labels: annDraft.labels.slice(),
-            note: annDraft.note,
-            updatedAtMs: Date.now()
+          if (fetchedSummary) {
+            if (traceCallKey) {
+              st.annotationsByCallKey.set(traceCallKey, fetchedSummary);
+            } else if (traceStepMapKey) {
+              st.annotationsByUnboundStepKey.set(traceStepMapKey, fetchedSummary);
+              st.annotationsByStepKey.set(traceStepMapKey, fetchedSummary);
+            }
+          }
+          return { summary: fetchedSummary || null };
+        },
+        save: async (payload) => {
+          if (typeof st.opts?.onSaveAnnotation === 'function') {
+            return st.opts.onSaveAnnotation(payload);
+          }
+          if (typeof st.opts?.annotationsApi?.upsert === 'function') {
+            return st.opts.annotationsApi.upsert(payload);
+          }
+          return {
+            ok: true,
+            summary: {
+              count: 1,
+              booleanValue: payload.booleanValue ?? null,
+              numericValue: payload.numericValue ?? null,
+              labels: Array.isArray(payload.labels) ? payload.labels.slice() : [],
+              note: String(payload.note || ''),
+              updatedAtMs: Date.now()
+            }
           };
+        },
+        delete: async (delPayload) => {
+          if (typeof st.opts?.onDeleteAnnotation === 'function') {
+            return st.opts.onDeleteAnnotation(delPayload);
+          }
+          if (typeof st.opts?.annotationsApi?.delete === 'function') {
+            return st.opts.annotationsApi.delete(delPayload);
+          }
+          return { ok: true, deleted: 1 };
+        },
+        onStateChange: syncTraceAnnUi,
+        onSaveSuccess: (res, summary) => {
+          if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
+          if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
           broadcastTraceAnn(summary, res?.annotation?.callKey || '');
+          annStatusEl.classList.remove('is-error');
           annStatusEl.textContent = copy.tlAnnSaved;
+        },
+        onSaveError: (errMsg) => {
+          annStatusEl.classList.add('is-error');
+          annStatusEl.textContent = errMsg ? `${copy.tlAnnSaveFail}: ${errMsg}` : copy.tlAnnSaveFail;
+        },
+        onDeleteSuccess: () => {
+          broadcastTraceAnn(null);
+          annStatusEl.classList.remove('is-error');
+          annStatusEl.textContent = copy.tlAnnCleared;
+        },
+        onDeleteError: (errMsg) => {
+          annStatusEl.classList.add('is-error');
+          annStatusEl.textContent = errMsg ? `${copy.tlAnnDeleteFail}: ${errMsg}` : copy.tlAnnDeleteFail;
         }
-      };
+      });
+
+      syncTraceAnnUi({ draft: initialTraceDraft, busy: false, busyAction: null });
+      if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
+        void annCtrl.hydrate();
+      }
+
       annUpBtn.addEventListener('click', () => {
-        annDraft.booleanValue = annDraft.booleanValue === true ? null : true;
-        annDirty.booleanValue = true;
-        syncTraceAnnBtns();
-        void commitTraceAnnotation({ mode: 'boolean' });
+        void annCtrl.toggleBoolean(true);
       });
       annDownBtn.addEventListener('click', () => {
-        annDraft.booleanValue = annDraft.booleanValue === false ? null : false;
-        annDirty.booleanValue = true;
-        syncTraceAnnBtns();
-        void commitTraceAnnotation({ mode: 'boolean' });
+        void annCtrl.toggleBoolean(false);
       });
       for (const item of annNumBtns) {
         item.btn.addEventListener('click', () => {
-          annDraft.numericValue = annDraft.numericValue === item.n ? null : item.n;
-          annDirty.numericValue = true;
-          syncTraceAnnBtns();
-          void commitTraceAnnotation({ mode: 'numeric' });
+          void annCtrl.toggleNumeric(item.n);
         });
       }
       const addCustomTraceLabel = () => {
+        if (annCtrl.isBusy()) return;
         const val = String(annCustomIn.value || '').trim().slice(0, 64);
         if (!val) return;
-        if (!annDraft.labels.some((x) => x.toLowerCase() === val.toLowerCase())) {
-          annDraft.labels.push(val);
-        }
-        annDirty.labels = true;
         ensureTraceChip(val);
         annCustomIn.value = '';
-        syncTraceChips();
-        void commitTraceAnnotation({ mode: 'labels' });
+        void annCtrl.addCustomLabel(val);
       };
       annAddLblBtn.addEventListener('click', addCustomTraceLabel);
       annCustomIn.addEventListener('keydown', (e) => {
@@ -6099,32 +6292,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           addCustomTraceLabel();
         }
       });
-      annSaveBtn.addEventListener('click', () => { void commitTraceAnnotation({ mode: 'full' }); });
-      annClearBtn.addEventListener('click', async () => {
-        const delPayload = {
-          action: 'delete',
-          callKey: traceCallKey,
-          cascadeId: traceCascadeId,
-          stepIndex: traceStepIdx
-        };
-        try {
-          if (typeof st.opts?.onDeleteAnnotation === 'function') {
-            await st.opts.onDeleteAnnotation(delPayload);
-          } else if (typeof st.opts?.annotationsApi?.delete === 'function') {
-            await st.opts.annotationsApi.delete(delPayload);
-          }
-        } catch { }
-        if (st.disposed) return;
-        annDraft.booleanValue = null;
-        annDraft.numericValue = null;
-        annDraft.labels = [];
-        annDraft.note = '';
-        annNoteEl.value = '';
-        syncTraceAnnBtns();
-        syncTraceChips();
-        broadcastTraceAnn(null);
-        annStatusEl.textContent = copy.tlAnnCleared;
-      });
+      annSaveBtn.addEventListener('click', () => { void annCtrl.save({ mode: 'full' }); });
+      annClearBtn.addEventListener('click', () => { void annCtrl.remove(); });
       frag.appendChild(annSec);
 
       const actWrap = doc.createElement('div');
