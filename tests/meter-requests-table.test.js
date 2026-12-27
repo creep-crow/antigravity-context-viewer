@@ -1431,3 +1431,68 @@ test('update({ accountScope, lang }) refreshes rendered language immediately whi
   assert.match(summaryEl.textContent, /1 条请求/);
   t.destroy();
 });
+
+test('standalone RequestsTable: today dropdown option, inline fallback i18n, chip label, and local-midnight filter', () => {
+  const { doc, win } = createMockDom();
+  assert.equal(win.__AG_T_FOR_LANG__, undefined);
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+  const records = [
+    {
+      callId: 'req-yesterday',
+      cascadeId: 'sess-old',
+      timestamp: midnight - 60 * 1000,
+      source: 'desktop',
+      modelKey: 'claude-sonnet-4',
+      inputTokens: 100,
+      outputTokens: 50,
+      status: 'final',
+      outcomeStatus: 'success'
+    },
+    {
+      callId: 'req-today',
+      cascadeId: 'sess-new',
+      timestamp: midnight + 60 * 1000,
+      source: 'desktop',
+      modelKey: 'claude-sonnet-4',
+      inputTokens: 200,
+      outputTokens: 80,
+      status: 'final',
+      outcomeStatus: 'success'
+    }
+  ];
+
+  const t = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    getRecords: () => records
+  });
+
+  const dateSelect = t.shadow.querySelector('[data-rt-filter-date="true"]');
+  assert.ok(dateSelect, 'date preset select should exist');
+  const todayOpt = dateSelect.children.find((opt) => opt.value === 'today');
+  assert.ok(todayOpt, 'DATE_PRESET_OPTS should include today option');
+  assert.equal(todayOpt.textContent, 'Today');
+  assert.notEqual(todayOpt.textContent, 'reqTable.filterDateToday');
+
+  dateSelect.value = 'today';
+  dateSelect.dispatchEvent({ type: 'change', target: dateSelect });
+
+  const chipsEl = t.shadow.querySelector('[data-rt-filter-chips="true"]');
+  assert.ok(chipsEl, 'filter chips container should exist');
+  assert.match(chipsEl.textContent, /Today/);
+  assert.doesNotMatch(chipsEl.textContent, /reqTable\.filterDateToday/);
+  assert.equal(t.shadow.querySelectorAll('tr.rt-row').length, 1);
+
+  t.setLang('zh-CN');
+  assert.equal(todayOpt.textContent, '今天');
+  assert.match(chipsEl.textContent, /今天/);
+
+  t.destroy();
+});

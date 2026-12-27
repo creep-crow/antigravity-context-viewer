@@ -216,13 +216,13 @@
       return spec.parseNonNegInt(val);
     }
     if (typeof val === 'number') {
-      return Number.isInteger(val) && val >= 0 ? val : null;
+      return Number.isSafeInteger(val) && val >= 0 ? val : null;
     }
     if (typeof val === 'string') {
       const trimmed = val.trim();
-      if (!trimmed) return null;
+      if (!/^\d+$/.test(trimmed)) return null;
       const n = Number(trimmed);
-      return Number.isInteger(n) && n >= 0 ? n : null;
+      return Number.isSafeInteger(n) && n >= 0 ? n : null;
     }
     return null;
   }
@@ -318,6 +318,20 @@
     return `$${n.toFixed(4)}`;
   }
 
+  function extractTextFromStepParts(parts) {
+    if (!Array.isArray(parts)) return '';
+    const out = [];
+    for (const p of parts) {
+      if (!p) continue;
+      if (typeof p === 'string' && p.trim()) {
+        out.push(p);
+      } else if (typeof p === 'object' && typeof p.text === 'string' && p.text.trim() && !p.thought) {
+        out.push(p.text);
+      }
+    }
+    return out.join('\n').trim();
+  }
+
   function hydrateReplayPayloadFromData({ timeline = null, turnState = null, request = {}, stepIndex = null } = {}) {
     const maxStep = parseNonNegInt(stepIndex) ?? parseNonNegInt(request?.stepIndex);
 
@@ -336,6 +350,32 @@
       if (typeof c === 'string' && c.trim()) {
         systemInstruction = c.trim();
         break;
+      }
+      if (c && typeof c === 'object' && Array.isArray(c.parts)) {
+        const joined = extractTextFromStepParts(c.parts);
+        if (joined) {
+          systemInstruction = joined;
+          break;
+        }
+      }
+    }
+    if (!systemInstruction) {
+      const sysSteps = Array.isArray(turnState?.steps)
+        ? turnState.steps
+        : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
+      for (const st of sysSteps) {
+        const sys = st?.systemPrompt || st?.systemInstruction || st?.metadata?.systemPrompt;
+        if (typeof sys === 'string' && sys.trim()) {
+          systemInstruction = sys.trim();
+          break;
+        }
+        if (sys && typeof sys === 'object' && Array.isArray(sys.parts)) {
+          const joined = extractTextFromStepParts(sys.parts);
+          if (joined) {
+            systemInstruction = joined;
+            break;
+          }
+        }
       }
     }
 
@@ -387,6 +427,7 @@
         const userText =
           (typeof st.userInput?.userResponse === 'string' ? st.userInput.userResponse : '') ||
           (typeof st.userInput?.text === 'string' ? st.userInput.text : '') ||
+          extractTextFromStepParts(st.userInput?.items) ||
           (st.role === 'user' && typeof st.text === 'string' ? st.text : '');
         if (userText && userText.trim()) {
           messages.push({ role: 'user', text: userText.trim() });
@@ -433,10 +474,7 @@
     const metadataOnly = messages.length === 0;
     const finalMessages = metadataOnly ? [{ role: 'user', text: '' }] : messages;
 
-    const baseline = normalizeReplayBaseline({
-      ...(request && typeof request === 'object' ? request : {}),
-      stepIndex: maxStep
-    });
+    const baseline = normalizeReplayBaseline(request);
 
     return {
       systemInstruction,
@@ -1391,13 +1429,18 @@
       }
     }
 
+    let openSeq = 0;
+    const isCurrentOpen = (seq) => seq === openSeq && state.open && !state.disposed;
+
     async function close() {
+      openSeq += 1;
       if (!state.open) return;
+      state.open = false;
+      state.loadingContext = false;
+      backdrop.hidden = true;
       if (state.running || state.activeReplayId) {
         await abortActiveReplay();
       }
-      state.open = false;
-      backdrop.hidden = true;
     }
 
     closeBtn.addEventListener('click', () => { void close(); });
@@ -1417,8 +1460,11 @@
     }
 
     async function open(openOpts = {}) {
+      if (state.disposed) return;
+      const seq = ++openSeq;
       if (state.running || state.activeReplayId) {
         await abortActiveReplay();
+        if (seq !== openSeq || state.disposed) return;
       }
       state.open = true;
       state.lang = openOpts.lang || state.lang;
@@ -1445,6 +1491,7 @@
           typeof options.listModels === 'function' ? Promise.resolve(options.listModels()).catch(() => ({ ok: false, models: [] })) : Promise.resolve({ ok: true, models: [] }),
           typeof openOpts.hydrate === 'function' ? Promise.resolve(openOpts.hydrate()).catch(() => null) : Promise.resolve(openOpts.hydrated || null)
         ]);
+        if (!isCurrentOpen(seq)) return;
         const list = Array.isArray(modelsRes?.models) ? modelsRes.models : (Array.isArray(modelsRes) ? modelsRes : []);
         state.models = list;
         if (hydrated && typeof hydrated === 'object') {
@@ -1467,13 +1514,18 @@
         );
         state.selectedModel = matched ? matched.slug : (list[0]?.slug || '');
       } finally {
-        state.loadingContext = false;
-        render();
+        if (isCurrentOpen(seq)) {
+          state.loadingContext = false;
+          render();
+        }
       }
     }
 
     function dispose() {
+      openSeq += 1;
       state.disposed = true;
+      state.open = false;
+      state.loadingContext = false;
       if (state.running || state.activeReplayId) {
         void abortActiveReplay();
       }
