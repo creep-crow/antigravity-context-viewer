@@ -1828,9 +1828,10 @@
       annotationVersion += 1;
     }
 
-    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary) {
+    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary, opts = null) {
       const ck = String(callKey || '').trim();
       const sk = makeAnnStepKey(cascadeId, stepIndex);
+      const clearStep = Boolean(opts && opts.clearStep === true);
       const effectiveSummary = hasAnnSummaryContent(summary) ? summary : null;
       if (effectiveSummary) {
         if (ck) {
@@ -1845,21 +1846,30 @@
         } else if (sk) {
           annotationByUnboundStepKey.delete(sk);
           annotationByStepKey.delete(sk);
-          const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
-          const targetStepNum = stepIndex != null && Number.isFinite(Number(stepIndex))
-            ? Math.floor(Number(stepIndex))
-            : null;
-          if (targetCascadeLower && targetStepNum !== null) {
-            for (const [cachedCk, cachedSummary] of Array.from(annotationByCallKey.entries())) {
-              const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
-              if (
-                anns.some(
-                  (a) =>
-                    String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower
-                    && Number(a?.stepIndex) === targetStepNum
-                )
-              ) {
-                annotationByCallKey.delete(cachedCk);
+          if (clearStep) {
+            const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
+            const hasValidTargetStep =
+              (typeof stepIndex === 'number' || (typeof stepIndex === 'string' && stepIndex.trim() !== ''))
+              && Number.isFinite(Number(stepIndex));
+            const targetStepNum = hasValidTargetStep ? Math.floor(Number(stepIndex)) : null;
+            if (targetCascadeLower && targetStepNum !== null) {
+              for (const [cachedCk, cachedSummary] of Array.from(annotationByCallKey.entries())) {
+                const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+                if (
+                  anns.some((a) => {
+                    const rawStep = a?.stepIndex;
+                    const hasValidStep =
+                      (typeof rawStep === 'number' || (typeof rawStep === 'string' && rawStep.trim() !== ''))
+                      && Number.isFinite(Number(rawStep));
+                    return (
+                      String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower
+                      && hasValidStep
+                      && Math.floor(Number(rawStep)) === targetStepNum
+                    );
+                  })
+                ) {
+                  annotationByCallKey.delete(cachedCk);
+                }
               }
             }
           }
@@ -1995,7 +2005,9 @@
           render({ force: true, preserveScroll: true });
         }
       } else if (d && (d.callKey || d.cascadeId)) {
-        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null);
+        setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null, {
+          clearStep: d.clearStep === true
+        });
         if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
           void runRemoteQuery();
         } else {
@@ -3792,14 +3804,19 @@
             showToast('err', rtT('reqTable.annSaveFail', { err: errMsg || rtT('common.unknownError') }));
           },
           onDeleteSuccess: () => {
-            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null);
-            broadcastAnnotationsUpdated({
+            const clearStep = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null, { clearStep });
+            const detail = {
               sourceId: hostEl,
               callKey: targetCallKey,
               cascadeId: targetCascadeId,
               stepIndex: targetStepIndex,
               summary: null
-            });
+            };
+            if (clearStep) {
+              detail.clearStep = true;
+            }
+            broadcastAnnotationsUpdated(detail);
             showToast('ok', rtT('reqTable.annDeleted'));
             if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
               void runRemoteQuery();

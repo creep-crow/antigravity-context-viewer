@@ -5665,16 +5665,25 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
 
   function evictTraceStepBoundCallSummaries(cascadeId, stepIdx) {
     const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
-    if (!targetCascadeLower || stepIdx === null || !Number.isFinite(Number(stepIdx))) return;
+    const hasValidTargetStep =
+      (typeof stepIdx === 'number' || (typeof stepIdx === 'string' && stepIdx.trim() !== ''))
+      && Number.isFinite(Number(stepIdx));
+    if (!targetCascadeLower || !hasValidTargetStep) return;
     const targetStepNum = Math.floor(Number(stepIdx));
     for (const [ck, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
       const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
       if (
-        anns.some(
-          (a) =>
+        anns.some((a) => {
+          const rawStep = a?.stepIndex;
+          const hasValidStep =
+            (typeof rawStep === 'number' || (typeof rawStep === 'string' && rawStep.trim() !== ''))
+            && Number.isFinite(Number(rawStep));
+          return (
             String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower
-            && Number(a?.stepIndex) === targetStepNum
-        )
+            && hasValidStep
+            && Math.floor(Number(rawStep)) === targetStepNum
+          );
+        })
       ) {
         st.annotationsByCallKey.delete(ck);
       }
@@ -5958,8 +5967,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         }
       };
 
-      const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
+      const broadcastTraceAnn = (summary, resolvedCallKey = '', opts = null) => {
         const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
+        const clearStep = Boolean(opts && opts.clearStep === true);
         const effectiveSummary = omTraceHasAnnSummaryContent(summary) ? summary : null;
         if (effectiveSummary) {
           if (effectiveCallKey) {
@@ -5974,20 +5984,24 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           } else if (traceStepMapKey) {
             st.annotationsByUnboundStepKey.delete(traceStepMapKey);
             st.annotationsByStepKey.delete(traceStepMapKey);
-            evictTraceStepBoundCallSummaries(traceCascadeId, traceStepIdx);
+            if (clearStep) {
+              evictTraceStepBoundCallSummaries(traceCascadeId, traceStepIdx);
+            }
           }
         }
         try {
           if (win && typeof win.dispatchEvent === 'function' && typeof win.CustomEvent === 'function') {
-            win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', {
-              detail: {
-                sourceId: containerEl,
-                callKey: effectiveCallKey,
-                cascadeId: traceCascadeId,
-                stepIndex: traceStepIdx,
-                summary: effectiveSummary
-              }
-            }));
+            const detail = {
+              sourceId: containerEl,
+              callKey: effectiveCallKey,
+              cascadeId: traceCascadeId,
+              stepIndex: traceStepIdx,
+              summary: effectiveSummary
+            };
+            if (clearStep) {
+              detail.clearStep = true;
+            }
+            win.dispatchEvent(new win.CustomEvent('ag:annotations-updated', { detail }));
           }
         } catch { }
       };
@@ -6097,7 +6111,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
             annStatusEl.textContent = errMsg ? `${copy.tlAnnSaveFail}: ${errMsg}` : copy.tlAnnSaveFail;
           },
           onDeleteSuccess: () => {
-            broadcastTraceAnn(null);
+            const isStepWideClear = !traceCallKey && Boolean(traceCascadeId && traceStepIdx !== null);
+            broadcastTraceAnn(null, '', { clearStep: isStepWideClear });
             annStatusEl.classList.remove('is-error', 'is-err');
             annStatusEl.removeAttribute('data-om-tl-ann-error');
             annStatusEl.textContent = copy.tlAnnCleared;
@@ -6115,7 +6130,6 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       if (annCtrl && !traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
         void annCtrl.hydrate();
       }
-
       annUpBtn.addEventListener('click', () => {
         if (annCtrl) void annCtrl.toggleBoolean(true);
       });
@@ -7443,7 +7457,9 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         } else if (sk) {
           st.annotationsByUnboundStepKey.delete(sk);
           st.annotationsByStepKey.delete(sk);
-          evictTraceStepBoundCallSummaries(cid, d.stepIndex);
+          if (d.clearStep === true) {
+            evictTraceStepBoundCallSummaries(cid, d.stepIndex);
+          }
         }
       }
     }
