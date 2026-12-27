@@ -205,8 +205,121 @@
   }
 
   function fmtTokPair(inp, outp) {
-    if (inp == null && outp == null) return '—';
-    return `${fmtInt(inp ?? 0)} / ${fmtInt(outp ?? 0)}`;
+    const inpStr = fmtInt(inp);
+    const outpStr = fmtInt(outp);
+    if (inpStr === '—' && outpStr === '—') return '—';
+    return `${inpStr} / ${outpStr}`;
+  }
+
+  function resolveReplayMetricsSpec() {
+    if (globalObj && globalObj.__AGMetricsSpec) return globalObj.__AGMetricsSpec;
+    if (typeof globalThis !== 'undefined' && globalThis.__AGMetricsSpec) return globalThis.__AGMetricsSpec;
+    if (typeof require === 'function') {
+      try {
+        return require('../../lib/meter-metrics-spec');
+      } catch {}
+    }
+    return null;
+  }
+
+  function parseNonNegInt(val) {
+    const spec = resolveReplayMetricsSpec();
+    if (spec && typeof spec.parseNonNegInt === 'function') {
+      return spec.parseNonNegInt(val);
+    }
+    if (typeof val === 'number') {
+      return Number.isSafeInteger(val) && val >= 0 ? val : null;
+    }
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (!/^\d+$/.test(trimmed)) return null;
+      const n = Number(trimmed);
+      return Number.isSafeInteger(n) && n >= 0 ? n : null;
+    }
+    return null;
+  }
+
+  function normalizeReplayBaseline(request = {}) {
+    const spec = resolveReplayMetricsSpec();
+    if (spec && typeof spec.normalizeReplayBaselineMetrics === 'function') {
+      return spec.normalizeReplayBaselineMetrics(request);
+    }
+    // Minimal pass-through fallback for isolated VM sandboxes without __AGMetricsSpec;
+    // bundled renderer and Node runtimes always delegate to lib/meter-metrics-spec.js.
+    const src = request && typeof request === 'object' ? request : {};
+    const toNum = (v) => {
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const ttftSec = toNum(src.ttftSec);
+    const durationSec = toNum(src.durationSec);
+    const inputTokens = toNum(src.inputTokens);
+    const outputTokens = toNum(src.outputTokens);
+    const cacheReadTokens = toNum(src.cacheReadTokens);
+    const cacheWriteTokens = toNum(src.cacheWriteTokens);
+    const hasAnyToken =
+      inputTokens !== null ||
+      outputTokens !== null ||
+      cacheReadTokens !== null ||
+      cacheWriteTokens !== null;
+    const explicitTotal = toNum(src.totalTokens);
+    return {
+      model: String(src.model || src.modelExactId || '').trim(),
+      modelLabel: String(src.modelLabel || src.model || '').trim(),
+      ttftMs: toNum(src.ttftMs) ?? (ttftSec !== null ? Math.round(ttftSec * 1000) : null),
+      durationMs: toNum(src.durationMs) ?? (durationSec !== null ? Math.round(durationSec * 1000) : null),
+      inputTokens: inputTokens !== null ? Math.round(inputTokens) : null,
+      outputTokens: outputTokens !== null ? Math.round(outputTokens) : null,
+      cacheReadTokens: cacheReadTokens !== null ? Math.round(cacheReadTokens) : null,
+      cacheWriteTokens: cacheWriteTokens !== null ? Math.round(cacheWriteTokens) : null,
+      totalTokens: hasAnyToken
+        ? Math.round(inputTokens ?? 0) +
+          Math.round(cacheReadTokens ?? 0) +
+          Math.round(cacheWriteTokens ?? 0) +
+          Math.round(outputTokens ?? 0)
+        : (explicitTotal !== null ? Math.round(explicitTotal) : null),
+      costUsd: toNum(src.costUsd ?? src.costUSD ?? src.estimatedCostUsd),
+      status: String(src.status || '').trim(),
+      error: src.error ? String(src.error) : '',
+      callId: String(src.callId || '').trim(),
+      cascadeId: String(src.cascadeId || '').trim(),
+      stepIndex: parseNonNegInt(src.stepIndex)
+    };
+  }
+
+  function mergeReplayBaseline(initialBaseline, hydratedBaseline) {
+    const spec = resolveReplayMetricsSpec();
+    if (spec && typeof spec.mergeReplayBaselineMetrics === 'function') {
+      return spec.mergeReplayBaselineMetrics(initialBaseline, hydratedBaseline);
+    }
+    const base = normalizeReplayBaseline(initialBaseline);
+    const hyd = normalizeReplayBaseline(hydratedBaseline);
+    const inputTokens = base.inputTokens !== null ? base.inputTokens : hyd.inputTokens;
+    const outputTokens = base.outputTokens !== null ? base.outputTokens : hyd.outputTokens;
+    const cacheReadTokens = base.cacheReadTokens !== null ? base.cacheReadTokens : hyd.cacheReadTokens;
+    const cacheWriteTokens = base.cacheWriteTokens !== null ? base.cacheWriteTokens : hyd.cacheWriteTokens;
+    const hasAnyToken = inputTokens !== null || outputTokens !== null || cacheReadTokens !== null || cacheWriteTokens !== null;
+    const totalTokens = hasAnyToken
+      ? (inputTokens ?? 0) + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0) + (outputTokens ?? 0)
+      : (base.totalTokens !== null ? base.totalTokens : hyd.totalTokens);
+    return {
+      model: base.model || hyd.model,
+      modelLabel: base.modelLabel || hyd.modelLabel,
+      ttftMs: base.ttftMs !== null ? base.ttftMs : hyd.ttftMs,
+      durationMs: base.durationMs !== null ? base.durationMs : hyd.durationMs,
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheWriteTokens,
+      totalTokens,
+      costUsd: base.costUsd !== null ? base.costUsd : hyd.costUsd,
+      status: base.status || hyd.status,
+      error: base.error || hyd.error,
+      callId: base.callId || hyd.callId,
+      cascadeId: base.cascadeId || hyd.cascadeId,
+      stepIndex: base.stepIndex !== null ? base.stepIndex : hyd.stepIndex
+    };
   }
 
   function fmtUsd(v) {
@@ -217,10 +330,22 @@
     return `$${n.toFixed(4)}`;
   }
 
+  function extractTextFromStepParts(parts) {
+    if (!Array.isArray(parts)) return '';
+    const out = [];
+    for (const p of parts) {
+      if (!p) continue;
+      if (typeof p === 'string' && p.trim()) {
+        out.push(p);
+      } else if (typeof p === 'object' && typeof p.text === 'string' && p.text.trim() && !p.thought) {
+        out.push(p.text);
+      }
+    }
+    return out.join('\n').trim();
+  }
+
   function hydrateReplayPayloadFromData({ timeline = null, turnState = null, request = {}, stepIndex = null } = {}) {
-    const maxStep = stepIndex !== null && stepIndex !== undefined && Number.isInteger(Number(stepIndex))
-      ? Number(stepIndex)
-      : (Number.isInteger(Number(request?.stepIndex)) ? Number(request.stepIndex) : null);
+    const maxStep = parseNonNegInt(stepIndex) ?? parseNonNegInt(request?.stepIndex);
 
     let systemInstruction = '';
     const sysCandidates = [
@@ -237,6 +362,32 @@
       if (typeof c === 'string' && c.trim()) {
         systemInstruction = c.trim();
         break;
+      }
+      if (c && typeof c === 'object' && Array.isArray(c.parts)) {
+        const joined = extractTextFromStepParts(c.parts);
+        if (joined) {
+          systemInstruction = joined;
+          break;
+        }
+      }
+    }
+    if (!systemInstruction) {
+      const sysSteps = Array.isArray(turnState?.steps)
+        ? turnState.steps
+        : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
+      for (const st of sysSteps) {
+        const sys = st?.systemPrompt || st?.systemInstruction || st?.metadata?.systemPrompt;
+        if (typeof sys === 'string' && sys.trim()) {
+          systemInstruction = sys.trim();
+          break;
+        }
+        if (sys && typeof sys === 'object' && Array.isArray(sys.parts)) {
+          const joined = extractTextFromStepParts(sys.parts);
+          if (joined) {
+            systemInstruction = joined;
+            break;
+          }
+        }
       }
     }
 
@@ -279,15 +430,16 @@
       const rawSteps = Array.isArray(turnState?.steps)
         ? turnState.steps
         : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
-      const stepOffset = Number.isInteger(Number(turnState?.stepOffset)) ? Number(turnState.stepOffset) : 0;
+      const stepOffset = parseNonNegInt(turnState?.stepOffset) ?? 0;
       for (let i = 0; i < rawSteps.length; i += 1) {
         const st = rawSteps[i];
         if (!st || typeof st !== 'object') continue;
-        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : (stepOffset + i);
+        const idx = parseNonNegInt(st.stepIndex) ?? (stepOffset + i);
         if (maxStep !== null && idx > maxStep) break;
         const userText =
           (typeof st.userInput?.userResponse === 'string' ? st.userInput.userResponse : '') ||
           (typeof st.userInput?.text === 'string' ? st.userInput.text : '') ||
+          extractTextFromStepParts(st.userInput?.items) ||
           (st.role === 'user' && typeof st.text === 'string' ? st.text : '');
         if (userText && userText.trim()) {
           messages.push({ role: 'user', text: userText.trim() });
@@ -308,7 +460,7 @@
     if (!messages.length && Array.isArray(timeline?.recentConversationTurns)) {
       for (const tr of timeline.recentConversationTurns) {
         if (!tr || typeof tr !== 'object') continue;
-        const tStep = Number.isInteger(Number(tr.stepIndex)) ? Number(tr.stepIndex) : null;
+        const tStep = parseNonNegInt(tr.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
         if (maxStep !== null && tStep !== null && tStep === maxStep && role === 'assistant') continue;
@@ -320,7 +472,7 @@
     if (!messages.length && Array.isArray(timeline?.turns)) {
       for (const t of timeline.turns) {
         if (!t || typeof t !== 'object') continue;
-        const tStep = Number.isInteger(Number(t.stepIndex)) ? Number(t.stepIndex) : null;
+        const tStep = parseNonNegInt(t.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const prompt = String(t.fullText || t.userPrompt || t.prompt || t.preview || '').trim();
         if (prompt) messages.push({ role: 'user', text: prompt });
@@ -334,13 +486,7 @@
     const metadataOnly = messages.length === 0;
     const finalMessages = metadataOnly ? [{ role: 'user', text: '' }] : messages;
 
-    const toNum = (v) => {
-      if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
-      const n = Number(v);
-      return Number.isFinite(n) && n >= 0 ? n : null;
-    };
-    const ttftSec = toNum(request?.ttftSec);
-    const durationSec = toNum(request?.durationSec);
+    const baseline = normalizeReplayBaseline(request);
 
     return {
       systemInstruction,
@@ -348,19 +494,7 @@
       tools,
       metadataOnly,
       stepIndex: maxStep,
-      baseline: {
-        model: String(request?.model || request?.modelExactId || '').trim(),
-        modelLabel: String(request?.modelLabel || request?.model || '').trim(),
-        ttftMs: toNum(request?.ttftMs) ?? (ttftSec !== null ? Math.round(ttftSec * 1000) : null),
-        durationMs: toNum(request?.durationMs) ?? (durationSec !== null ? Math.round(durationSec * 1000) : null),
-        inputTokens: toNum(request?.inputTokens ?? request?.promptTokens),
-        outputTokens: toNum(request?.outputTokens ?? request?.completionTokens),
-        cacheReadTokens: toNum(request?.cacheReadTokens ?? request?.cacheTokens),
-        costUsd: toNum(request?.costUsd ?? request?.estimatedCostUsd ?? request?.costUSD),
-        callId: String(request?.callId || '').trim(),
-        cascadeId: String(request?.cascadeId || '').trim(),
-        stepIndex: maxStep
-      }
+      baseline
     };
   }
 
@@ -1529,6 +1663,8 @@
       }
     }
 
+    const isCurrentOpen = (seq) => seq === openSeq && state.open && !state.disposed;
+
     async function close() {
       openSeq += 1;
       if (!state.open) return;
@@ -1566,8 +1702,8 @@
       const seq = ++openSeq;
       if (state.running || state.activeReplayId) {
         await abortActiveReplay();
+        if (seq !== openSeq || state.disposed) return;
       }
-      if (seq !== openSeq || state.disposed) return;
       state.open = true;
       state.lang = openOpts.lang || state.lang;
       state.theme = openOpts.theme || state.theme;
@@ -1586,7 +1722,7 @@
       state.errorText = '';
       state.statusText = '';
       state.redactedTotal = 0;
-      state.baseline = openOpts.baseline || {};
+      state.baseline = normalizeReplayBaseline(openOpts.baseline || {});
       body.scrollTop = 0;
       backdrop.hidden = false;
       render();
@@ -1596,7 +1732,7 @@
           fetchModelsResult(),
           typeof openOpts.hydrate === 'function' ? Promise.resolve(openOpts.hydrate()).catch(() => null) : Promise.resolve(openOpts.hydrated || null)
         ]);
-        if (seq !== openSeq || !state.open || state.disposed) return;
+        if (!isCurrentOpen(seq)) return;
         if (modelsRes.ok) {
           state.models = modelsRes.models;
           state.modelsLoadError = '';
@@ -1611,13 +1747,13 @@
             : [{ role: 'user', text: '' }];
           state.tools = Array.isArray(hydrated.tools) ? hydrated.tools : [];
           state.metadataOnly = Boolean(hydrated.metadataOnly);
-          if (hydrated.baseline) state.baseline = hydrated.baseline;
+          if (hydrated.baseline) state.baseline = mergeReplayBaseline(state.baseline, hydrated.baseline);
         } else {
           state.metadataOnly = true;
         }
         state.selectedModel = pickSelectedModel(state.models, state.baseline);
       } finally {
-        if (seq === openSeq && state.open && !state.disposed) {
+        if (isCurrentOpen(seq)) {
           state.loadingContext = false;
           render();
         }
