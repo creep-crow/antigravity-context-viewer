@@ -1523,3 +1523,702 @@ test('limit history scales cleanly across 3 pools, 435 five-hour cycles, and 25,
     globalThis.ResizeObserver = prevRO;
   }
 });
+
+test('pre-render fingerprint guard skips ledger/overview/analytics on unchanged refreshes and repaints on real input changes', async () => {
+  const prevRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const day = 24 * hour;
+    let curNow = new Date(2026, 11, 20, 23, 58, 10).getTime();
+    const scopeA = 'acct_f1a0000000000001';
+    const scopeB = 'acct_f1b0000000000002';
+    const poolKeys = ['shared_gemini_main', 'shared_3p_pool'];
+
+    let remainingA = 0.72;
+    const makeSnap = (rem, fetchedAt) => ({
+      fetchedAtMs: fetchedAt,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: rem,
+          buckets: [
+            { windowKey: '5h', remainingFraction: rem, resetAtMs: curNow + 2 * hour + 30 * 60000 },
+            { windowKey: 'weekly', remainingFraction: 0.8, resetAtMs: curNow + 4 * day }
+          ]
+        },
+        {
+          poolKey: 'shared_3p_pool',
+          remainingFraction: 0.65,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 0.65, resetAtMs: curNow + 3 * hour },
+            { windowKey: 'weekly', remainingFraction: 0.75, resetAtMs: curNow + 5 * day }
+          ]
+        }
+      ]
+    });
+
+    const labels = [
+      scopeA,
+      scopeB,
+      'sess1',
+      'Gemini 2.5 Pro',
+      'Claude 4 Sonnet',
+      'High',
+      ...poolKeys,
+      'chat',
+      'terminal'
+    ];
+    const totalRows = 20000;
+    const baseCalls = new Array(totalRows);
+    for (let i = 0; i < totalRows; i++) {
+      const ts = curNow - ((i * 107119) % (29 * day));
+      baseCalls[i] = [
+        ts,
+        i % 20 === 0 ? 1 : 0,
+        2,
+        3 + (i % 2),
+        5,
+        6 + (i % 2),
+        1,
+        50,
+        1000,
+        400,
+        0.04,
+        0,
+        3 + (i % 2),
+        [1, 0, 0, 0],
+        95,
+        8 + (i % 2)
+      ];
+    }
+
+    let interiorCallReads = 0;
+    const wrapCalls = (arr) =>
+      new Proxy(arr, {
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+            const idx = Number(prop);
+            if (idx > 0 && idx < target.length - 1 && idx !== target.length >>> 1) {
+              interiorCallReads++;
+            }
+          }
+          return Reflect.get(target, prop, receiver);
+        }
+      });
+
+    let rawRevision = 'rev-1';
+    let callsBacking = baseCalls;
+    const makeRaw = () => ({
+      revision: rawRevision,
+      accountScopeKey: scopeA,
+      usageBilling: {
+        labels: [...labels],
+        calls: wrapCalls([...callsBacking]),
+        titles: { sess1: 'Main Session' }
+      },
+      crossSessionInsights: { sessionArchives: [] }
+    });
+    let currentRaw = makeRaw();
+
+    let curLight = false;
+    let curPlan = { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' };
+    let curAutoStart = {
+      accountScopeKey: scopeA,
+      pools: { shared_gemini_main: { windows: { '5h': { enabled: true, state: 'armed' } } } }
+    };
+    let curQuotaLedgerRev = 1;
+    let curQuotaLedger = {
+      ok: true,
+      revision: 1,
+      accountScopeKey: scopeA,
+      windowKey: 'weekly',
+      byPool: {
+        shared_gemini_main: { weeklyCapacity: { approxTotalTokens: 75000000 }, recentSnapshots: [] }
+      },
+      rawTimelineByWindow: { '5h': {}, weekly: {} }
+    };
+    let curIntervals = [];
+    let curPrefs = { usageBilling_low: false, usageBilling_full: false };
+    let quotaLedgerFetches = 0;
+    let overviewTRuns = 0;
+    let analyticsTRuns = 0;
+
+    let domWrites = 0;
+    let lastLightArg = null;
+    let exportTriggerQueries = 0;
+    let html = '';
+    const listeners = new Map();
+    const root = {
+      classList: {
+        toggle(cls, val) {
+          if (cls === 'light') lastLightArg = val;
+        },
+        add() {},
+        remove() {}
+      },
+      get firstElementChild() {
+        return html ? {} : null;
+      },
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        domWrites++;
+        html = String(v || '');
+      },
+      querySelector(sel) {
+        if (sel === '[data-dd-toggle="usageExport"]') {
+          exportTriggerQueries++;
+        }
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener() {}
+    };
+    const shadowRoot = {
+      activeElement: null,
+      set innerHTML(_) {},
+      querySelector(sel) {
+        return sel === '.ub' ? root : null;
+      }
+    };
+    const host = {
+      shadowRoot: null,
+      attachShadow() {
+        this.shadowRoot = shadowRoot;
+        return shadowRoot;
+      },
+      ownerDocument: { addEventListener() {}, removeEventListener() {} },
+      closest() {
+        return null;
+      },
+      isConnected: true,
+      clientWidth: 1000,
+      clientHeight: 800
+    };
+
+    const api = create({
+      t(key) {
+        if (key === 'usageBilling.plan') overviewTRuns++;
+        if (key === 'usageBilling.usage') analyticsTRuns++;
+        return key;
+      },
+      now: () => curNow,
+      storage: { getItem: () => null, setItem() {} },
+      preferences: () => curPrefs,
+      getQuotaLedgerRevision: () => curQuotaLedgerRev,
+      getQuotaLedger: () => {
+        quotaLedgerFetches++;
+        return curQuotaLedger;
+      },
+      read: () => {
+        const snapA = makeSnap(remainingA, curNow - 30000);
+        const snapB = makeSnap(0.4, curNow - 30000);
+        return {
+          raw: currentRaw,
+          scope: scopeA,
+          plan: curPlan,
+          snapshot: snapA,
+          quotaAutoStart: curAutoStart,
+          quotaLedger: curQuotaLedger,
+          intervals: curIntervals,
+          accounts: [
+            {
+              isActive: true,
+              accountScopeKey: scopeA,
+              email: 'alpha@example.com',
+              quotaSnapshot: snapA,
+              lastQuotaUpdatedAtMs: snapA.fetchedAtMs
+            },
+            {
+              isActive: false,
+              accountScopeKey: scopeB,
+              email: 'beta@example.com',
+              quotaSnapshot: snapB,
+              lastQuotaUpdatedAtMs: snapB.fetchedAtMs
+            }
+          ]
+        };
+      }
+    });
+
+    const inst = api.mount(host, { light: () => curLight });
+    try {
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(quotaLedgerFetches, 1, 'initial mount should request quota ledger once');
+      assert.equal(domWrites, 1, 'initial mount should paint once');
+      assert.ok(interiorCallReads > 0, 'initial mount should scan calls in ledger()');
+      assert.equal(overviewTRuns, 1, 'initial mount should run overview()');
+
+      // 1. Unchanged same-reference refresh on overview skips ledger() and overview()
+      interiorCallReads = 0;
+      overviewTRuns = 0;
+      domWrites = 0;
+      exportTriggerQueries = 0;
+      inst.render();
+      assert.equal(domWrites, 0, 'same-ref noop on overview must not write DOM');
+      assert.equal(interiorCallReads, 0, 'same-ref noop on overview must skip ledger()');
+      assert.equal(overviewTRuns, 0, 'same-ref noop on overview must skip overview()');
+      assert.equal(lastLightArg, false, 'noop must keep light class updated');
+      assert.ok(exportTriggerQueries > 0, 'noop must preserve syncExportUiInPlace() side effect');
+
+      // 2. Unchanged fresh-cloned data.raw refresh on overview skips ledger() and overview()
+      currentRaw = makeRaw();
+      inst.render();
+      assert.equal(domWrites, 0, 'fresh-clone noop on overview must not write DOM');
+      assert.equal(interiorCallReads, 0, 'fresh-clone noop on overview must skip ledger()');
+      assert.equal(overviewTRuns, 0, 'fresh-clone noop on overview must skip overview()');
+
+      // 3. Switch to analytics with fresh-cloned data.raw: repaints DOM, reuses cached rows without re-running ledger()
+      currentRaw = makeRaw();
+      inst.state.tab = 'analytics';
+      inst.render();
+      assert.equal(domWrites, 1, 'tab change must invalidate fingerprint and repaint');
+      assert.ok(analyticsTRuns > 0, 'tab change to analytics must run analytics()');
+      assert.equal(
+        interiorCallReads,
+        0,
+        'fresh-clone with identical structural ledger key must reuse cached rows/rowsByPool'
+      );
+
+      // 4. Unchanged same-ref and fresh-clone refreshes on analytics skip ledger() and analytics()
+      domWrites = 0;
+      analyticsTRuns = 0;
+      interiorCallReads = 0;
+      inst.render();
+      currentRaw = makeRaw();
+      inst.render();
+      assert.equal(domWrites, 0, 'noop renders on analytics must not write DOM');
+      assert.equal(interiorCallReads, 0, 'noop renders on analytics must skip ledger()');
+      assert.equal(analyticsTRuns, 0, 'noop renders on analytics must skip analytics()');
+
+      // 5. Real input changes invalidate the fingerprint and update the DOM
+      const expectInvalidation = (label, mutate) => {
+        const beforeWrites = domWrites;
+        mutate();
+        inst.render();
+        assert.ok(domWrites > beforeWrites, `${label} must invalidate fingerprint and repaint`);
+      };
+
+      expectInvalidation('filter span change', () => {
+        inst.state.span = 30;
+      });
+      expectInvalidation('filter group change', () => {
+        inst.state.group = 'model';
+      });
+      expectInvalidation('filter metric change', () => {
+        inst.state.metric = 'cost';
+      });
+      expectInvalidation('limitGroup change', () => {
+        inst.state.limitGroup = 'model';
+      });
+      expectInvalidation('theme light change', () => {
+        curLight = true;
+      });
+      assert.equal(lastLightArg, true, 'light class must toggle to true');
+      expectInvalidation('tab back to overview', () => {
+        inst.state.tab = 'overview';
+      });
+      expectInvalidation('period change', () => {
+        inst.state.period = 'week';
+      });
+      expectInvalidation('quota limits change', () => {
+        remainingA = 0.51;
+      });
+      expectInvalidation('price tier change', () => {
+        curPlan = { tierName: 'Ultra', officialPriceMonthly: 200, currency: 'USD' };
+      });
+      expectInvalidation('preference toggle', () => {
+        curPrefs = { usageBilling_low: true, usageBilling_full: false };
+      });
+      expectInvalidation('minute boundary change', () => {
+        curNow += 60000;
+      });
+      expectInvalidation('local day rollover change', () => {
+        curNow += 3 * 60000;
+      });
+      expectInvalidation('quota ledger revision & capacity change', () => {
+        curQuotaLedgerRev = 2;
+        curQuotaLedger = {
+          ...curQuotaLedger,
+          revision: 2,
+          byPool: {
+            shared_gemini_main: {
+              weeklyCapacity: { approxTotalTokens: 90000000 },
+              recentSnapshots: []
+            }
+          }
+        };
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.ok(
+        quotaLedgerFetches >= 2,
+        'requestQuotaLedgerFor must keep running on revision bumps'
+      );
+      expectInvalidation('auto-start state change on unstarted full pool', () => {
+        curAutoStart = {
+          accountScopeKey: scopeA,
+          pools: {
+            shared_gemini_main: {
+              windows: { '5h': { enabled: true, state: 'cooldown', untilMs: curNow + 5 * 60000 } }
+            }
+          }
+        };
+        remainingA = 1;
+      });
+      expectInvalidation('schedule switch to past', () => {
+        inst.state.schedule = 'past';
+      });
+      expectInvalidation('intervals change', () => {
+        curIntervals = [
+          {
+            accountScopeKey: scopeA,
+            poolKey: 'shared_gemini_main',
+            startAtMs: curNow - 2 * hour,
+            endAtMs: curNow - hour,
+            bucketDeltas: {
+              '5h': {
+                startRemainingPct: 90,
+                endRemainingPct: 70,
+                resetDetected: true,
+                resetAtMs: curNow + 4 * hour
+              }
+            }
+          }
+        ];
+      });
+      expectInvalidation('account switch', () => {
+        inst.state.account = scopeB;
+      });
+      expectInvalidation('ledger row append & revision bump', () => {
+        inst.state.account = scopeA;
+        rawRevision = 'rev-2';
+        callsBacking = [
+          ...baseCalls,
+          [curNow - 1000, 0, 2, 3, 5, 6, 1, 0, 5000, 2000, 0.5, 0, 3, [1, 0, 0, 0], 95, 8]
+        ];
+        currentRaw = makeRaw();
+      });
+    } finally {
+      inst.destroy();
+    }
+  } finally {
+    globalThis.ResizeObserver = prevRO;
+  }
+});
+
+test('pre-render fingerprint invalidates on peer account quota/plan updates, middle interval bucketDeltas edits, and revisionless raw mutations', () => {
+  const prevRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  try {
+    const day = 24 * hour;
+    const baseNow = new Date(2026, 11, 20, 14, 0, 0).getTime();
+    const scopeA = 'acct_revfix_0000000001';
+    const scopeB = 'acct_revfix_0000000002';
+
+    const snapA = {
+      fetchedAtMs: baseNow - 30000,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: 1,
+          buckets: [
+            { windowKey: '5h', remainingFraction: 1, resetAtMs: baseNow + 5 * hour },
+            { windowKey: 'weekly', remainingFraction: 1, resetAtMs: baseNow + 7 * day }
+          ]
+        }
+      ]
+    };
+
+    let peerEstTotal = 20000000;
+    let peerRemaining = 0.6;
+    let peerFetchedAt = baseNow - 30000;
+    let peerPlan = { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' };
+    const makePeerSnap = () => ({
+      fetchedAtMs: peerFetchedAt,
+      pools: [
+        {
+          poolKey: 'shared_gemini_main',
+          remainingFraction: peerRemaining,
+          buckets: [
+            {
+              windowKey: '5h',
+              remainingFraction: peerRemaining,
+              resetAtMs: baseNow + 3 * hour,
+              tokenEstimate: { estSource: 'observed', estTotalTokens: peerEstTotal }
+            },
+            {
+              windowKey: 'weekly',
+              remainingFraction: 0.8,
+              resetAtMs: baseNow + 5 * day,
+              tokenEstimate: { estSource: 'observed', estTotalTokens: peerEstTotal * 4 }
+            }
+          ]
+        }
+      ]
+    });
+
+    const labels = [scopeA, 'sess1', 'Gemini 2.5 Pro', 'High', 'shared_gemini_main', 'chat'];
+    const makeCalls = (row2InputTokens) =>
+      Array.from({ length: 10 }, (_, idx) => [
+        baseNow - (10 - idx) * 60000,
+        0,
+        1,
+        2,
+        3,
+        4,
+        1,
+        0,
+        idx === 2 ? row2InputTokens : 400000,
+        100000,
+        0.02,
+        0,
+        2,
+        [1, 0, 0, 0],
+        95,
+        5
+      ]);
+
+    let currentRaw = {
+      accountScopeKey: scopeA,
+      usageBilling: {
+        labels,
+        calls: makeCalls(1000),
+        titles: { sess1: 'Initial Session Title' }
+      },
+      crossSessionInsights: { sessionArchives: [] }
+    };
+
+    let curIntervals = [];
+    const makeThreeIntervals = () => [
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 12 * hour,
+        endAtMs: baseNow - 10 * hour,
+        totalTokens: 500000,
+        bucketDeltas: { '5h': { startRemainingPct: 95, endRemainingPct: 85, resetDetected: false } }
+      },
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 8 * hour,
+        endAtMs: baseNow - 6 * hour,
+        totalTokens: 800000,
+        bucketDeltas: {
+          '5h': {
+            startRemainingPct: 85,
+            endRemainingPct: 65,
+            resetDetected: false,
+            resetAtMs: baseNow - 5 * hour
+          }
+        }
+      },
+      {
+        accountScopeKey: scopeA,
+        poolKey: 'shared_gemini_main',
+        startAtMs: baseNow - 4 * hour,
+        endAtMs: baseNow - 2 * hour,
+        totalTokens: 400000,
+        bucketDeltas: {
+          '5h': { startRemainingPct: 100, endRemainingPct: 90, resetDetected: false }
+        }
+      }
+    ];
+
+    let domWrites = 0;
+    let html = '';
+    const root = {
+      classList: { toggle() {}, add() {}, remove() {} },
+      get firstElementChild() {
+        return html ? {} : null;
+      },
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(v) {
+        domWrites++;
+        html = String(v || '');
+      },
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    const shadowRoot = {
+      activeElement: null,
+      set innerHTML(_) {},
+      querySelector(sel) {
+        return sel === '.ub' ? root : null;
+      }
+    };
+    const host = {
+      shadowRoot: null,
+      attachShadow() {
+        this.shadowRoot = shadowRoot;
+        return shadowRoot;
+      },
+      ownerDocument: { addEventListener() {}, removeEventListener() {} },
+      closest() {
+        return null;
+      },
+      isConnected: true,
+      clientWidth: 1000,
+      clientHeight: 800
+    };
+
+    const api = create({
+      t: (k) => k,
+      now: () => baseNow,
+      storage: { getItem: () => null, setItem() {} },
+      preferences: () => ({}),
+      read: () => ({
+        raw: currentRaw,
+        scope: scopeA,
+        plan: { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' },
+        snapshot: snapA,
+        intervals: curIntervals,
+        accounts: [
+          {
+            isActive: true,
+            accountScopeKey: scopeA,
+            email: 'alpha@example.com',
+            quotaSnapshot: snapA,
+            lastQuotaUpdatedAtMs: snapA.fetchedAtMs,
+            planStatus: { tierName: 'Pro', officialPriceMonthly: 20, currency: 'USD' }
+          },
+          {
+            isActive: false,
+            accountScopeKey: scopeB,
+            email: 'peer@example.com',
+            quotaSnapshot: makePeerSnap(),
+            lastQuotaUpdatedAtMs: peerFetchedAt,
+            planStatus: peerPlan
+          }
+        ]
+      })
+    });
+
+    const inst = api.mount(host);
+    try {
+      assert.equal(domWrites, 1, 'initial mount should render once');
+      inst.state.tab = 'analytics';
+      inst.render();
+      assert.equal(domWrites, 2, 'switching to analytics should render');
+
+      // Unchanged refresh with same revisionless raw reference stays a noop
+      domWrites = 0;
+      inst.render();
+      assert.equal(domWrites, 0, 'unchanged same-ref refresh should skip DOM write');
+
+      // 1. Peer account quotaSnapshot update (active account unchanged) must invalidate fingerprint
+      const htmlBeforePeerQuota = html;
+      peerEstTotal = 45000000;
+      peerRemaining = 0.35;
+      peerFetchedAt = baseNow - 10000;
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'peer account quotaSnapshot update must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(
+        html,
+        htmlBeforePeerQuota,
+        'analytics HTML must reflect updated peer estimate'
+      );
+
+      // 2. Peer account planStatus tier change (active account unchanged) must invalidate fingerprint
+      domWrites = 0;
+      const htmlBeforePeerPlan = html;
+      peerPlan = { tierName: 'Ultra', officialPriceMonthly: 200, currency: 'USD' };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'peer account planStatus change must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(html, htmlBeforePeerPlan, 'analytics HTML must reflect updated peer tier');
+
+      // 3. Middle interval bucketDeltas in-place update (length & first/last unchanged) must invalidate fingerprint
+      curIntervals = makeThreeIntervals();
+      inst.render();
+      domWrites = 0;
+      const htmlBeforeMidIv = html;
+      curIntervals[1].bucketDeltas['5h'].endRemainingPct = 40;
+      curIntervals[1].bucketDeltas['5h'].resetDetected = true;
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'middle interval bucketDeltas change must invalidate preRenderFingerprint and repaint'
+      );
+      assert.notEqual(html, htmlBeforeMidIv, 'analytics HTML must reflect middle interval update');
+
+      // 4. Revisionless new raw object modifying only an unsampled interior row (index 2 of 10)
+      domWrites = 0;
+      const htmlBeforeRowEdit = html;
+      currentRaw = {
+        accountScopeKey: scopeA,
+        usageBilling: {
+          labels,
+          calls: makeCalls(1950000),
+          titles: { sess1: 'Initial Session Title' }
+        },
+        crossSessionInsights: { sessionArchives: [] }
+      };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'revisionless raw with interior row change (index 2) must invalidate fingerprint & ledger cache'
+      );
+      assert.notEqual(html, htmlBeforeRowEdit, 'analytics HTML must reflect updated interior row');
+
+      // 5. Revisionless new raw object modifying only titles[id] value (same key count & calls)
+      domWrites = 0;
+      currentRaw = {
+        accountScopeKey: scopeA,
+        usageBilling: {
+          labels,
+          calls: makeCalls(1950000),
+          titles: { sess1: 'Renamed Session Title' }
+        },
+        crossSessionInsights: { sessionArchives: [] }
+      };
+      inst.render();
+      assert.equal(
+        domWrites,
+        1,
+        'revisionless raw with titles[id] value change must invalidate fingerprint & ledger cache'
+      );
+      assert.match(
+        html,
+        /Renamed Session Title/,
+        'rendered HTML must reflect updated session title without revision'
+      );
+    } finally {
+      inst.destroy();
+    }
+  } finally {
+    globalThis.ResizeObserver = prevRO;
+  }
+});

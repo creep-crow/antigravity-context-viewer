@@ -125,6 +125,7 @@
     'reqTable.filtersBtn': { 'zh-CN': '筛选', 'zh-TW': '篩選', en: 'Filters' },
     'reqTable.filterModelAll': { 'zh-CN': '全部模型', 'zh-TW': '全部模型', en: 'All models' },
     'reqTable.filterDateAll': { 'zh-CN': '全部时间', 'zh-TW': '全部時間', en: 'All time' },
+    'reqTable.filterDateToday': { 'zh-CN': '今天', 'zh-TW': '今天', en: 'Today' },
     'reqTable.filterDate24h': { 'zh-CN': '最近 24 小时', 'zh-TW': '最近 24 小時', en: 'Last 24 hours' },
     'reqTable.filterDate7d': { 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', en: 'Last 7 days' },
     'reqTable.filterDate30d': { 'zh-CN': '最近 30 天', 'zh-TW': '最近 30 天', en: 'Last 30 days' },
@@ -2305,6 +2306,7 @@
     dateSelect.setAttribute('data-rt-filter-date', 'true');
     const DATE_PRESET_OPTS = [
       ['all', 'reqTable.filterDateAll'],
+      ['today', 'reqTable.filterDateToday'],
       ['24h', 'reqTable.filterDate24h'],
       ['7d', 'reqTable.filterDate7d'],
       ['30d', 'reqTable.filterDate30d']
@@ -2700,6 +2702,11 @@
           ? ledgerFilterMod.resolveDatePresetBounds(state.datePreset)
           : (() => {
             const now = Date.now();
+            if (state.datePreset === 'today') {
+              const d = new Date(now);
+              d.setHours(0, 0, 0, 0);
+              return { startMs: d.getTime(), endMs: null };
+            }
             if (state.datePreset === '24h') return { startMs: now - 86400000, endMs: null };
             if (state.datePreset === '7d') return { startMs: now - 7 * 86400000, endMs: null };
             if (state.datePreset === '30d') return { startMs: now - 30 * 86400000, endMs: null };
@@ -2822,6 +2829,7 @@
       }
       if (state.datePreset && state.datePreset !== 'all') {
         const keyMap = {
+          'today': 'reqTable.filterDateToday',
           '24h': 'reqTable.filterDate24h',
           '7d': 'reqTable.filterDate7d',
           '30d': 'reqTable.filterDate30d'
