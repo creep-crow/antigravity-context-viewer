@@ -14,14 +14,10 @@ const proxy = require('../lib/meter-proxy');
 const communitySubmit = require('../lib/meter-community-submit');
 
 const PNG_BYTES = Buffer.from([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
   0x42, 0x60, 0x82
 ]);
 
@@ -79,7 +75,16 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
   proxy.resetSystemProxyCacheForTest();
   t.after(() => proxy.resetSystemProxyCacheForTest());
 
-  const proxyEnvKeys = ['HTTP_PROXY', 'http_proxy', 'HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'];
+  const proxyEnvKeys = [
+    'HTTP_PROXY',
+    'http_proxy',
+    'HTTPS_PROXY',
+    'https_proxy',
+    'ALL_PROXY',
+    'all_proxy',
+    'NO_PROXY',
+    'no_proxy'
+  ];
   const savedEnv = {};
   for (const k of proxyEnvKeys) {
     savedEnv[k] = process.env[k];
@@ -100,19 +105,25 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
     syncCalls += 1;
     throw new Error('hot path must not invoke execFileSync');
   };
-  t.after(() => { childProcess.execFileSync = origExecFileSync; });
+  t.after(() => {
+    childProcess.execFileSync = origExecFileSync;
+  });
 
   const pendingCallbacks = [];
   let asyncCalls = 0;
   const mockExecFile = (_bin, _args, _opts, cb) => {
     asyncCalls += 1;
     pendingCallbacks.push(cb);
-    return { kill() { } };
+    return { kill() {} };
   };
 
   const t0 = 1_700_000_000_000;
-  const cold1 = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 });
-  const cold2 = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 100 });
+  const cold1 = proxy.detectSystemProxy({ platform: 'win32', execFile: mockExecFile, nowMs: t0 });
+  const cold2 = proxy.detectSystemProxy({
+    platform: 'win32',
+    execFile: mockExecFile,
+    nowMs: t0 + 100
+  });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 1);
   assert.equal(cold1.detected, false);
@@ -122,38 +133,54 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
   await new Promise((r) => setImmediate(r));
 
   for (let i = 0; i < 10; i += 1) {
-    const negHit = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 1000 + i * 5000 });
+    const negHit = proxy.detectSystemProxy({
+      platform: 'win32',
+      execFile: mockExecFile,
+      nowMs: t0 + 1000 + i * 5000
+    });
     assert.equal(negHit.detected, false);
   }
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 1);
 
-  const staleSnapshot = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 60001 });
-  const staleConcurrent = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 60002 });
+  const staleSnapshot = proxy.detectSystemProxy({
+    platform: 'win32',
+    execFile: mockExecFile,
+    nowMs: t0 + 60001
+  });
+  const staleConcurrent = proxy.detectSystemProxy({
+    platform: 'win32',
+    execFile: mockExecFile,
+    nowMs: t0 + 60002
+  });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 2);
   assert.equal(staleSnapshot.detected, false);
   assert.equal(staleConcurrent.detected, false);
 
-  const winOut = '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7897\r\n';
-  const macOut = '<dictionary> {\n  HTTPSEnable : 1\n  HTTPSProxy : 127.0.0.1\n  HTTPSPort : 7897\n}\n';
-  pendingCallbacks.shift()(null, process.platform === 'darwin' ? macOut : winOut);
+  const winOut =
+    '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    127.0.0.1:7897\r\n';
+  const macOut =
+    '<dictionary> {\n  HTTPSEnable : 1\n  HTTPSProxy : 127.0.0.1\n  HTTPSPort : 7897\n}\n';
+  pendingCallbacks.shift()(null, winOut);
   await new Promise((r) => setImmediate(r));
 
-  const fresh = proxy.detectSystemProxy({ execFile: mockExecFile, nowMs: t0 + 61000 });
+  const fresh = proxy.detectSystemProxy({
+    platform: 'win32',
+    execFile: mockExecFile,
+    nowMs: t0 + 61000
+  });
   assert.equal(syncCalls, 0);
   assert.equal(asyncCalls, 2);
-  if (process.platform === 'win32' || process.platform === 'darwin') {
-    assert.equal(fresh.detected, true);
-    assert.equal(fresh.proxyUrl, 'http://127.0.0.1:7897');
-  }
+  assert.equal(fresh.detected, true);
+  assert.equal(fresh.proxyUrl, 'http://127.0.0.1:7897');
 
   let macAsyncCalls = 0;
   let releaseMac = null;
   const macExecFile = (_bin, _args, _opts, cb) => {
     macAsyncCalls += 1;
     releaseMac = () => cb(null, macOut);
-    return { kill() { } };
+    return { kill() {} };
   };
   proxy.resetSystemProxyCacheForTest();
   const p1 = proxy.refreshSystemProxyCacheAsync({
@@ -180,7 +207,9 @@ test('R15-03 (1): detectSystemProxy 60s 负缓存与热路径零阻塞异步单�
 
   let killedOnTimeout = false;
   const hangingExecFile = () => ({
-    kill() { killedOnTimeout = true; }
+    kill() {
+      killedOnTimeout = true;
+    }
   });
   const timedOutRes = await proxy.refreshSystemProxyCacheAsync({
     platform: 'win32',
@@ -256,8 +285,8 @@ test('R15-03 (3): requestViaElectronNet 上下行背压 pause/drain 与 set-cook
     request() {
       const eReq = new EventEmitter();
       let writeCalls = 0;
-      eReq.setHeader = () => { };
-      eReq.abort = () => { };
+      eReq.setHeader = () => {};
+      eReq.abort = () => {};
       eReq.write = (chunk) => {
         writeCalls += 1;
         reqWriteChunks.push(Buffer.from(chunk));
@@ -273,8 +302,12 @@ test('R15-03 (3): requestViaElectronNet 上下行背压 pause/drain 与 set-cook
           'set-cookie': ['session=abc123; Path=/; HttpOnly'],
           'x-multi': ['v1', 'v2']
         };
-        eRes.pause = () => { eResPauseCount += 1; };
-        eRes.resume = () => { eResResumeCount += 1; };
+        eRes.pause = () => {
+          eResPauseCount += 1;
+        };
+        eRes.resume = () => {
+          eResResumeCount += 1;
+        };
         activeERes = eRes;
         setImmediate(() => eReq.emit('response', eRes));
       };
@@ -284,8 +317,12 @@ test('R15-03 (3): requestViaElectronNet 上下行背压 pause/drain 与 set-cook
   };
 
   const reqStream = new EventEmitter();
-  reqStream.pause = () => { reqStreamPauseCount += 1; };
-  reqStream.resume = () => { reqStreamResumeCount += 1; };
+  reqStream.pause = () => {
+    reqStreamPauseCount += 1;
+  };
+  reqStream.resume = () => {
+    reqStreamResumeCount += 1;
+  };
 
   const resPromise = proxy.requestViaElectronNet('https://example.invalid/upload-stream', {
     method: 'POST',
@@ -333,23 +370,28 @@ test('R15-03 (4): requestWithProxyTunnel 响应 AbortSignal 并在握手与传�
   const preAborted = new AbortController();
   preAborted.abort();
   await assert.rejects(
-    () => proxy.requestWithProxyTunnel('http://127.0.0.1:1/never', {
-      signal: preAborted.signal,
-      useProxy: false
-    }),
+    () =>
+      proxy.requestWithProxyTunnel('http://127.0.0.1:1/never', {
+        signal: preAborted.signal,
+        useProxy: false
+      }),
     (err) => err && (err.code === 'ABORT_ERR' || err.name === 'AbortError')
   );
 
   const httpHandshakeSockets = new Set();
   const stalledHttpProxy = net.createServer((sock) => {
     httpHandshakeSockets.add(sock);
-    sock.on('error', () => { });
+    sock.on('error', () => {});
     sock.on('close', () => httpHandshakeSockets.delete(sock));
     sock.resume();
   });
   const httpProxyAddr = await listenServer(stalledHttpProxy);
   t.after(async () => {
-    for (const s of httpHandshakeSockets) { try { s.destroy(); } catch { } }
+    for (const s of httpHandshakeSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(stalledHttpProxy);
   });
 
@@ -377,13 +419,17 @@ test('R15-03 (4): requestWithProxyTunnel 响应 AbortSignal 并在握手与传�
   const socksHandshakeSockets = new Set();
   const stalledSocksProxy = net.createServer((sock) => {
     socksHandshakeSockets.add(sock);
-    sock.on('error', () => { });
+    sock.on('error', () => {});
     sock.on('close', () => socksHandshakeSockets.delete(sock));
     sock.resume();
   });
   const socksProxyAddr = await listenServer(stalledSocksProxy);
   t.after(async () => {
-    for (const s of socksHandshakeSockets) { try { s.destroy(); } catch { } }
+    for (const s of socksHandshakeSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(stalledSocksProxy);
   });
 
@@ -422,7 +468,11 @@ test('R15-03 (4): requestWithProxyTunnel 响应 AbortSignal 并在握手与传�
   });
   const bodyProxyAddr = await listenServer(stalledBodyProxy);
   t.after(async () => {
-    for (const s of activeTunnelSockets) { try { s.destroy(); } catch { } }
+    for (const s of activeTunnelSockets) {
+      try {
+        s.destroy();
+      } catch {}
+    }
     await closeServer(stalledBodyProxy);
   });
 
@@ -576,7 +626,13 @@ test('R15-04 (1): loungeFeedCache 鉴权态隔离、401 匿名重试清空 If-No
   assert.equal(expiredIdx.ok, true);
   assert.equal(expiredIdx.authExpired, true);
   assert.equal(expiredIdx.degradedToAnonymous, true);
-  const anonRetryIdxReqs = seenRequests.filter((r) => r.auth === '' && (r.path.endsWith('/issues') || r.path.endsWith('/pulls') || r.path.endsWith('/issues/comments')));
+  const anonRetryIdxReqs = seenRequests.filter(
+    (r) =>
+      r.auth === '' &&
+      (r.path.endsWith('/issues') ||
+        r.path.endsWith('/pulls') ||
+        r.path.endsWith('/issues/comments'))
+  );
   assert.ok(anonRetryIdxReqs.length >= 3);
   for (const r of anonRetryIdxReqs) {
     assert.equal(r.ifNoneMatch, '');
@@ -668,7 +724,9 @@ test('R15-04 (1): loungeFeedCache 鉴权态隔离、401 匿名重试清空 If-No
   assert.equal(thDegraded.ok, true);
   assert.equal(thDegraded.authExpired, true);
   assert.equal(thDegraded.degradedToAnonymous, true);
-  const firstAuthedAttempt = threadSeen.find((r) => r.auth === `Bearer ${tokenATemp}` && r.path.endsWith('/issues/161'));
+  const firstAuthedAttempt = threadSeen.find(
+    (r) => r.auth === `Bearer ${tokenATemp}` && r.path.endsWith('/issues/161')
+  );
   assert.equal(firstAuthedAttempt?.ifNoneMatch, 'W/"thread-h-1"');
   const anonThreadRetries = threadSeen.filter((r) => r.auth === '');
   assert.ok(anonThreadRetries.length >= 2);
@@ -727,25 +785,31 @@ test('R15-04 (2): communityImageAssetsRepoCache 30 分钟 TTL 与上传 404/422 
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          name: 'acv-community-assets',
-          private: false,
-          default_branch: state.defaultBranch
-        }));
+        res.end(
+          JSON.stringify({
+            name: 'acv-community-assets',
+            private: false,
+            default_branch: state.defaultBranch
+          })
+        );
         return;
       }
       if (req.method === 'POST' && urlPath === '/user/repos') {
         state.createRepoCalls += 1;
         state.repoExists = true;
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          name: 'acv-community-assets',
-          private: false,
-          default_branch: state.defaultBranch
-        }));
+        res.end(
+          JSON.stringify({
+            name: 'acv-community-assets',
+            private: false,
+            default_branch: state.defaultBranch
+          })
+        );
         return;
       }
-      const putMatch = /^\/repos\/asset-tester\/acv-community-assets\/contents\/(.+)$/.exec(urlPath);
+      const putMatch = /^\/repos\/asset-tester\/acv-community-assets\/contents\/(.+)$/.exec(
+        urlPath
+      );
       if (req.method === 'PUT' && putMatch) {
         state.putCalls += 1;
         if (state.nextPutStatus) {
@@ -757,12 +821,14 @@ test('R15-04 (2): communityImageAssetsRepoCache 30 分钟 TTL 与上传 404/422 
         }
         const objectPath = putMatch[1];
         res.writeHead(201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          content: {
-            path: objectPath,
-            download_url: `https://raw.githubusercontent.com/asset-tester/acv-community-assets/${state.defaultBranch}/${objectPath}`
-          }
-        }));
+        res.end(
+          JSON.stringify({
+            content: {
+              path: objectPath,
+              download_url: `https://raw.githubusercontent.com/asset-tester/acv-community-assets/${state.defaultBranch}/${objectPath}`
+            }
+          })
+        );
         return;
       }
       res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -785,28 +851,43 @@ test('R15-04 (2): communityImageAssetsRepoCache 30 分钟 TTL 与上传 404/422 
   };
   const t0 = 1_700_200_000_000;
 
-  const u1 = await communitySubmit.uploadCommunityImage(uploadPayload, { ...commonOpts, nowMs: t0 });
+  const u1 = await communitySubmit.uploadCommunityImage(uploadPayload, {
+    ...commonOpts,
+    nowMs: t0
+  });
   assert.equal(u1.ok, true);
   assert.equal(state.getRepoCalls, 1);
 
-  const u2 = await communitySubmit.uploadCommunityImage(uploadPayload, { ...commonOpts, nowMs: t0 + 15 * 60 * 1000 });
+  const u2 = await communitySubmit.uploadCommunityImage(uploadPayload, {
+    ...commonOpts,
+    nowMs: t0 + 15 * 60 * 1000
+  });
   assert.equal(u2.ok, true);
   assert.equal(state.getRepoCalls, 1);
 
-  const u3 = await communitySubmit.uploadCommunityImage(uploadPayload, { ...commonOpts, nowMs: t0 + 30 * 60 * 1000 + 1000 });
+  const u3 = await communitySubmit.uploadCommunityImage(uploadPayload, {
+    ...commonOpts,
+    nowMs: t0 + 30 * 60 * 1000 + 1000
+  });
   assert.equal(u3.ok, true);
   assert.equal(state.getRepoCalls, 2);
 
   state.repoExists = false;
   state.nextPutStatus = 404;
-  const u404 = await communitySubmit.uploadCommunityImage(uploadPayload, { ...commonOpts, nowMs: t0 + 31 * 60 * 1000 });
+  const u404 = await communitySubmit.uploadCommunityImage(uploadPayload, {
+    ...commonOpts,
+    nowMs: t0 + 31 * 60 * 1000
+  });
   assert.equal(u404.ok, true);
   assert.equal(state.getRepoCalls, 3);
   assert.equal(state.createRepoCalls, 1);
 
   state.defaultBranch = 'assets-v2';
   state.nextPutStatus = 422;
-  const u422 = await communitySubmit.uploadCommunityImage(uploadPayload, { ...commonOpts, nowMs: t0 + 32 * 60 * 1000 });
+  const u422 = await communitySubmit.uploadCommunityImage(uploadPayload, {
+    ...commonOpts,
+    nowMs: t0 + 32 * 60 * 1000
+  });
   assert.equal(u422.ok, true);
   assert.equal(state.getRepoCalls, 4);
   assert.ok(u422.url.includes('/assets-v2/'));

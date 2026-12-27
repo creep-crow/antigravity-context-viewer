@@ -28,8 +28,10 @@ function createDeferred() {
   return { promise, resolve, reject };
 }
 
-async function waitForCondition(predicate, label = 'condition', maxTicks = 500) {
-  for (let i = 0; i < maxTicks; i += 1) {
+async function waitForCondition(predicate, label = 'condition') {
+  // setImmediate can spin through hundreds of iterations before a single disk read completes.
+  const deadline = performance.now() + 5000;
+  while (performance.now() < deadline) {
     if (predicate()) return;
     await new Promise((resolve) => setImmediate(resolve));
   }

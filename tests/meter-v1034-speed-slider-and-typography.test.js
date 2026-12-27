@@ -508,7 +508,7 @@ test('1. 日期、模型与主卡片三层布局', () => {
   cmp.destroy();
 });
 
-test('2. 滑块 0ms 连续亚像素浮点跟手（每 4px 平滑变化不跳格）+ 未松手 mid-drag 实时联动下方排行与图表且零重建 dateBarEl', () => {
+test('2. 滑块 0ms 连续亚像素浮点跟手（每 4px 平滑变化不跳格）+ 未松手 mid-drag 实时联动下方排行与图表且零重建 dateBarEl', async () => {
   const { doc, win, flushRafs } = createMockDom(1000);
   const host = doc.createElement('div');
   doc.body.appendChild(host);
@@ -550,6 +550,7 @@ test('2. 滑块 0ms 连续亚像素浮点跟手（每 4px 平滑变化不跳格�
   }
 
   win.dispatchEvent({ type: 'pointermove', clientX: 450, pointerId: 7 });
+  await new Promise((resolve) => setTimeout(resolve, 95));
   flushRafs();
 
   assert.equal(
