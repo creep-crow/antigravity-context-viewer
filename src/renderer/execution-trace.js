@@ -301,7 +301,8 @@ function omTraceBuildExtendedCopy(rawLang) {
     tlAnnSave: __AG_TR__('保存标注', '儲存標註', 'Save'),
     tlAnnClear: __AG_TR__('清除', '清除', 'Clear'),
     tlAnnSaved: __AG_TR__('已保存', '已儲存', 'Saved'),
-    tlAnnCleared: __AG_TR__('已清除', '已清除', 'Cleared')
+    tlAnnCleared: __AG_TR__('已清除', '已清除', 'Cleared'),
+    tlAnnClearFailed: __AG_TR__('清除失败', '清除失敗', 'Clear failed')
   };
   if (OM_TRACE_EXT_COPY_CACHE.size > 32) OM_TRACE_EXT_COPY_CACHE.clear();
   OM_TRACE_EXT_COPY_CACHE.set(l, out);
@@ -5974,6 +5975,19 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           } else if (traceStepMapKey) {
             st.annotationsByUnboundStepKey.delete(traceStepMapKey);
             st.annotationsByStepKey.delete(traceStepMapKey);
+            const targetCascadeLower = traceCascadeId.toLowerCase();
+            for (const [ck, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
+              const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+              if (
+                anns.some(
+                  (a) =>
+                    String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower &&
+                    Number(a?.stepIndex) === traceStepIdx
+                )
+              ) {
+                st.annotationsByCallKey.delete(ck);
+              }
+            }
           }
         }
         try {
@@ -6101,20 +6115,39 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       });
       annSaveBtn.addEventListener('click', () => { void commitTraceAnnotation({ mode: 'full' }); });
       annClearBtn.addEventListener('click', async () => {
+        const isStepWideClear = !traceCallKey && Boolean(traceCascadeId && traceStepIdx !== null);
         const delPayload = {
           action: 'delete',
           callKey: traceCallKey,
           cascadeId: traceCascadeId,
           stepIndex: traceStepIdx
         };
+        if (isStepWideClear) {
+          delPayload.clearStep = true;
+          delPayload.scope = 'step';
+        }
+        let res = null;
         try {
           if (typeof st.opts?.onDeleteAnnotation === 'function') {
-            await st.opts.onDeleteAnnotation(delPayload);
+            res = await st.opts.onDeleteAnnotation(delPayload);
           } else if (typeof st.opts?.annotationsApi?.delete === 'function') {
-            await st.opts.annotationsApi.delete(delPayload);
+            res = await st.opts.annotationsApi.delete(delPayload);
+          } else {
+            res = { ok: true, deleted: 1 };
           }
-        } catch { }
+        } catch (err) {
+          res = { ok: false, error: err?.message || 'delete_failed' };
+        }
         if (st.disposed) return;
+        if (res && res.ok === false) {
+          const errText = String(res.error || 'delete_failed');
+          annStatusEl.classList.add('is-err');
+          annStatusEl.setAttribute('data-om-tl-ann-error', errText);
+          annStatusEl.textContent = `${copy.tlAnnClearFailed} (${errText})`;
+          return;
+        }
+        annStatusEl.classList.remove('is-err');
+        annStatusEl.removeAttribute('data-om-tl-ann-error');
         annDraft.booleanValue = null;
         annDraft.numericValue = null;
         annDraft.labels = [];

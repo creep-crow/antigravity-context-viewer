@@ -590,6 +590,11 @@
     return String(rec.callId || `${resolveRecordSource(rec)}:${rec.cascadeId || ''}:${rec.stepIndex ?? ''}:${rec.timestamp || idx}`);
   }
 
+  function getAnnotationCallKey(rec) {
+    if (!rec || typeof rec !== 'object') return '';
+    return String(rec.callKey || rec.callId || '').trim();
+  }
+
   const REQUESTS_TABLE_CSS = `
     :host {
       display: block !important;
@@ -1827,16 +1832,16 @@
 
     function getRecordAnnotationSummary(rec) {
       if (!rec || typeof rec !== 'object') return null;
-      const ck = String(rec.callId || '').trim();
-      const rk = getRecordKey(rec);
-      if (ck && annotationByCallKey.has(ck)) return annotationByCallKey.get(ck);
-      if (rk && annotationByCallKey.has(rk)) return annotationByCallKey.get(rk);
+      const canonicalCk = String(rec.callKey || '').trim();
+      const cid = String(rec.callId || '').trim();
+      if (canonicalCk && annotationByCallKey.has(canonicalCk)) return annotationByCallKey.get(canonicalCk);
+      if (cid && annotationByCallKey.has(cid)) return annotationByCallKey.get(cid);
       const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
       if (sk) {
         if (annotationByUnboundStepKey.has(sk)) {
           return annotationByUnboundStepKey.get(sk);
         }
-        if (!ck && annotationByStepKey.has(sk)) {
+        if (!(canonicalCk || cid) && annotationByStepKey.has(sk)) {
           return annotationByStepKey.get(sk);
         }
       }
@@ -1865,10 +1870,10 @@
       if (Array.isArray(recs)) {
         for (const rec of recs) {
           if (!rec || typeof rec !== 'object') continue;
-          const ck = String(rec.callId || '').trim();
-          const rk = getRecordKey(rec);
-          if (ck && callKeySet.size < 500) callKeySet.add(ck);
-          if (rk && callKeySet.size < 500) callKeySet.add(rk);
+          const canonicalCk = String(rec.callKey || '').trim();
+          const cid = String(rec.callId || '').trim();
+          if (canonicalCk && callKeySet.size < 500) callKeySet.add(canonicalCk);
+          if (cid && callKeySet.size < 500) callKeySet.add(cid);
           const sk = makeAnnStepKey(rec.cascadeId || rec.sessionId || '', rec.stepIndex);
           if (sk && stepKeySet.size < 200) stepKeySet.add(sk);
         }
@@ -3427,7 +3432,7 @@
       annPanel.setAttribute('data-rt-ann-panel', 'true');
       annPanel.addEventListener('click', (ev) => ev.stopPropagation());
 
-      const targetCallKey = String(rec?.callId || getRecordKey(rec) || '').trim();
+      const targetCallKey = getAnnotationCallKey(rec);
       const targetCascadeId = String(rec?.cascadeId || rec?.sessionId || '').trim();
       const targetStepIndex = rec?.stepIndex ?? null;
       const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
