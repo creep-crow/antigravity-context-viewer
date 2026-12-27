@@ -27309,6 +27309,105 @@
   }
 
   let requestReplayDrawerInst = null;
+  let evalExperimentsUiInst = null;
+
+  function canUseEvalExperiments() {
+    try {
+      if (typeof getHostCapabilities === 'function' && getHostCapabilities()?.evalExperiments === false) {
+        return false;
+      }
+      if (typeof isEmbeddedIdeHost === 'function' && isEmbeddedIdeHost()) {
+        return false;
+      }
+      const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+      if (api && typeof api.evalExperiments === 'function') return true;
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/eval-experiments')) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  async function invokeEvalExperimentsBridge(payload = {}) {
+    try {
+      const reqBody = payload && typeof payload === 'object' ? payload : {};
+      if (typeof window?.contextMeterAPI?.evalExperiments === 'function') {
+        return await window.contextMeterAPI.evalExperiments(reqBody);
+      }
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/eval-experiments')) {
+        return await postLiveHttpEndpoint('/eval-experiments', reqBody);
+      }
+      return { ok: false, error: 'eval_api_unavailable' };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  }
+
+  function getOrCreateEvalExperimentsUI() {
+    const mod = typeof window !== 'undefined' ? window.AGEvalExperimentsUI : null;
+    if (!mod || typeof mod.createEvalExperimentsUI !== 'function') return null;
+    if (evalExperimentsUiInst) return evalExperimentsUiInst;
+    const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
+    evalExperimentsUiInst = mod.createEvalExperimentsUI({
+      document,
+      window,
+      mountRoot: document.body || document.documentElement,
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      invokeEval: invokeEvalExperimentsBridge,
+      onEvalEvent: typeof api?.onEvalEvent === 'function' ? (cb) => api.onEvalEvent(cb) : null
+    });
+    return evalExperimentsUiInst;
+  }
+
+  async function openAddToDatasetFromLedger(payload = {}) {
+    const ui = getOrCreateEvalExperimentsUI();
+    if (!ui) return;
+    const rec = payload.record || payload || {};
+    const costUsd = payload.costDetail?.isPriced ? payload.costDetail.totalCost : (rec.costUsd ?? rec.estimatedCostUsd ?? null);
+    const hydrated = await hydrateReplayContextFromHost({
+      cascadeId: rec.cascadeId || '',
+      stepIndex: rec.stepIndex ?? null,
+      request: { ...rec, costUsd }
+    });
+    await ui.openAddToDatasetModal({
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      label: payload.sessionTitle || rec.callId || rec.model || '',
+      sourceCallKey: rec.callKey || rec.callId || '',
+      sourceCascadeId: rec.cascadeId || '',
+      sourceStepIndex: rec.stepIndex ?? hydrated?.stepIndex ?? null,
+      sourceModel: rec.model || rec.modelExactId || '',
+      systemInstruction: hydrated?.systemInstruction || '',
+      messages: hydrated?.messages || [],
+      tools: hydrated?.tools || [],
+      baseline: hydrated?.baseline || {},
+      redactSecrets: true
+    });
+  }
+
+  async function openAddToDatasetFromReplay(payload = {}) {
+    const ui = getOrCreateEvalExperimentsUI();
+    if (!ui) return;
+    const b = payload.baseline || {};
+    await ui.openAddToDatasetModal({
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      label: b.modelLabel || b.model || b.callId || '',
+      sourceCallKey: b.callId || '',
+      sourceCascadeId: b.cascadeId || '',
+      sourceStepIndex: b.stepIndex ?? null,
+      sourceModel: b.model || b.modelLabel || '',
+      systemInstruction: payload.systemInstruction || '',
+      messages: Array.isArray(payload.messages) ? payload.messages : [],
+      tools: Array.isArray(payload.tools) ? payload.tools : [],
+      baseline: b,
+      expectedOutput: payload.expectedOutput || '',
+      redactSecrets: payload.redactSecrets !== false
+    });
+  }
 
   function canUseRequestReplay() {
     try {
@@ -27350,7 +27449,10 @@
         if (!api || typeof api.abortReplayRequest !== 'function') return { ok: false };
         return api.abortReplayRequest(payload);
       },
-      onReplayEvent: typeof api?.onReplayEvent === 'function' ? (cb) => api.onReplayEvent(cb) : null
+      onReplayEvent: typeof api?.onReplayEvent === 'function' ? (cb) => api.onReplayEvent(cb) : null,
+      ...(canUseEvalExperiments() ? {
+        onAddToDataset: (payload) => { void openAddToDatasetFromReplay(payload); }
+      } : {})
     });
     return requestReplayDrawerInst;
   }
@@ -27461,6 +27563,7 @@
     if (!containerEl || !mod || typeof mod.createRequestsTable !== 'function') return null;
     const resolveCurrentTheme = () => (isLightWorkspaceThemeNow() ? 'light' : 'dark');
     const replayEnabled = canUseRequestReplay();
+    const evalEnabled = canUseEvalExperiments();
     const inst = mod.createRequestsTable(containerEl, {
       document,
       window,
@@ -27489,6 +27592,20 @@
             return;
           }
           openRequestReplayFromLedger(payload);
+        }
+      } : {}),
+      ...(evalEnabled ? {
+        onAddToDataset: (payload) => {
+          void openAddToDatasetFromLedger(payload);
+        },
+        onOpenEvalStudio: () => {
+          const ui = getOrCreateEvalExperimentsUI();
+          if (ui) {
+            void ui.openStudio({
+              lang: currentPanelLanguage || 'zh-CN',
+              theme: isLightWorkspaceThemeNow() ? 'light' : 'dark'
+            });
+          }
         }
       } : {}),
       onRefresh: async () => {
@@ -83783,6 +83900,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       '/session-search-query': 'querySessionSearch',
       '/session-tags-action': 'sessionTagsAction',
       '/request-annotations': 'requestAnnotations',
+      '/eval-experiments': 'evalExperiments',
       '/code-snippet-open-editor': 'openCodeSnippetInEditor'
     });
     const invokePluginBackendRoute = async (route, body = {}) => {

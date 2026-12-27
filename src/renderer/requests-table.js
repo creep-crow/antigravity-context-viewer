@@ -158,6 +158,8 @@
     'reqTable.exportEmpty': { 'zh-CN': '当前筛选条件下没有可导出的记录', 'zh-TW': '目前篩選條件下沒有可匯出的記錄', en: 'No records match the active filter' },
     'reqTable.exportFail': { 'zh-CN': '导出失败：{err}', 'zh-TW': '匯出失敗：{err}', en: 'Export failed: {err}' },
     'reqTable.replay': { 'zh-CN': '重放', 'zh-TW': '重放', en: 'Replay' },
+    'reqTable.addToDataset': { 'zh-CN': '加入数据集', 'zh-TW': '加入資料集', en: 'Add to Dataset' },
+    'reqTable.evalStudio': { 'zh-CN': '数据集与实验', 'zh-TW': '資料集與實驗', en: 'Datasets & Experiments' },
     'ledgerExport.retry': { 'zh-CN': '重试', 'zh-TW': '重試', en: 'Retry' },
     'ledgerExport.dismiss': { 'zh-CN': '关闭', 'zh-TW': '關閉', en: 'Dismiss' },
     'ledgerExport.errUnavailable': { 'zh-CN': '当前环境暂不支持导出功能', 'zh-TW': '目前環境暫不支援匯出功能', en: 'Export is unavailable in this environment' },
@@ -2231,6 +2233,18 @@
     actionsEl.appendChild(annFilterSeg);
     actionsEl.appendChild(sortSlot);
     actionsEl.appendChild(syncPriceBtn);
+    if (typeof options.onOpenEvalStudio === 'function') {
+      const evalStudioBtn = doc.createElement('button');
+      evalStudioBtn.type = 'button';
+      evalStudioBtn.className = 'rt-btn';
+      evalStudioBtn.setAttribute('data-rt-open-eval-studio', 'true');
+      evalStudioBtn.textContent = rtT('reqTable.evalStudio');
+      evalStudioBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        options.onOpenEvalStudio();
+      });
+      actionsEl.appendChild(evalStudioBtn);
+    }
     actionsEl.appendChild(exportWrap);
     actionsEl.appendChild(refreshBtn);
 
@@ -3891,6 +3905,25 @@
           });
         });
         detailFooter.appendChild(replayBtn);
+      }
+
+      if (typeof options.onAddToDataset === 'function') {
+        const addDsBtn = doc.createElement('button');
+        addDsBtn.type = 'button';
+        addDsBtn.className = 'rt-btn';
+        addDsBtn.setAttribute('data-rt-add-to-dataset', String(rec?.callId || rec?.cascadeId || '1'));
+        addDsBtn.textContent = rtT('reqTable.addToDataset');
+        addDsBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          options.onAddToDataset({
+            record: rec,
+            costDetail,
+            speedPair,
+            timeInfo,
+            sessionTitle: getSessionTitle(rec)
+          });
+        });
+        detailFooter.appendChild(addDsBtn);
       }
 
       td.appendChild(detailFooter);

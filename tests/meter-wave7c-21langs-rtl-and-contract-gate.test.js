@@ -878,8 +878,8 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      66,
-      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、request-replay.js 应全部纳入安装清单'
+      67,
+      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、request-replay.js、eval-experiments.js 应全部纳入安装清单'
     );
     for (const sharedMod of [
       'runtime-utils.js',
@@ -1174,7 +1174,14 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'windowsPathToWslPath',
         'wslPathToWindowsUncPath'
       ],
-      'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache']
+      'local-api.js': ['connect', 'connectOrigin', 'createReadHotPathCache'],
+      'eval-experiments.js': [
+        'createDataset',
+        'addDatasetItemFromRequest',
+        'createExperimentRunner',
+        'compareExperimentRuns',
+        'dispatchEvalAction'
+      ]
     };
 
     assert.deepEqual([...nodeModules].sort(), Object.keys(publicApiContract).sort());

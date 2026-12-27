@@ -53,7 +53,8 @@
       statusCompleted: '重放完成',
       errorEmptyMsg: '请至少输入一条非空消息后再运行重放。',
       errorNoModel: '请选择一个已启用的目标模型。',
-      errorUnavailable: '当前宿主环境不支持请求重放。'
+      errorUnavailable: '当前宿主环境不支持请求重放。',
+      addToDataset: '加入数据集'
     },
     'zh-TW': {
       title: '請求重放',
@@ -105,7 +106,8 @@
       statusCompleted: '重放完成',
       errorEmptyMsg: '請至少輸入一條非空訊息後再執行重放。',
       errorNoModel: '請選擇一個已啟用的目標模型。',
-      errorUnavailable: '目前宿主環境不支援請求重放。'
+      errorUnavailable: '目前宿主環境不支援請求重放。',
+      addToDataset: '加入資料集'
     },
     en: {
       title: 'Request Replay',
@@ -157,7 +159,8 @@
       statusCompleted: 'Completed',
       errorEmptyMsg: 'Enter at least one non-empty message before running replay.',
       errorNoModel: 'Select an active configured model.',
-      errorUnavailable: 'Request replay is unavailable in this host.'
+      errorUnavailable: 'Request replay is unavailable in this host.',
+      addToDataset: 'Add to Dataset'
     }
   });
 
@@ -756,6 +759,11 @@
     statusEl.className = 'ag-replay-status-text';
     const footerRight = doc.createElement('div');
     footerRight.className = 'ag-replay-actions-right';
+    const addDatasetBtn = doc.createElement('button');
+    addDatasetBtn.type = 'button';
+    addDatasetBtn.className = 'ag-replay-btn';
+    addDatasetBtn.setAttribute('data-ag-replay-add-dataset', 'true');
+    addDatasetBtn.hidden = typeof options.onAddToDataset !== 'function';
     const cancelBtn = doc.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'ag-replay-btn ag-replay-btn-danger';
@@ -765,6 +773,7 @@
     runBtn.type = 'button';
     runBtn.className = 'ag-replay-btn ag-replay-btn-primary';
     runBtn.setAttribute('data-ag-replay-run', 'true');
+    footerRight.appendChild(addDatasetBtn);
     footerRight.appendChild(cancelBtn);
     footerRight.appendChild(runBtn);
     footer.appendChild(statusEl);
@@ -930,6 +939,9 @@
 
       runBtn.textContent = state.running ? copy.running : copy.run;
       runBtn.disabled = state.running || state.loadingContext || state.models.length === 0;
+      addDatasetBtn.textContent = copy.addToDataset;
+      addDatasetBtn.hidden = typeof options.onAddToDataset !== 'function';
+      addDatasetBtn.disabled = state.loadingContext;
       cancelBtn.hidden = !state.running;
       cancelBtn.disabled = state.cancelling;
       cancelBtn.textContent = state.cancelling ? copy.cancelling : copy.cancel;
@@ -1305,6 +1317,18 @@
     }
 
     closeBtn.addEventListener('click', () => { void close(); });
+    addDatasetBtn.addEventListener('click', () => {
+      if (typeof options.onAddToDataset !== 'function') return;
+      options.onAddToDataset({
+        source: state.source,
+        systemInstruction: state.systemInstruction,
+        messages: state.messages.map((m) => ({ role: m.role, text: m.text })),
+        tools: Array.isArray(state.tools) ? state.tools.slice() : [],
+        baseline: state.baseline || {},
+        redactSecrets: state.redactSecrets !== false,
+        expectedOutput: state.streamText || ''
+      });
+    });
     cancelBtn.addEventListener('click', () => { void abortActiveReplay(); });
     runBtn.addEventListener('click', () => { void runReplay(); });
     backdrop.addEventListener('click', (ev) => {
@@ -1397,7 +1421,7 @@
       runReplay,
       dispose,
       getState: () => ({ ...state }),
-      elements: { backdrop, panel, runBtn, cancelBtn, closeBtn }
+      elements: { backdrop, panel, runBtn, cancelBtn, closeBtn, addDatasetBtn }
     };
   }
 

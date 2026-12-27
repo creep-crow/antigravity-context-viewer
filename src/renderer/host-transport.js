@@ -51,7 +51,8 @@ const DEFAULT_DESKTOP_HOST_CAPABILITIES = {
   workStepsTranslate: true,
   starBadge: true,
   communitySubmit: true,
-  requestReplay: true
+  requestReplay: true,
+  evalExperiments: true
 };
 
 const HOST_TRANSPORT_ROUTE_CAPABILITY_MAP = {
@@ -147,7 +148,8 @@ const HOST_TRANSPORT_ROUTE_CAPABILITY_MAP = {
   '/host-guard-action': 'hostGuard',
   '/plugin-state': 'pluginState',
   '/replay-request': 'requestReplay',
-  '/replay-abort': 'requestReplay'
+  '/replay-abort': 'requestReplay',
+  '/eval-experiments': 'evalExperiments'
 };
 
 function normalizeHostCapabilities(raw) {
