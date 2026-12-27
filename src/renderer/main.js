@@ -27426,6 +27426,24 @@
     const mod = typeof window !== 'undefined' ? window.AGRequestReplayDrawer : null;
     const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
     const cid = String(cascadeId || request?.cascadeId || '').trim();
+
+    if (api && typeof api.replayRequest === 'function') {
+      try {
+        const res = await api.replayRequest({
+          action: 'hydrate-context',
+          cascadeId: cid,
+          stepIndex,
+          request,
+          fallbackTimeline: fallbackTimeline || null
+        });
+        if (res && res.ok && res.hydrated && typeof res.hydrated === 'object') {
+          return res.hydrated;
+        }
+      } catch {
+        // Fall back to renderer-side hydration when host IPC hydration is unavailable.
+      }
+    }
+
     let timeline = fallbackTimeline || null;
     let turnState = null;
 
