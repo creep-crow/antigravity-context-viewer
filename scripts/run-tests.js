@@ -502,6 +502,7 @@ const TEST_FILES = [
   'tests/rsi-r36-live-cdp-frozen-backdrop-skip.test.js',
   'tests/meter-session-search-async-pool.test.js',
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
+  'tests/meter-outbound-http.test.js',
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
   'tests/check-dead-functions.test.js',
