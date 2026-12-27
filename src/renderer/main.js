@@ -27477,24 +27477,46 @@
     const drawer = getOrCreateRequestReplayDrawer();
     if (!drawer) return;
     const rec = payload.record || payload || {};
-    const costUsd = payload.costDetail?.isPriced ? payload.costDetail.totalCost : (rec.costUsd ?? rec.estimatedCostUsd ?? null);
-    const requestMeta = {
+    const metricsSpec = typeof globalThis !== 'undefined' ? globalThis.__AGMetricsSpec : null;
+    const costUsd = payload.costDetail?.isPriced
+      ? (payload.costDetail.costUSD ?? payload.costDetail.costUsd ?? null)
+      : (rec.costUsd ?? rec.costUSD ?? rec.estimatedCostUsd ?? null);
+    const baselineSource = {
       ...rec,
       costUsd
+    };
+    if (payload.costDetail && typeof payload.costDetail === 'object') {
+      if (payload.costDetail.inp != null) baselineSource.uncachedInputTokens = payload.costDetail.inp;
+      if (payload.costDetail.outp != null) baselineSource.outputTokens = payload.costDetail.outp;
+      if (payload.costDetail.cacheRead != null) baselineSource.cacheReadTokens = payload.costDetail.cacheRead;
+      if (payload.costDetail.hasCacheWrite && payload.costDetail.cacheWrite != null) {
+        baselineSource.cacheWriteTokens = payload.costDetail.cacheWrite;
+      }
+    }
+    const baseline = metricsSpec && typeof metricsSpec.normalizeReplayBaselineMetrics === 'function'
+      ? metricsSpec.normalizeReplayBaselineMetrics(baselineSource)
+      : {
+        model: rec.model || rec.modelExactId || '',
+        modelLabel: rec.modelLabel || rec.model || '',
+        ttftMs: rec.ttftMs != null ? Number(rec.ttftMs) : (rec.ttftSec != null ? Math.round(Number(rec.ttftSec) * 1000) : null),
+        durationMs: rec.durationMs != null ? Number(rec.durationMs) : (rec.durationSec != null ? Math.round(Number(rec.durationSec) * 1000) : null),
+        inputTokens: baselineSource.uncachedInputTokens ?? rec.inputTokens ?? null,
+        outputTokens: baselineSource.outputTokens ?? rec.outputTokens ?? null,
+        cacheReadTokens: baselineSource.cacheReadTokens ?? rec.cacheReadTokens ?? null,
+        cacheWriteTokens: baselineSource.cacheWriteTokens ?? rec.cacheWriteTokens ?? null,
+        totalTokens: rec.totalTokens ?? null,
+        costUsd
+      };
+    const requestMeta = {
+      ...rec,
+      costUsd,
+      ...(baseline.inputTokens !== null ? { uncachedInputTokens: baseline.inputTokens } : {})
     };
     void drawer.open({
       source: 'ledger',
       lang: currentPanelLanguage || 'zh-CN',
       theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
-      baseline: {
-        model: rec.model || rec.modelExactId || '',
-        modelLabel: rec.modelLabel || rec.model || '',
-        ttftMs: rec.ttftSec != null ? Math.round(Number(rec.ttftSec) * 1000) : null,
-        durationMs: rec.durationSec != null ? Math.round(Number(rec.durationSec) * 1000) : null,
-        inputTokens: payload.costDetail?.inp ?? rec.inputTokens ?? null,
-        outputTokens: payload.costDetail?.outp ?? rec.outputTokens ?? null,
-        costUsd
-      },
+      baseline,
       hydrate: () => hydrateReplayContextFromHost({
         cascadeId: rec.cascadeId || '',
         stepIndex: rec.stepIndex ?? null,
@@ -27507,32 +27529,48 @@
     const drawer = getOrCreateRequestReplayDrawer();
     if (!drawer) return;
     const ev = payload.event || {};
+    const rawNode = ev.rawNode && typeof ev.rawNode === 'object' ? ev.rawNode : {};
     const cid = String(payload.cascadeId || '').trim();
+    const metricsSpec = typeof globalThis !== 'undefined' ? globalThis.__AGMetricsSpec : null;
     const requestMeta = {
       cascadeId: cid,
       stepIndex: payload.stepIndex ?? ev.stepIndex ?? null,
-      model: ev.rawNode?.model || ev.modelLabel || '',
+      model: rawNode.model || ev.modelLabel || '',
       modelLabel: ev.modelLabel || '',
-      durationMs: ev.durationMs ?? null,
-      ttftMs: ev.rawNode?.ttftMs ?? (ev.rawNode?.ttftSec != null ? Math.round(Number(ev.rawNode.ttftSec) * 1000) : null),
-      inputTokens: ev.inputTokens ?? null,
-      outputTokens: ev.outputTokens ?? null,
-      cacheReadTokens: ev.cacheReadTokens ?? null,
-      costUsd: ev.costUsd ?? null
+      durationMs: ev.durationMs ?? rawNode.durationMs ?? null,
+      durationSec: ev.durationSec ?? rawNode.durationSec ?? null,
+      ttftMs: rawNode.ttftMs ?? ev.ttftMs ?? (rawNode.ttftSec != null ? Math.round(Number(rawNode.ttftSec) * 1000) : null),
+      ttftSec: ev.ttftSec ?? rawNode.ttftSec ?? null,
+      inputTokens: ev.inputTokens ?? rawNode.inputTokens ?? null,
+      uncachedInputTokens: ev.uncachedInputTokens ?? rawNode.uncachedInputTokens ?? null,
+      outputTokens: ev.outputTokens ?? rawNode.outputTokens ?? null,
+      cacheReadTokens: ev.cacheReadTokens ?? rawNode.cacheReadTokens ?? null,
+      cacheWriteTokens: ev.cacheWriteTokens ?? ev.cacheCreationInputTokens ?? rawNode.cacheWriteTokens ?? rawNode.cacheCreationInputTokens ?? null,
+      inputIncludesCache: ev.inputIncludesCache ?? rawNode.inputIncludesCache,
+      cacheCreationTokensIncluded: ev.cacheCreationTokensIncluded ?? rawNode.cacheCreationTokensIncluded,
+      freshInputIncludesCacheWrite: ev.freshInputIncludesCacheWrite ?? rawNode.freshInputIncludesCacheWrite,
+      totalTokens: ev.totalTokens ?? rawNode.totalTokens ?? null,
+      costUsd: ev.costUsd ?? ev.costUSD ?? rawNode.costUsd ?? rawNode.costUSD ?? null
     };
-    void drawer.open({
-      source: 'trace',
-      lang: currentPanelLanguage || 'zh-CN',
-      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
-      baseline: {
+    const baseline = metricsSpec && typeof metricsSpec.normalizeReplayBaselineMetrics === 'function'
+      ? metricsSpec.normalizeReplayBaselineMetrics(requestMeta)
+      : {
         model: requestMeta.model,
         modelLabel: requestMeta.modelLabel,
         ttftMs: requestMeta.ttftMs,
         durationMs: requestMeta.durationMs,
         inputTokens: requestMeta.inputTokens,
         outputTokens: requestMeta.outputTokens,
+        cacheReadTokens: requestMeta.cacheReadTokens,
+        cacheWriteTokens: requestMeta.cacheWriteTokens,
+        totalTokens: requestMeta.totalTokens,
         costUsd: requestMeta.costUsd
-      },
+      };
+    void drawer.open({
+      source: 'trace',
+      lang: currentPanelLanguage || 'zh-CN',
+      theme: isLightWorkspaceThemeNow() ? 'light' : 'dark',
+      baseline,
       hydrate: () => hydrateReplayContextFromHost({
         cascadeId: cid,
         stepIndex: requestMeta.stepIndex,
