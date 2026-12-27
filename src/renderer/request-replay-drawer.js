@@ -53,7 +53,11 @@
       statusCompleted: '重放完成',
       errorEmptyMsg: '请至少输入一条非空消息后再运行重放。',
       errorNoModel: '请选择一个已启用的目标模型。',
-      errorUnavailable: '当前宿主环境不支持请求重放。'
+      errorUnavailable: '当前宿主环境不支持请求重放。',
+      modelsLoadError: '加载外部模型列表失败：{error}',
+      retryModels: '重试',
+      retryingModels: '正在重试…',
+      dismissError: '关闭提示'
     },
     'zh-TW': {
       title: '請求重放',
@@ -105,7 +109,11 @@
       statusCompleted: '重放完成',
       errorEmptyMsg: '請至少輸入一條非空訊息後再執行重放。',
       errorNoModel: '請選擇一個已啟用的目標模型。',
-      errorUnavailable: '目前宿主環境不支援請求重放。'
+      errorUnavailable: '目前宿主環境不支援請求重放。',
+      modelsLoadError: '載入外部模型列表失敗：{error}',
+      retryModels: '重試',
+      retryingModels: '正在重試…',
+      dismissError: '關閉提示'
     },
     en: {
       title: 'Request Replay',
@@ -157,7 +165,11 @@
       statusCompleted: 'Completed',
       errorEmptyMsg: 'Enter at least one non-empty message before running replay.',
       errorNoModel: 'Select an active configured model.',
-      errorUnavailable: 'Request replay is unavailable in this host.'
+      errorUnavailable: 'Request replay is unavailable in this host.',
+      modelsLoadError: 'Failed to load external models: {error}',
+      retryModels: 'Retry',
+      retryingModels: 'Retrying…',
+      dismissError: 'Dismiss'
     }
   });
 
@@ -466,6 +478,41 @@
   color: var(--ag-rp-err-fg);
   overflow-wrap: anywhere;
 }
+.ag-replay-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--ag-rp-err-border);
+  background: var(--ag-rp-err-bg);
+  color: var(--ag-rp-err-fg);
+  font-size: 12px;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+.ag-replay-alert-banner[hidden] {
+  display: none;
+}
+.ag-replay-alert-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ag-replay-alert-dismiss {
+  flex: 0 0 auto;
+}
+.ag-replay-models-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ag-replay-models-error-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ag-replay-compare {
   border: 1px solid var(--ag-rp-border);
   border-radius: 10px;
@@ -693,8 +740,10 @@
       theme: options.theme || 'dark',
       source: 'ledger',
       loadingContext: false,
+      loadingModels: false,
       metadataOnly: false,
       models: [],
+      modelsLoadError: '',
       selectedModel: '',
       effort: '',
       temperature: '',
@@ -745,6 +794,21 @@
     header.appendChild(titleWrap);
     header.appendChild(closeBtn);
     panel.appendChild(header);
+
+    const alertBanner = doc.createElement('div');
+    alertBanner.className = 'ag-replay-alert-banner';
+    alertBanner.setAttribute('role', 'alert');
+    alertBanner.setAttribute('data-ag-replay-error', 'true');
+    alertBanner.hidden = true;
+    const alertTextEl = doc.createElement('span');
+    alertTextEl.className = 'ag-replay-alert-text';
+    const alertDismissBtn = doc.createElement('button');
+    alertDismissBtn.type = 'button';
+    alertDismissBtn.className = 'ag-replay-btn ag-replay-btn-sm ag-replay-alert-dismiss';
+    alertDismissBtn.setAttribute('data-ag-replay-error-dismiss', 'true');
+    alertBanner.appendChild(alertTextEl);
+    alertBanner.appendChild(alertDismissBtn);
+    panel.appendChild(alertBanner);
 
     const body = doc.createElement('div');
     body.className = 'ag-replay-body';
@@ -831,11 +895,103 @@
       });
     }
 
+    let openSeq = 0;
+    let modelsReloadSeq = 0;
     let outputPreEl = null;
     let reasoningPreEl = null;
     let reasoningDetailsEl = null;
     let toolCallsWrapEl = null;
     let compareWrapEl = null;
+
+    function pickSelectedModel(list, baseline, currentSelected = '') {
+      if (!Array.isArray(list) || list.length === 0) return '';
+      if (currentSelected && list.some((m) => m && m.slug === currentSelected)) {
+        return currentSelected;
+      }
+      const origModel = String(baseline?.model || baseline?.modelLabel || '').toLowerCase();
+      if (origModel) {
+        const matched = list.find(
+          (m) =>
+            m &&
+            (String(m.slug || '').toLowerCase() === origModel ||
+              String(m.id || '').toLowerCase() === origModel ||
+              String(m.upstreamId || '').toLowerCase() === origModel ||
+              String(m.label || '').toLowerCase() === origModel)
+        );
+        if (matched && matched.slug) return matched.slug;
+      }
+      return list[0]?.slug || '';
+    }
+
+    async function fetchModelsResult() {
+      if (typeof options.listModels !== 'function') {
+        return { ok: true, models: [], error: '' };
+      }
+      try {
+        const res = await options.listModels();
+        if (Array.isArray(res)) {
+          return { ok: true, models: res, error: '' };
+        }
+        if (res && typeof res === 'object') {
+          if (res.ok === false) {
+            return {
+              ok: false,
+              models: [],
+              error: String(res.error || 'list_models_failed')
+            };
+          }
+          return {
+            ok: true,
+            models: Array.isArray(res.models) ? res.models : [],
+            error: ''
+          };
+        }
+        return { ok: false, models: [], error: 'list_models_failed' };
+      } catch (err) {
+        return {
+          ok: false,
+          models: [],
+          error: String(err?.message || err || 'list_models_failed')
+        };
+      }
+    }
+
+    function renderAlertBanner(copy) {
+      const c = copy || resolveReplayCopy(state.lang);
+      const hasErr = Boolean(state.errorText);
+      alertBanner.hidden = !hasErr;
+      alertTextEl.textContent = hasErr ? state.errorText : '';
+      alertDismissBtn.textContent = c.dismissError;
+      alertDismissBtn.setAttribute('aria-label', c.dismissError);
+    }
+
+    async function reloadModels() {
+      if (state.disposed || !state.open || state.loadingContext) return;
+      const seq = openSeq;
+      const reloadSeq = ++modelsReloadSeq;
+      state.loadingModels = true;
+      render();
+      try {
+        const modelsRes = await fetchModelsResult();
+        if (seq !== openSeq || reloadSeq !== modelsReloadSeq || !state.open || state.disposed) {
+          return;
+        }
+        if (modelsRes.ok) {
+          state.models = modelsRes.models;
+          state.modelsLoadError = '';
+          state.selectedModel = pickSelectedModel(modelsRes.models, state.baseline, state.selectedModel);
+        } else {
+          state.models = [];
+          state.modelsLoadError = modelsRes.error;
+          state.selectedModel = '';
+        }
+      } finally {
+        if (seq === openSeq && reloadSeq === modelsReloadSeq && state.open && !state.disposed) {
+          state.loadingModels = false;
+          render();
+        }
+      }
+    }
 
     function buildCompareTable(copy) {
       const table = doc.createElement('table');
@@ -936,6 +1092,7 @@
       statusEl.textContent = state.loadingContext
         ? copy.loadingContext
         : (state.statusText || (state.redactedTotal > 0 ? formatTemplate(copy.redactedCount, { n: state.redactedTotal }) : ''));
+      renderAlertBanner(copy);
 
       const frag = doc.createDocumentFragment();
 
@@ -957,7 +1114,26 @@
         frag.appendChild(notice);
       }
 
-      if (!state.loadingContext && state.models.length === 0) {
+      if (!state.loadingContext && state.modelsLoadError) {
+        const errNotice = doc.createElement('div');
+        errNotice.className = 'ag-replay-error ag-replay-models-error';
+        errNotice.setAttribute('data-ag-replay-models-error', 'true');
+        const errText = doc.createElement('span');
+        errText.className = 'ag-replay-models-error-text';
+        errText.textContent = formatTemplate(copy.modelsLoadError, { error: state.modelsLoadError });
+        const retryBtn = doc.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'ag-replay-btn ag-replay-btn-sm';
+        retryBtn.setAttribute('data-ag-replay-retry-models', 'true');
+        retryBtn.textContent = state.loadingModels ? copy.retryingModels : copy.retryModels;
+        retryBtn.disabled = state.running || state.loadingModels;
+        retryBtn.addEventListener('click', () => {
+          void reloadModels();
+        });
+        errNotice.appendChild(errText);
+        errNotice.appendChild(retryBtn);
+        frag.appendChild(errNotice);
+      } else if (!state.loadingContext && state.models.length === 0) {
         const noMod = doc.createElement('div');
         noMod.className = 'ag-replay-notice';
         noMod.setAttribute('data-ag-replay-no-models', 'true');
@@ -1158,14 +1334,6 @@
       msgSec.appendChild(msgList);
       frag.appendChild(msgSec);
 
-      if (state.errorText) {
-        const errBox = doc.createElement('div');
-        errBox.className = 'ag-replay-error';
-        errBox.setAttribute('data-ag-replay-error', 'true');
-        errBox.textContent = state.errorText;
-        frag.appendChild(errBox);
-      }
-
       const outBox = doc.createElement('div');
       outBox.className = 'ag-replay-output-box';
       const outTitle = doc.createElement('div');
@@ -1196,7 +1364,9 @@
       outBox.appendChild(toolCallsWrapEl);
       frag.appendChild(outBox);
 
+      const prevScrollTop = Number.isFinite(body.scrollTop) ? body.scrollTop : 0;
       body.replaceChildren(frag);
+      body.scrollTop = prevScrollTop;
       if (state.toolCalls.length > 0) renderOutputOnly();
     }
 
@@ -1296,14 +1466,22 @@
     }
 
     async function close() {
+      const closeSeq = ++openSeq;
       if (!state.open) return;
       if (state.running || state.activeReplayId) {
         await abortActiveReplay();
       }
+      if (closeSeq !== openSeq) return;
       state.open = false;
+      state.loadingContext = false;
+      state.loadingModels = false;
       backdrop.hidden = true;
     }
 
+    alertDismissBtn.addEventListener('click', () => {
+      state.errorText = '';
+      renderAlertBanner();
+    });
     closeBtn.addEventListener('click', () => { void close(); });
     cancelBtn.addEventListener('click', () => { void abortActiveReplay(); });
     runBtn.addEventListener('click', () => { void runReplay(); });
@@ -1321,14 +1499,19 @@
     }
 
     async function open(openOpts = {}) {
+      if (state.disposed) return;
+      const seq = ++openSeq;
       if (state.running || state.activeReplayId) {
         await abortActiveReplay();
       }
+      if (seq !== openSeq || state.disposed) return;
       state.open = true;
       state.lang = openOpts.lang || state.lang;
       state.theme = openOpts.theme || state.theme;
       state.source = openOpts.source === 'trace' ? 'trace' : 'ledger';
       state.loadingContext = true;
+      state.loadingModels = false;
+      state.modelsLoadError = '';
       state.metadataOnly = false;
       state.systemInstruction = '';
       state.messages = [{ role: 'user', text: '' }];
@@ -1341,16 +1524,23 @@
       state.statusText = '';
       state.redactedTotal = 0;
       state.baseline = openOpts.baseline || {};
+      body.scrollTop = 0;
       backdrop.hidden = false;
       render();
 
       try {
         const [modelsRes, hydrated] = await Promise.all([
-          typeof options.listModels === 'function' ? Promise.resolve(options.listModels()).catch(() => ({ ok: false, models: [] })) : Promise.resolve({ ok: true, models: [] }),
+          fetchModelsResult(),
           typeof openOpts.hydrate === 'function' ? Promise.resolve(openOpts.hydrate()).catch(() => null) : Promise.resolve(openOpts.hydrated || null)
         ]);
-        const list = Array.isArray(modelsRes?.models) ? modelsRes.models : (Array.isArray(modelsRes) ? modelsRes : []);
-        state.models = list;
+        if (seq !== openSeq || !state.open || state.disposed) return;
+        if (modelsRes.ok) {
+          state.models = modelsRes.models;
+          state.modelsLoadError = '';
+        } else {
+          state.models = [];
+          state.modelsLoadError = modelsRes.error;
+        }
         if (hydrated && typeof hydrated === 'object') {
           state.systemInstruction = String(hydrated.systemInstruction || '');
           state.messages = Array.isArray(hydrated.messages) && hydrated.messages.length
@@ -1362,22 +1552,19 @@
         } else {
           state.metadataOnly = true;
         }
-        const origModel = String(state.baseline?.model || state.baseline?.modelLabel || '').toLowerCase();
-        const matched = list.find((m) =>
-          m.slug.toLowerCase() === origModel ||
-          m.id.toLowerCase() === origModel ||
-          m.upstreamId.toLowerCase() === origModel ||
-          m.label.toLowerCase() === origModel
-        );
-        state.selectedModel = matched ? matched.slug : (list[0]?.slug || '');
+        state.selectedModel = pickSelectedModel(state.models, state.baseline);
       } finally {
-        state.loadingContext = false;
-        render();
+        if (seq === openSeq && state.open && !state.disposed) {
+          state.loadingContext = false;
+          render();
+        }
       }
     }
 
     function dispose() {
+      openSeq += 1;
       state.disposed = true;
+      state.open = false;
       if (state.running || state.activeReplayId) {
         void abortActiveReplay();
       }
@@ -1394,10 +1581,11 @@
       open,
       close,
       abortActiveReplay,
+      reloadModels,
       runReplay,
       dispose,
       getState: () => ({ ...state }),
-      elements: { backdrop, panel, runBtn, cancelBtn, closeBtn }
+      elements: { backdrop, panel, alertBanner, body, runBtn, cancelBtn, closeBtn }
     };
   }
 
