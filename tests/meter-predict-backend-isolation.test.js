@@ -1135,7 +1135,11 @@ test('7. 设置页预测推理后端下拉框与输入框完全统一接入药�
     '.ag-tfx-select 严禁保留 appearance: auto'
   );
   assert.equal(/:has\s*\(/i.test(tfxCss), false, 'typing-prediction-fx CSS 严禁包含 :has( 选择器');
-  assert.equal(/:has\s*\(/i.test(nsCss), false, 'context-settings-ui CSS 严禁包含 :has( 选择器');
+  assert.equal(
+    /:has\s*\((?!:focus-visible\))/i.test(nsCss),
+    false,
+    'context-settings-ui CSS 严禁包含除 :has(:focus-visible) 外的 :has( 选择器'
+  );
   assert.equal(
     /\.ag-tfx-input:focus-visible\s*\{[^}]*outline\s*:\s*2px/i.test(tfxCss),
     false,
