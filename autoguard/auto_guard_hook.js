@@ -366,6 +366,122 @@ function scanBacktickGroup(raw, openTickIdx, inDouble = false, scanDepth = 0) {
   return { ok: false, endIdx: raw.length, body: '' };
 }
 
+function decodeAnsiCEscape(str, backslashIdx) {
+  if (backslashIdx + 1 >= str.length) {
+    return { ok: false, value: '', nextIdx: str.length, isControl: false };
+  }
+  const esc = str[backslashIdx + 1];
+  switch (esc) {
+    case "'":
+      return { ok: true, value: "'", nextIdx: backslashIdx + 2, isControl: false };
+    case '"':
+      return { ok: true, value: '"', nextIdx: backslashIdx + 2, isControl: false };
+    case '\\':
+      return { ok: true, value: '\\', nextIdx: backslashIdx + 2, isControl: false };
+    case '?':
+      return { ok: true, value: '?', nextIdx: backslashIdx + 2, isControl: false };
+    case 'a':
+      return { ok: true, value: '\x07', nextIdx: backslashIdx + 2, isControl: true };
+    case 'b':
+      return { ok: true, value: '\b', nextIdx: backslashIdx + 2, isControl: true };
+    case 'e':
+    case 'E':
+      return { ok: true, value: '\x1b', nextIdx: backslashIdx + 2, isControl: true };
+    case 'f':
+      return { ok: true, value: '\f', nextIdx: backslashIdx + 2, isControl: true };
+    case 'n':
+      return { ok: true, value: '\n', nextIdx: backslashIdx + 2, isControl: true };
+    case 'r':
+      return { ok: true, value: '\r', nextIdx: backslashIdx + 2, isControl: true };
+    case 't':
+      return { ok: true, value: '\t', nextIdx: backslashIdx + 2, isControl: true };
+    case 'v':
+      return { ok: true, value: '\v', nextIdx: backslashIdx + 2, isControl: true };
+    default:
+      break;
+  }
+
+  // Octal escape \nnn (1-3 octal digits)
+  if (esc >= '0' && esc <= '7') {
+    let end = backslashIdx + 1;
+    while (end < str.length && end < backslashIdx + 4 && str[end] >= '0' && str[end] <= '7') {
+      end += 1;
+    }
+    const code = parseInt(str.slice(backslashIdx + 1, end), 8) & 0xff;
+    const isControl = code < 0x20 || code === 0x7f;
+    return { ok: true, value: String.fromCharCode(code), nextIdx: end, isControl };
+  }
+
+  // Hex escape \xHH (1-2 hex digits)
+  if (esc === 'x') {
+    let end = backslashIdx + 2;
+    while (end < str.length && end < backslashIdx + 4 && /[0-9a-fA-F]/.test(str[end])) {
+      end += 1;
+    }
+    if (end === backslashIdx + 2) {
+      return { ok: false, value: '', nextIdx: backslashIdx + 2, isControl: false };
+    }
+    const code = parseInt(str.slice(backslashIdx + 2, end), 16);
+    const isControl = code < 0x20 || code === 0x7f;
+    return { ok: true, value: String.fromCharCode(code), nextIdx: end, isControl };
+  }
+
+  // Unicode escape \uHHHH (1-4 hex digits) or \UHHHHHHHH (1-8 hex digits)
+  if (esc === 'u' || esc === 'U') {
+    const maxDigits = esc === 'u' ? 4 : 8;
+    let end = backslashIdx + 2;
+    while (end < str.length && end < backslashIdx + 2 + maxDigits && /[0-9a-fA-F]/.test(str[end])) {
+      end += 1;
+    }
+    if (end === backslashIdx + 2) {
+      return { ok: false, value: '', nextIdx: backslashIdx + 2, isControl: false };
+    }
+    const codePoint = parseInt(str.slice(backslashIdx + 2, end), 16);
+    if (
+      !Number.isFinite(codePoint) ||
+      codePoint > 0x10ffff ||
+      (codePoint >= 0xd800 && codePoint <= 0xdfff)
+    ) {
+      return { ok: false, value: '', nextIdx: end, isControl: false };
+    }
+    const isControl =
+      codePoint < 0x20 || codePoint === 0x7f || (codePoint >= 0x80 && codePoint <= 0x9f);
+    return { ok: true, value: String.fromCodePoint(codePoint), nextIdx: end, isControl };
+  }
+
+  // Control character escape \cX
+  if (esc === 'c') {
+    if (backslashIdx + 2 >= str.length) {
+      return { ok: false, value: '', nextIdx: str.length, isControl: true };
+    }
+    const ctrlCh = str[backslashIdx + 2];
+    if (ctrlCh === "'") {
+      return { ok: false, value: '', nextIdx: backslashIdx + 2, isControl: true };
+    }
+    let nextIdx = backslashIdx + 3;
+    let effectiveCh = ctrlCh;
+    if (
+      ctrlCh === '\\' &&
+      backslashIdx + 3 < str.length &&
+      (str[backslashIdx + 3] === '\\' || str[backslashIdx + 3] === "'")
+    ) {
+      effectiveCh = str[backslashIdx + 3];
+      nextIdx = backslashIdx + 4;
+    }
+    const charCode = effectiveCh.toUpperCase().charCodeAt(0);
+    const code = charCode === 0x3f ? 0x7f : charCode ^ 0x40;
+    return {
+      ok: true,
+      value: String.fromCharCode(code & 0xff),
+      nextIdx,
+      isControl: true
+    };
+  }
+
+  // Unrecognized escape in Bash $'...' stays literal (backslash + char)
+  return { ok: true, value: `\\${esc}`, nextIdx: backslashIdx + 2, isControl: false };
+}
+
 function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
   if (scanDepth > MAX_SCAN_DEPTH) {
     return { ok: false, endIdx: raw.length };
@@ -375,10 +491,23 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
   let j = openParenIdx + 1;
   let innerSingle = false;
   let innerDouble = false;
+  let innerAnsiC = false;
   let doubleQuoteContent = '';
   while (j < raw.length && parenDepth > 0) {
     const c = raw[j];
     const next = j + 1 < raw.length ? raw[j + 1] : '';
+    if (innerAnsiC) {
+      if (c === '\\') {
+        if (j + 1 >= raw.length) {
+          return { ok: false, endIdx: raw.length };
+        }
+        j += 2;
+        continue;
+      }
+      if (c === "'") innerAnsiC = false;
+      j += 1;
+      continue;
+    }
     if (innerSingle) {
       if (c === "'") innerSingle = false;
       j += 1;
@@ -424,7 +553,16 @@ function scanParenGroup(raw, openParenIdx, scanDepth = 0, options = {}) {
       j += 1;
       continue;
     }
-    if (c === "'") {
+    if (c === '$' && next === "'") {
+      innerAnsiC = true;
+      j += 2;
+      continue;
+    } else if (c === '$' && next === '"') {
+      innerDouble = true;
+      doubleQuoteContent = '';
+      j += 2;
+      continue;
+    } else if (c === "'") {
       innerSingle = true;
     } else if (c === '"') {
       innerDouble = true;
@@ -456,6 +594,8 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
   const tokens = [];
   let i = 0;
   let unparseable = false;
+  let hasAnsiCOrLocaleQuoting = false;
+  let hasAnsiCControlEscape = false;
 
   while (i < s.length) {
     while (i < s.length && (s[i] === ' ' || s[i] === '\t')) i += 1;
@@ -466,6 +606,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
     let hadQuotesOrEscapes = false;
     let inSingle = false;
     let inDouble = false;
+    let inAnsiC = false;
     let doubleQuoteContent = '';
 
     // Peek raw unquoted span to check if this token looks like a Windows path (e.g. C:\, .\foo, \\server\share\)
@@ -476,6 +617,32 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
 
     while (i < s.length) {
       const ch = s[i];
+
+      if (inAnsiC) {
+        if (ch === "'") {
+          inAnsiC = false;
+          i += 1;
+        } else if (ch === '\\') {
+          const decoded = decodeAnsiCEscape(s, i);
+          if (!decoded.ok) {
+            unparseable = true;
+          } else {
+            value += decoded.value;
+          }
+          if (decoded.isControl) {
+            hasAnsiCControlEscape = true;
+          }
+          i = decoded.nextIdx;
+        } else {
+          const code = ch.charCodeAt(0);
+          if (code < 0x20 || code === 0x7f) {
+            hasAnsiCControlEscape = true;
+          }
+          value += ch;
+          i += 1;
+        }
+        continue;
+      }
 
       if (inSingle) {
         if (ch === "'") {
@@ -560,6 +727,23 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
         break;
       }
 
+      if (ch === '$' && i + 1 < s.length && s[i + 1] === "'") {
+        inAnsiC = true;
+        hadQuotesOrEscapes = true;
+        hasAnsiCOrLocaleQuoting = true;
+        i += 2;
+        continue;
+      }
+
+      if (ch === '$' && i + 1 < s.length && s[i + 1] === '"') {
+        inDouble = true;
+        doubleQuoteContent = '';
+        hadQuotesOrEscapes = true;
+        hasAnsiCOrLocaleQuoting = true;
+        i += 2;
+        continue;
+      }
+
       if (ch === "'") {
         inSingle = true;
         hadQuotesOrEscapes = true;
@@ -635,7 +819,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
       i += 1;
     }
 
-    if (inSingle || inDouble) {
+    if (inSingle || inDouble || inAnsiC) {
       unparseable = true;
     }
 
@@ -646,7 +830,7 @@ function tokenizeAndNormalizeSegment(rawSegment, options = {}) {
     });
   }
 
-  return { tokens, unparseable };
+  return { tokens, unparseable, hasAnsiCOrLocaleQuoting, hasAnsiCControlEscape };
 }
 
 function getCommandBinaryIndex(tokens) {
@@ -762,13 +946,16 @@ function computeSegmentViews(tokens) {
 function buildNormalizedSegment(rawSegment, options = {}) {
   const windowsPathCompat = options.windowsPathCompat !== false;
   const trimmed = String(rawSegment || '').trim();
-  const { tokens, unparseable } = tokenizeAndNormalizeSegment(trimmed, {
-    treatBacktickAsEscape: false,
-    windowsPathCompat
-  });
+  const { tokens, unparseable, hasAnsiCOrLocaleQuoting, hasAnsiCControlEscape } =
+    tokenizeAndNormalizeSegment(trimmed, {
+      treatBacktickAsEscape: false,
+      windowsPathCompat
+    });
   const posixView = computeSegmentViews(tokens);
 
   let hasCommandObfuscation = posixView.hasCommandObfuscation;
+  let segHasAnsiCOrLocaleQuoting = hasAnsiCOrLocaleQuoting;
+  let segHasAnsiCControlEscape = hasAnsiCControlEscape;
   const extraCandidates = [];
   if (trimmed.includes('`')) {
     const psRes = tokenizeAndNormalizeSegment(trimmed, {
@@ -777,6 +964,8 @@ function buildNormalizedSegment(rawSegment, options = {}) {
     });
     const psView = computeSegmentViews(psRes.tokens);
     if (psView.hasCommandObfuscation) hasCommandObfuscation = true;
+    if (psRes.hasAnsiCOrLocaleQuoting) segHasAnsiCOrLocaleQuoting = true;
+    if (psRes.hasAnsiCControlEscape) segHasAnsiCControlEscape = true;
     if (psView.normalized) extraCandidates.push(psView.normalized);
     if (psView.flagNormalized) extraCandidates.push(psView.flagNormalized);
     if (psView.binaryBasenameNormalized) extraCandidates.push(psView.binaryBasenameNormalized);
@@ -790,6 +979,8 @@ function buildNormalizedSegment(rawSegment, options = {}) {
     binaryBasenameNormalized: posixView.binaryBasenameNormalized,
     extraCandidates,
     hasCommandObfuscation,
+    hasAnsiCOrLocaleQuoting: segHasAnsiCOrLocaleQuoting,
+    hasAnsiCControlEscape: segHasAnsiCControlEscape,
     unparseable
   };
 }
@@ -820,6 +1011,7 @@ function parseShellCommandSinglePass(raw, options = {}) {
   let doubleQuoteContent = '';
   let inSingle = false;
   let inDouble = false;
+  let inAnsiC = false;
   let hasChaining = false;
   let hasPipe = false;
   let hasBackground = false;
@@ -827,6 +1019,8 @@ function parseShellCommandSinglePass(raw, options = {}) {
   let hasSubstitution = false;
   let hasSubshell = false;
   let hasRedirection = false;
+  let hasAnsiCOrLocaleQuoting = false;
+  let hasAnsiCControlEscape = false;
   let unparseable = false;
 
   const pushSegment = (op) => {
@@ -839,6 +1033,22 @@ function parseShellCommandSinglePass(raw, options = {}) {
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i];
     const next = i + 1 < raw.length ? raw[i + 1] : '';
+
+    if (inAnsiC) {
+      if (ch === '\\') {
+        if (i + 1 >= raw.length) {
+          unparseable = true;
+          current += ch;
+          continue;
+        }
+        current += ch + next;
+        i += 1;
+        continue;
+      }
+      current += ch;
+      if (ch === "'") inAnsiC = false;
+      continue;
+    }
 
     if (inSingle) {
       current += ch;
@@ -912,6 +1122,25 @@ function parseShellCommandSinglePass(raw, options = {}) {
     if (ch === ' ' || ch === '\t') {
       unquotedToken = '';
       current += ch;
+      continue;
+    }
+
+    if (ch === '$' && next === "'") {
+      inAnsiC = true;
+      hasAnsiCOrLocaleQuoting = true;
+      unquotedToken = '';
+      current += "$'";
+      i += 1;
+      continue;
+    }
+
+    if (ch === '$' && next === '"') {
+      inDouble = true;
+      hasAnsiCOrLocaleQuoting = true;
+      doubleQuoteContent = '';
+      unquotedToken = '';
+      current += '$"';
+      i += 1;
       continue;
     }
 
@@ -1084,7 +1313,7 @@ function parseShellCommandSinglePass(raw, options = {}) {
     unquotedToken += ch;
   }
 
-  if (inSingle || inDouble) {
+  if (inSingle || inDouble || inAnsiC) {
     unparseable = true;
   }
 
@@ -1100,6 +1329,8 @@ function parseShellCommandSinglePass(raw, options = {}) {
       const seg = buildNormalizedSegment(trimmed, { windowsPathCompat });
       segments.push(seg);
       if (seg.hasCommandObfuscation) hasCommandObfuscation = true;
+      if (seg.hasAnsiCOrLocaleQuoting) hasAnsiCOrLocaleQuoting = true;
+      if (seg.hasAnsiCControlEscape) hasAnsiCControlEscape = true;
       if (seg.unparseable) unparseable = true;
       fullParts.push(seg.normalized);
     }
@@ -1118,6 +1349,7 @@ function parseShellCommandSinglePass(raw, options = {}) {
     hasSubstitution ||
     hasSubshell ||
     hasRedirection ||
+    hasAnsiCControlEscape ||
     unparseable;
 
   return {
@@ -1133,6 +1365,8 @@ function parseShellCommandSinglePass(raw, options = {}) {
     hasSubshell,
     hasRedirection,
     hasCommandObfuscation,
+    hasAnsiCOrLocaleQuoting,
+    hasAnsiCControlEscape,
     unparseable,
     hasUnsafeShellSyntax
   };
@@ -1157,6 +1391,11 @@ function parseShellCommand(rawCommand, depth = 0) {
     winParsed.hasRedirection || Boolean(posixParsed && posixParsed.hasRedirection);
   let hasCommandObfuscation =
     winParsed.hasCommandObfuscation || Boolean(posixParsed && posixParsed.hasCommandObfuscation);
+  let hasAnsiCOrLocaleQuoting =
+    winParsed.hasAnsiCOrLocaleQuoting ||
+    Boolean(posixParsed && posixParsed.hasAnsiCOrLocaleQuoting);
+  let hasAnsiCControlEscape =
+    winParsed.hasAnsiCControlEscape || Boolean(posixParsed && posixParsed.hasAnsiCControlEscape);
   let unparseable = winParsed.unparseable || Boolean(posixParsed && posixParsed.unparseable);
 
   const alternateCandidates = [];
@@ -1187,6 +1426,8 @@ function parseShellCommand(rawCommand, depth = 0) {
         const inner = parseShellCommand(body, depth + 1);
         if (inner.unparseable) unparseable = true;
         if (inner.hasCommandObfuscation) hasCommandObfuscation = true;
+        if (inner.hasAnsiCOrLocaleQuoting) hasAnsiCOrLocaleQuoting = true;
+        if (inner.hasAnsiCControlEscape) hasAnsiCControlEscape = true;
         collectSegmentCandidates(inner, nestedCandidates);
         if (inner.alternateCandidates) {
           for (const alt of inner.alternateCandidates) {
@@ -1210,6 +1451,7 @@ function parseShellCommand(rawCommand, depth = 0) {
     hasSubstitution ||
     hasSubshell ||
     hasRedirection ||
+    hasAnsiCControlEscape ||
     unparseable;
 
   return {
@@ -1227,6 +1469,8 @@ function parseShellCommand(rawCommand, depth = 0) {
     hasSubshell,
     hasRedirection,
     hasCommandObfuscation,
+    hasAnsiCOrLocaleQuoting,
+    hasAnsiCControlEscape,
     unparseable,
     hasUnsafeShellSyntax
   };
@@ -1396,6 +1640,22 @@ function evaluateToolCallPure(input, config = {}) {
   }
 
   if (cfg.mode === 'guard_only') {
+    if (
+      kind === 'command' &&
+      parsedCmd &&
+      (parsedCmd.hasCommandObfuscation ||
+        (parsedCmd.hasUnsafeShellSyntax && parsedCmd.hasAnsiCOrLocaleQuoting))
+    ) {
+      return {
+        decision: 'force_ask',
+        reason: '[Auto Guard 风险确认] 命令包含混淆语法或 ANSI-C/本地化引号，请人工确认',
+        source: 'shell_metachar_guard',
+        matchedRule: 'Shell 元字符或命令混淆保护',
+        kind,
+        toolName,
+        target
+      };
+    }
     return {
       decision: 'allow',
       reason: 'Auto Guard 仅高危护栏模式：未命中高危规则，交由宿主策略处理',
