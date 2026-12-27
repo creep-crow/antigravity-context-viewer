@@ -997,3 +997,670 @@ test('renderer replay drawer guards async resolve and reject completions by requ
 
   drawer.dispose();
 });
+
+test('shared replay telemetry normalization aligns included-cache and cache-write flags across backend and renderer', () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.__AGMetricsSpec = metricsSpec;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const drawerMod = sandbox.AGRequestReplayDrawer;
+
+  // Case 1: inputIncludesCache: true
+  const includedCacheReq = {
+    model: 'claude-sonnet-4-5',
+    inputTokens: 10000,
+    cacheReadTokens: 8000,
+    outputTokens: 500,
+    inputIncludesCache: true,
+    costUSD: 0.0425
+  };
+  const backendBaseline = replayMod.buildBaselineMetrics(includedCacheReq);
+  const rendererHydrated = drawerMod.hydrateReplayPayloadFromData({ request: includedCacheReq });
+
+  assert.equal(backendBaseline.inputTokens, 2000);
+  assert.equal(backendBaseline.cacheReadTokens, 8000);
+  assert.equal(backendBaseline.outputTokens, 500);
+  assert.equal(backendBaseline.totalTokens, 10500);
+  assert.equal(backendBaseline.costUsd, 0.0425);
+
+  assert.equal(rendererHydrated.baseline.inputTokens, 2000);
+  assert.equal(rendererHydrated.baseline.cacheReadTokens, 8000);
+  assert.equal(rendererHydrated.baseline.outputTokens, 500);
+  assert.equal(rendererHydrated.baseline.totalTokens, 10500);
+  assert.equal(rendererHydrated.baseline.costUsd, 0.0425);
+
+  // Case 2: cacheCreationTokensIncluded & freshInputIncludesCacheWrite
+  const cacheWriteReq = {
+    model: 'claude-sonnet-4-5',
+    inputTokens: 10000,
+    cacheReadTokens: 5000,
+    cacheCreationInputTokens: 2000,
+    outputTokens: 400,
+    inputIncludesCache: true,
+    cacheCreationTokensIncluded: true
+  };
+  const cwBackend = replayMod.buildBaselineMetrics(cacheWriteReq);
+  const cwRenderer = drawerMod.hydrateReplayPayloadFromData({ request: cacheWriteReq });
+  assert.equal(cwBackend.inputTokens, 3000);
+  assert.equal(cwBackend.cacheWriteTokens, 2000);
+  assert.equal(cwBackend.totalTokens, 10400);
+  assert.deepEqual(cwRenderer.baseline, cwBackend);
+
+  // Case 3: freshInputIncludesCacheWrite without inputIncludesCache
+  const freshWriteReq = {
+    model: 'claude-sonnet-4-5',
+    inputTokens: 4000,
+    cacheReadTokens: 6000,
+    cacheWriteTokens: 1500,
+    outputTokens: 300,
+    freshInputIncludesCacheWrite: true
+  };
+  const fwBackend = replayMod.buildBaselineMetrics(freshWriteReq);
+  const fwRenderer = drawerMod.hydrateReplayPayloadFromData({ request: freshWriteReq });
+  assert.equal(fwBackend.inputTokens, 2500);
+  assert.equal(fwBackend.totalTokens, 10300);
+  assert.deepEqual(fwRenderer.baseline, fwBackend);
+
+  // Case 4: explicit uncachedInputTokens takes precedence
+  const explicitUncachedReq = {
+    model: 'gpt-4o',
+    inputTokens: 10000,
+    uncachedInputTokens: 1800,
+    cacheReadTokens: 8200,
+    outputTokens: 200
+  };
+  const euBackend = replayMod.buildBaselineMetrics(explicitUncachedReq);
+  const euRenderer = drawerMod.hydrateReplayPayloadFromData({ request: explicitUncachedReq });
+  assert.equal(euBackend.inputTokens, 1800);
+  assert.equal(euBackend.totalTokens, 10200);
+  assert.deepEqual(euRenderer.baseline, euBackend);
+});
+
+test('openRequestReplayFromLedger reads costDetail.costUSD and drawer.open preserves ledger cost and uncached input before and after async hydration', async () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
+  const fnStart = mainSrc.indexOf('function openRequestReplayFromLedger(payload = {})');
+  assert.ok(fnStart > 0, 'openRequestReplayFromLedger must exist in src/renderer/main.js');
+  const fnEnd = mainSrc.indexOf('function openRequestReplayFromTrace(payload = {})', fnStart);
+  assert.ok(fnEnd > fnStart, 'openRequestReplayFromTrace must follow openRequestReplayFromLedger');
+  const ledgerEntrySrc = mainSrc.slice(fnStart, fnEnd);
+  assert.equal(
+    ledgerEntrySrc.includes('costDetail.totalCost'),
+    false,
+    'openRequestReplayFromLedger must not read undefined costDetail.totalCost'
+  );
+  assert.match(ledgerEntrySrc, /costDetail\.costUSD/);
+
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.__AGMetricsSpec = metricsSpec;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const drawerMod = sandbox.AGRequestReplayDrawer;
+
+  function makeEl(tag) {
+    const listeners = new Map();
+    const attrs = new Map();
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      className: '',
+      textContent: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      hidden: false,
+      children: [],
+      style: {},
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      appendChild(child) {
+        if (child && child._isFragment) {
+          for (const c of child.children) {
+            c.parentNode = el;
+            el.children.push(c);
+          }
+          child.children = [];
+          return child;
+        }
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      replaceChildren(...nodes) {
+        el.children = [];
+        for (const n of nodes) el.appendChild(n);
+      },
+      replaceWith(next) {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) {
+          next.parentNode = el.parentNode;
+          el.parentNode.children[idx] = next;
+        }
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const i = list.indexOf(fn);
+        if (i >= 0) list.splice(i, 1);
+      },
+      querySelector(sel) {
+        const tagMatch = /^[a-z]+$/i.test(sel) ? sel.toUpperCase() : null;
+        const classMatch = sel.startsWith('.') ? sel.slice(1) : null;
+        const visit = (node) => {
+          for (const ch of node.children || []) {
+            if (tagMatch && ch.tagName === tagMatch) return ch;
+            if (
+              classMatch &&
+              String(ch.className || '')
+                .split(/\s+/)
+                .includes(classMatch)
+            )
+              return ch;
+            const nested = visit(ch);
+            if (nested) return nested;
+          }
+          return null;
+        };
+        return visit(el);
+      }
+    };
+    return el;
+  }
+
+  function extractCompareRows(rootEl) {
+    const table = rootEl.querySelector('.ag-replay-compare-table');
+    if (!table) return [];
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return [];
+    return tbody.children.map((tr) => tr.children.map((td) => td.textContent));
+  }
+
+  const fakeDoc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+    })
+  };
+
+  const drawer = drawerMod.createRequestReplayDrawer({
+    document: fakeDoc,
+    window: { addEventListener() {}, removeEventListener() {} },
+    mountRoot: fakeDoc.body,
+    lang: 'en',
+    theme: 'dark',
+    listModels: async () => ({ ok: true, models: [] })
+  });
+
+  // Execute openRequestReplayFromLedger in a sandbox wired to our drawer
+  let resolveHydration = null;
+  let capturedOpenPromise = null;
+  const ledgerSandbox = {
+    globalThis: { __AGMetricsSpec: metricsSpec },
+    currentPanelLanguage: 'en',
+    isLightWorkspaceThemeNow: () => false,
+    getOrCreateRequestReplayDrawer: () => ({
+      open(opts) {
+        capturedOpenPromise = drawer.open(opts);
+        return capturedOpenPromise;
+      }
+    }),
+    hydrateReplayContextFromHost: ({ request }) =>
+      new Promise((resolve) => {
+        resolveHydration = () =>
+          resolve(
+            drawerMod.hydrateReplayPayloadFromData({
+              request: {
+                // Simulate raw record where costUsd is absent and inputTokens is raw 10000
+                model: request.model,
+                callId: 'call-hydrated-99',
+                inputTokens: 10000,
+                cacheReadTokens: 8000,
+                outputTokens: 500,
+                inputIncludesCache: true
+              },
+              turnState: {
+                steps: [{ stepIndex: 0, userInput: { userResponse: 'Hydrated prompt' } }]
+              }
+            })
+          );
+      })
+  };
+  vm.runInNewContext(
+    `${ledgerEntrySrc}; globalThis.__run = openRequestReplayFromLedger;`,
+    ledgerSandbox
+  );
+
+  ledgerSandbox.globalThis.__run({
+    record: {
+      cascadeId: 'cid-cached',
+      model: 'claude-sonnet-4-5',
+      ttftSec: 0.42,
+      durationSec: 1.85,
+      inputTokens: 10000,
+      cacheReadTokens: 8000,
+      outputTokens: 500,
+      inputIncludesCache: true
+    },
+    costDetail: {
+      isPriced: true,
+      costUSD: 0.0425,
+      inp: 2000,
+      cacheRead: 8000,
+      outp: 500
+    }
+  });
+
+  // Before async hydration completes: Original cost and tokens must already be exact
+  const rowsBefore = extractCompareRows(drawer.elements.panel);
+  const tokensRowBefore = rowsBefore.find((r) => r[0] === 'Input / Output Tokens');
+  const costRowBefore = rowsBefore.find((r) => r[0] === 'Estimated Cost');
+  assert.equal(tokensRowBefore[1], '2,000 / 500');
+  assert.equal(costRowBefore[1], '$0.0425');
+  assert.equal(drawer.getState().baseline.inputTokens, 2000);
+  assert.equal(drawer.getState().baseline.costUsd, 0.0425);
+
+  // Complete async hydration
+  resolveHydration();
+  await capturedOpenPromise;
+
+  // After hydration: verified ledger cost & uncached input remain intact, missing fields filled
+  const finalBaseline = drawer.getState().baseline;
+  assert.equal(finalBaseline.inputTokens, 2000);
+  assert.equal(finalBaseline.cacheReadTokens, 8000);
+  assert.equal(finalBaseline.outputTokens, 500);
+  assert.equal(finalBaseline.totalTokens, 10500);
+  assert.equal(finalBaseline.costUsd, 0.0425);
+  assert.equal(finalBaseline.callId, 'call-hydrated-99');
+
+  const rowsAfter = extractCompareRows(drawer.elements.panel);
+  const tokensRowAfter = rowsAfter.find((r) => r[0] === 'Input / Output Tokens');
+  const costRowAfter = rowsAfter.find((r) => r[0] === 'Estimated Cost');
+  assert.equal(tokensRowAfter[1], '2,000 / 500');
+  assert.equal(costRowAfter[1], '$0.0425');
+
+  drawer.dispose();
+});
+
+test('executeReplay returns null token counters and costUsd when stream omits usage, and drawer renders em-dash', async () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const mock = await startMockServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(
+      'data: ' +
+        JSON.stringify({
+          model: 'gpt-4o-mini-2026',
+          choices: [{ delta: { content: 'No usage chunk here.' } }]
+        }) +
+        '\n\n'
+    );
+    res.write(
+      'data: ' +
+        JSON.stringify({
+          model: 'gpt-4o-mini-2026',
+          choices: [{ delta: {}, finish_reason: 'stop' }]
+        }) +
+        '\n\n'
+    );
+    res.write('data: [DONE]\n\n');
+    res.end();
+  });
+
+  try {
+    const cfg = buildMockProviderConfig(mock.url);
+    const models = replayMod.listReplayModels(cfg);
+    const result = await replayMod.executeReplay({
+      config: cfg,
+      modelRef: models[0].slug,
+      messages: [{ role: 'user', text: 'Reply without usage metadata' }]
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.text, 'No usage chunk here.');
+    assert.equal(result.metrics.inputTokens, null);
+    assert.equal(result.metrics.outputTokens, null);
+    assert.equal(result.metrics.cacheReadTokens, null);
+    assert.equal(result.metrics.cacheWriteTokens, null);
+    assert.equal(result.metrics.totalTokens, null);
+    assert.equal(result.metrics.costUsd, null);
+    assert.ok(result.metrics.ttftMs !== null && result.metrics.ttftMs >= 0);
+    assert.ok(result.metrics.durationMs !== null && result.metrics.durationMs >= 0);
+
+    // Verify drawer renders '—' in Replayed tokens and cost cells, and single-side null does not coerce to 0
+    const drawerSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+      'utf8'
+    );
+    const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    sandbox.__AGMetricsSpec = metricsSpec;
+    vm.runInNewContext(drawerSrc, sandbox);
+    const drawerMod = sandbox.AGRequestReplayDrawer;
+
+    function makeEl(tag) {
+      const attrs = new Map();
+      const el = {
+        tagName: String(tag || 'div').toUpperCase(),
+        className: '',
+        textContent: '',
+        value: '',
+        checked: false,
+        disabled: false,
+        hidden: false,
+        children: [],
+        style: {},
+        setAttribute(k, v) {
+          attrs.set(k, String(v));
+        },
+        getAttribute(k) {
+          return attrs.has(k) ? attrs.get(k) : null;
+        },
+        appendChild(child) {
+          if (child && child._isFragment) {
+            for (const c of child.children) {
+              c.parentNode = el;
+              el.children.push(c);
+            }
+            child.children = [];
+            return child;
+          }
+          child.parentNode = el;
+          el.children.push(child);
+          return child;
+        },
+        replaceChildren(...nodes) {
+          el.children = [];
+          for (const n of nodes) el.appendChild(n);
+        },
+        replaceWith(next) {
+          if (!el.parentNode) return;
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx >= 0) {
+            next.parentNode = el.parentNode;
+            el.parentNode.children[idx] = next;
+          }
+        },
+        remove() {},
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector(sel) {
+          const tagMatch = /^[a-z]+$/i.test(sel) ? sel.toUpperCase() : null;
+          const classMatch = sel.startsWith('.') ? sel.slice(1) : null;
+          const visit = (node) => {
+            for (const ch of node.children || []) {
+              if (tagMatch && ch.tagName === tagMatch) return ch;
+              if (
+                classMatch &&
+                String(ch.className || '')
+                  .split(/\s+/)
+                  .includes(classMatch)
+              )
+                return ch;
+              const nested = visit(ch);
+              if (nested) return nested;
+            }
+            return null;
+          };
+          return visit(el);
+        }
+      };
+      return el;
+    }
+
+    const fakeDoc = {
+      head: makeEl('head'),
+      body: makeEl('body'),
+      createElement: (tag) => makeEl(tag),
+      createDocumentFragment: () => ({
+        _isFragment: true,
+        children: [],
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
+      })
+    };
+
+    const drawer = drawerMod.createRequestReplayDrawer({
+      document: fakeDoc,
+      window: { addEventListener() {}, removeEventListener() {} },
+      mountRoot: fakeDoc.body,
+      lang: 'en',
+      theme: 'dark',
+      listModels: async () => ({
+        ok: true,
+        models: [{ slug: 'cv-gpt4o', id: 'gpt-4o', upstreamId: 'gpt-4o', label: 'GPT-4o' }]
+      }),
+      executeReplay: async () => result
+    });
+
+    await drawer.open({
+      source: 'ledger',
+      baseline: { inputTokens: 1200, outputTokens: null, costUsd: 0.01 },
+      hydrated: {
+        systemInstruction: '',
+        messages: [{ role: 'user', text: 'Test' }],
+        tools: [],
+        metadataOnly: false,
+        baseline: {}
+      }
+    });
+    await drawer.runReplay();
+
+    const table = drawer.elements.panel.querySelector('.ag-replay-compare-table');
+    const tbody = table.querySelector('tbody');
+    const rows = tbody.children.map((tr) => tr.children.map((td) => td.textContent));
+    const tokensRow = rows.find((r) => r[0] === 'Input / Output Tokens');
+    const costRow = rows.find((r) => r[0] === 'Estimated Cost');
+    // Single-side null renders '1,200 / —' (not '1,200 / 0')
+    assert.equal(tokensRow[1], '1,200 / —');
+    // Missing usage renders '—' in Replayed tokens & cost cells
+    assert.equal(tokensRow[2], '—');
+    assert.equal(costRow[2], '—');
+
+    drawer.dispose();
+  } finally {
+    await mock.close();
+  }
+});
+
+test('executeReplay returns ttftMs: null on empty stream while preserving durationMs, and drawer renders em-dash for TTFT', async () => {
+  const metricsSpec = require('../lib/meter-metrics-spec');
+  const mock = await startMockServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    setTimeout(() => {
+      res.write(
+        'data: ' +
+          JSON.stringify({
+            model: 'gpt-4o-mini-2026',
+            choices: [{ delta: {}, finish_reason: 'stop' }]
+          }) +
+          '\n\n'
+      );
+      res.write('data: [DONE]\n\n');
+      res.end();
+    }, 15);
+  });
+
+  try {
+    const cfg = buildMockProviderConfig(mock.url);
+    const models = replayMod.listReplayModels(cfg);
+    const result = await replayMod.executeReplay({
+      config: cfg,
+      modelRef: models[0].slug,
+      messages: [{ role: 'user', text: 'Return empty stream' }]
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.text, '');
+    assert.equal(result.reasoning, '');
+    assert.equal(result.toolCalls.length, 0);
+    assert.equal(result.metrics.ttftMs, null);
+    assert.ok(typeof result.metrics.durationMs === 'number' && result.metrics.durationMs >= 0);
+
+    const drawerSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+      'utf8'
+    );
+    const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    sandbox.__AGMetricsSpec = metricsSpec;
+    vm.runInNewContext(drawerSrc, sandbox);
+    const drawerMod = sandbox.AGRequestReplayDrawer;
+
+    function makeEl(tag) {
+      const attrs = new Map();
+      const el = {
+        tagName: String(tag || 'div').toUpperCase(),
+        className: '',
+        textContent: '',
+        value: '',
+        checked: false,
+        disabled: false,
+        hidden: false,
+        children: [],
+        style: {},
+        setAttribute(k, v) {
+          attrs.set(k, String(v));
+        },
+        getAttribute(k) {
+          return attrs.has(k) ? attrs.get(k) : null;
+        },
+        appendChild(child) {
+          if (child && child._isFragment) {
+            for (const c of child.children) {
+              c.parentNode = el;
+              el.children.push(c);
+            }
+            child.children = [];
+            return child;
+          }
+          child.parentNode = el;
+          el.children.push(child);
+          return child;
+        },
+        replaceChildren(...nodes) {
+          el.children = [];
+          for (const n of nodes) el.appendChild(n);
+        },
+        replaceWith(next) {
+          if (!el.parentNode) return;
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx >= 0) {
+            next.parentNode = el.parentNode;
+            el.parentNode.children[idx] = next;
+          }
+        },
+        remove() {},
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector(sel) {
+          const tagMatch = /^[a-z]+$/i.test(sel) ? sel.toUpperCase() : null;
+          const classMatch = sel.startsWith('.') ? sel.slice(1) : null;
+          const visit = (node) => {
+            for (const ch of node.children || []) {
+              if (tagMatch && ch.tagName === tagMatch) return ch;
+              if (
+                classMatch &&
+                String(ch.className || '')
+                  .split(/\s+/)
+                  .includes(classMatch)
+              )
+                return ch;
+              const nested = visit(ch);
+              if (nested) return nested;
+            }
+            return null;
+          };
+          return visit(el);
+        }
+      };
+      return el;
+    }
+
+    const fakeDoc = {
+      head: makeEl('head'),
+      body: makeEl('body'),
+      createElement: (tag) => makeEl(tag),
+      createDocumentFragment: () => ({
+        _isFragment: true,
+        children: [],
+        appendChild(c) {
+          this.children.push(c);
+          return c;
+        }
+      })
+    };
+
+    const drawer = drawerMod.createRequestReplayDrawer({
+      document: fakeDoc,
+      window: { addEventListener() {}, removeEventListener() {} },
+      mountRoot: fakeDoc.body,
+      lang: 'en',
+      theme: 'dark',
+      listModels: async () => ({
+        ok: true,
+        models: [{ slug: 'cv-gpt4o', id: 'gpt-4o', upstreamId: 'gpt-4o', label: 'GPT-4o' }]
+      }),
+      executeReplay: async () => result
+    });
+
+    await drawer.open({
+      source: 'ledger',
+      baseline: { ttftMs: 420, durationMs: 1850 },
+      hydrated: {
+        systemInstruction: '',
+        messages: [{ role: 'user', text: 'Test empty stream' }],
+        tools: [],
+        metadataOnly: false,
+        baseline: {}
+      }
+    });
+    await drawer.runReplay();
+
+    const table = drawer.elements.panel.querySelector('.ag-replay-compare-table');
+    const tbody = table.querySelector('tbody');
+    const rows = tbody.children.map((tr) => tr.children.map((td) => td.textContent));
+    const ttftRow = rows.find((r) => r[0] === 'TTFT');
+    const durationRow = rows.find((r) => r[0] === 'Total Duration');
+    assert.equal(ttftRow[1], '420ms');
+    assert.equal(ttftRow[2], '—');
+    assert.notEqual(durationRow[2], '—');
+
+    drawer.dispose();
+  } finally {
+    await mock.close();
+  }
+});
