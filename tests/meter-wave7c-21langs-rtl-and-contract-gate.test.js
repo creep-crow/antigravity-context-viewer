@@ -965,7 +965,9 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'isTestRuntimeEnv',
         'sleepSyncMs',
         'sleepSyncBrief',
-        'isLoopbackHost'
+        'isLoopbackHost',
+        'previewConfigBundleNonBlocking',
+        'resolveRecordCallsAttributionOptions'
       ],
       'request-replay.js': [
         'hydrateReplayContext',
