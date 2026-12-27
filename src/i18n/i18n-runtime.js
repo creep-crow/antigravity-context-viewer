@@ -235,38 +235,34 @@
     });
 
     var translatedValues = {};
-    var lowerDictionary = typeof Map !== 'undefined' ? new Map() : null;
+    var lowerDictionary = new Map();
 
     for (var k in exactDict) {
       if (Object.hasOwn(exactDict, k)) {
         translatedValues[exactDict[k]] = true;
-        if (lowerDictionary) {
-          var lk = k.toLowerCase();
-          if (lk !== 'end' && !lowerDictionary.has(lk)) {
-            lowerDictionary.set(lk, exactDict[k]);
-          }
+        var lk = k.toLowerCase();
+        if (lk !== 'end' && !lowerDictionary.has(lk)) {
+          lowerDictionary.set(lk, exactDict[k]);
         }
       }
     }
 
-    var translationCache = typeof Map !== 'undefined' ? new Map() : null;
+    var translationCache = new Map();
     var MAX_CACHE_SIZE = 10000;
 
     function cacheAndReturn(key, value) {
-      if (translationCache) {
-        if (translationCache.size >= MAX_CACHE_SIZE) {
-          var iter = translationCache.keys();
-          for (var ci = 0; ci < 1000; ci++) {
-            var oldK = iter.next().value;
-            if (oldK !== undefined) {
-              translationCache.delete(oldK);
-            } else {
-              break;
-            }
+      if (translationCache.size >= MAX_CACHE_SIZE) {
+        var iter = translationCache.keys();
+        for (var ci = 0; ci < 1000; ci++) {
+          var oldK = iter.next().value;
+          if (oldK !== undefined) {
+            translationCache.delete(oldK);
+          } else {
+            break;
           }
         }
-        translationCache.set(key, value);
       }
+      translationCache.set(key, value);
       return value;
     }
 
@@ -277,7 +273,6 @@
     function lookupLower(keyStr) {
       if (!keyStr) return undefined;
       if (Object.hasOwn(exactDict, keyStr)) return exactDict[keyStr];
-      if (!lowerDictionary) return undefined;
       return lowerDictionary.get(String(keyStr).toLowerCase());
     }
 
@@ -997,9 +992,7 @@
           ? coreWords[lw]
           : Object.hasOwn(exactDict, tok)
             ? exactDict[tok]
-            : lowerDictionary
-              ? lowerDictionary.get(lw)
-              : undefined;
+            : lowerDictionary.get(lw);
         if (wCn === undefined) return null;
         if (wCn !== tok) replacedAny = true;
         out.push(wCn);
@@ -1026,7 +1019,7 @@
         return normalized;
       }
 
-      if (translationCache && translationCache.has(normalized)) {
+      if (translationCache.has(normalized)) {
         return translationCache.get(normalized);
       }
 
@@ -1156,16 +1149,12 @@
         }
       }
 
-      if (lowerDictionary) {
-        var lowerKey = normalized.toLowerCase();
+      var lowerKey = normalized.toLowerCase();
 
-        if (
-          !(normalized === lowerKey && Object.hasOwn(LOWERCASE_PATH_SEGMENT_BLOCKLIST, lowerKey))
-        ) {
-          var ciHit = lowerDictionary.get(lowerKey);
-          if (ciHit !== undefined) {
-            return cacheAndReturn(normalized, ciHit);
-          }
+      if (!(normalized === lowerKey && Object.hasOwn(LOWERCASE_PATH_SEGMENT_BLOCKLIST, lowerKey))) {
+        var ciHit = lowerDictionary.get(lowerKey);
+        if (ciHit !== undefined) {
+          return cacheAndReturn(normalized, ciHit);
         }
       }
 
@@ -2785,7 +2774,7 @@
   }
 
   var pendingNodes = [];
-  var pendingNodeSet = typeof Set !== 'undefined' ? new Set() : null;
+  var pendingNodeSet = new Set();
   var rafScheduled = false;
 
   function enqueueNode(node) {
@@ -2814,13 +2803,9 @@
         return;
       }
     }
-    if (pendingNodeSet) {
-      if (pendingNodeSet.has(node)) return;
-      pendingNodes.push(node);
-      pendingNodeSet.add(node);
-    } else {
-      pendingNodes.push(node);
-    }
+    if (pendingNodeSet.has(node)) return;
+    pendingNodes.push(node);
+    pendingNodeSet.add(node);
   }
 
   function isAncestorInBatchSet(node, batchSet) {
@@ -2838,28 +2823,25 @@
   function flushPendingNodes() {
     rafScheduled = false;
     if (pendingNodes.length === 0) return;
-    var getNow =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? function () {
-            return performance.now();
-          }
-        : Date.now;
+    function getNow() {
+      return typeof performance !== 'undefined' ? performance.now() : Date.now();
+    }
     var startMs = getNow();
     var limit = Math.min(pendingNodes.length, 500);
     var batch = pendingNodes.slice(0, limit);
-    var batchSet = typeof Set !== 'undefined' ? new Set(batch) : null;
+    var batchSet = new Set(batch);
     var flushScanId = ++currentScanId;
     var processed = 0;
     disconnectObserver();
     try {
       for (var i = 0; i < batch.length; i++) {
         var node = batch[i];
-        if (pendingNodeSet) pendingNodeSet.delete(node);
+        pendingNodeSet.delete(node);
         processed++;
         if (!node || node.isConnected === false) continue;
         if (node.nodeType === 1) {
           if (node._agyScanId === flushScanId) continue;
-          if (batchSet && isAncestorInBatchSet(node, batchSet)) continue;
+          if (isAncestorInBatchSet(node, batchSet)) continue;
           translateElement(node, flushScanId);
           if (node.getAttribute && node.getAttribute('role') === 'dialog') {
             node._agyDialogTranslatedAt = Date.now ? Date.now() : +new Date();
@@ -2868,8 +2850,7 @@
           var p = node.parentElement || node.parentNode;
           if (
             p &&
-            (p._agyScanId === flushScanId ||
-              (batchSet && (batchSet.has(p) || isAncestorInBatchSet(p, batchSet))))
+            (p._agyScanId === flushScanId || batchSet.has(p) || isAncestorInBatchSet(p, batchSet))
           ) {
             continue;
           }
@@ -3109,7 +3090,7 @@
             doc.removeEventListener('contextmenu', onHoverAction, { capture: true });
           } catch (e) {}
           pendingNodes.length = 0;
-          if (pendingNodeSet) pendingNodeSet.clear();
+          pendingNodeSet.clear();
           rafScheduled = false;
         };
       }
