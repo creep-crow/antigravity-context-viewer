@@ -12,15 +12,42 @@ const vm = require('node:vm');
 const core = require('../lib/meter-core');
 const { runEvaluation, EVAL_CASES } = require('../scripts/eval-next-prompt');
 
-const RENDERER_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'lib', 'meter-renderer.js'), 'utf8');
-const MAIN_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'main.js'), 'utf8');
-const GRID_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'dashboard-grid.js'), 'utf8');
-const HOST_SETTINGS_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'), 'utf8');
-const SETTINGS_UI_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
-const NEXT_PROMPT_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'next-prompt.js'), 'utf8');
-const STYLES_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'styles.css'), 'utf8');
-const I18N_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'), 'utf8');
-const TEMPLATE_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'template.html'), 'utf8');
+const RENDERER_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'lib', 'meter-renderer.js'),
+  'utf8'
+);
+const MAIN_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'main.js'),
+  'utf8'
+);
+const GRID_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'dashboard-grid.js'),
+  'utf8'
+);
+const HOST_SETTINGS_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'host-settings.js'),
+  'utf8'
+);
+const SETTINGS_UI_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'context-settings-ui.js'),
+  'utf8'
+);
+const NEXT_PROMPT_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'next-prompt.js'),
+  'utf8'
+);
+const STYLES_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'styles.css'),
+  'utf8'
+);
+const I18N_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'i18n.js'),
+  'utf8'
+);
+const TEMPLATE_SOURCE = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'renderer', 'template.html'),
+  'utf8'
+);
 
 function createBatch03Harness(opts = {}) {
   const elements = new Map();
@@ -53,22 +80,55 @@ function createBatch03Harness(opts = {}) {
       offsetHeight: 200,
       isConnected: true,
       style: {
-        display: '', opacity: '', visibility: '', position: '', top: '', left: '', right: '', bottom: '',
-        width: '', height: '', minWidth: '', maxWidth: '', minHeight: '', maxHeight: '',
-        gridColumn: '', justifySelf: '', transform: '', cursor: '', overflowY: '', flexDirection: '',
-        setProperty(k, v) { props.set(k, v); },
-        removeProperty(k) { props.delete(k); },
-        getPropertyValue(k) { return props.get(k) || ''; }
+        display: '',
+        opacity: '',
+        visibility: '',
+        position: '',
+        top: '',
+        left: '',
+        right: '',
+        bottom: '',
+        width: '',
+        height: '',
+        minWidth: '',
+        maxWidth: '',
+        minHeight: '',
+        maxHeight: '',
+        gridColumn: '',
+        justifySelf: '',
+        transform: '',
+        cursor: '',
+        overflowY: '',
+        flexDirection: '',
+        setProperty(k, v) {
+          props.set(k, v);
+        },
+        removeProperty(k) {
+          props.delete(k);
+        },
+        getPropertyValue(k) {
+          return props.get(k) || '';
+        }
       },
-      get innerHTML() { return _innerHTML; },
-      set innerHTML(v) { _innerHTML = String(v || ''); },
-      get id() { return attrs.get('id') || ''; },
+      get innerHTML() {
+        return _innerHTML;
+      },
+      set innerHTML(v) {
+        _innerHTML = String(v || '');
+      },
+      get id() {
+        return attrs.get('id') || '';
+      },
       set id(v) {
         attrs.set('id', String(v || ''));
         if (v) docElements.set(String(v), el);
       },
-      get className() { return attrs.get('class') || ''; },
-      set className(v) { attrs.set('class', String(v || '')); },
+      get className() {
+        return attrs.get('class') || '';
+      },
+      set className(v) {
+        attrs.set('class', String(v || ''));
+      },
       classList: {
         add(...cs) {
           const list = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
@@ -76,28 +136,37 @@ function createBatch03Harness(opts = {}) {
           attrs.set('class', list.join(' '));
         },
         remove(...cs) {
-          const list = (attrs.get('class') || '').split(/\s+/).filter(x => x && !cs.includes(x));
+          const list = (attrs.get('class') || '').split(/\s+/).filter((x) => x && !cs.includes(x));
           attrs.set('class', list.join(' '));
         },
         toggle(c, on) {
           const cur = this.contains(c);
           const next = on === undefined ? !cur : Boolean(on);
-          if (next) this.add(c); else this.remove(c);
+          if (next) this.add(c);
+          else this.remove(c);
           return next;
         },
-        contains(c) { return (attrs.get('class') || '').split(/\s+/).includes(c); }
+        contains(c) {
+          return (attrs.get('class') || '').split(/\s+/).includes(c);
+        }
       },
       setAttribute(k, v) {
         attrs.set(k, String(v));
         if (k === 'id' && v) docElements.set(String(v), el);
       },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      hasAttribute(k) { return attrs.has(k); },
-      removeAttribute(k) { attrs.delete(k); },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
       appendChild(child) {
         if (!child) return child;
         if (child.parentElement && child.parentElement !== el) {
-          child.parentElement.children = child.parentElement.children.filter(c => c !== child);
+          child.parentElement.children = child.parentElement.children.filter((c) => c !== child);
         }
         child.parentElement = el;
         el.children.push(child);
@@ -115,20 +184,26 @@ function createBatch03Harness(opts = {}) {
         el.children = [];
         for (const item of items) el.appendChild(item);
       },
-      get firstChild() { return el.children[0] || null; },
-      get firstElementChild() { return el.children[0] || null; },
-      get lastElementChild() { return el.children[el.children.length - 1] || null; },
+      get firstChild() {
+        return el.children[0] || null;
+      },
+      get firstElementChild() {
+        return el.children[0] || null;
+      },
+      get lastElementChild() {
+        return el.children[el.children.length - 1] || null;
+      },
       get nextElementSibling() {
         const p = el.parentElement;
         if (!p || !Array.isArray(p.children)) return null;
         const idx = p.children.indexOf(el);
-        return idx >= 0 ? (p.children[idx + 1] || null) : null;
+        return idx >= 0 ? p.children[idx + 1] || null : null;
       },
       get previousElementSibling() {
         const p = el.parentElement;
         if (!p || !Array.isArray(p.children)) return null;
         const idx = p.children.indexOf(el);
-        return idx > 0 ? (p.children[idx - 1] || null) : null;
+        return idx > 0 ? p.children[idx - 1] || null : null;
       },
       after(...nodes) {
         const p = el.parentElement;
@@ -136,7 +211,7 @@ function createBatch03Harness(opts = {}) {
         for (const node of nodes) {
           if (!node) continue;
           if (node.parentElement) {
-            node.parentElement.children = node.parentElement.children.filter(c => c !== node);
+            node.parentElement.children = node.parentElement.children.filter((c) => c !== node);
           }
           const idx = p.children.indexOf(el);
           node.parentElement = p;
@@ -152,7 +227,7 @@ function createBatch03Harness(opts = {}) {
       },
       remove() {
         if (el.parentElement) {
-          el.parentElement.children = el.parentElement.children.filter(c => c !== el);
+          el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
           el.parentElement = null;
         }
       },
@@ -165,20 +240,31 @@ function createBatch03Harness(opts = {}) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      removeEventListener(type, fn) {
+        listeners.get(type)?.delete(fn);
+      },
       dispatchEvent(ev) {
-        for (const fn of (listeners.get(ev.type) || [])) fn(ev);
+        for (const fn of listeners.get(ev.type) || []) fn(ev);
         return true;
       },
-      click() { el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} }); },
+      click() {
+        el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+      },
       focus() {},
       closest(sel) {
         let cur = el;
         while (cur) {
-          if (sel.includes('.surface-composer') && cur.classList?.contains?.('surface-composer')) return cur;
-          if (sel.includes('[role="dialog"]') && cur.getAttribute?.('role') === 'dialog') return cur;
-          if (sel.includes('[data-turn-index]') && cur.hasAttribute?.('data-turn-index')) return cur;
-          if (sel.includes('[data-side-panel-open="true"]') && cur.getAttribute?.('data-side-panel-open') === 'true') return cur;
+          if (sel.includes('.surface-composer') && cur.classList?.contains?.('surface-composer'))
+            return cur;
+          if (sel.includes('[role="dialog"]') && cur.getAttribute?.('role') === 'dialog')
+            return cur;
+          if (sel.includes('[data-turn-index]') && cur.hasAttribute?.('data-turn-index'))
+            return cur;
+          if (
+            sel.includes('[data-side-panel-open="true"]') &&
+            cur.getAttribute?.('data-side-panel-open') === 'true'
+          )
+            return cur;
           if (sel.includes('form') && cur.tagName === 'FORM') return cur;
           if (sel.includes('article') && cur.tagName === 'ARTICLE') return cur;
           cur = cur.parentElement;
@@ -188,29 +274,63 @@ function createBatch03Harness(opts = {}) {
       querySelectorAll(sel) {
         const out = [];
         const walk = (node) => {
-          for (const ch of (node.children || [])) {
+          for (const ch of node.children || []) {
             let matched = false;
-            const hasCls = (c) => Boolean(ch.classList?.contains?.(c) || String(ch.className || '').split(/\s+/).includes(c));
+            const hasCls = (c) =>
+              Boolean(
+                ch.classList?.contains?.(c) ||
+                  String(ch.className || '')
+                    .split(/\s+/)
+                    .includes(c)
+              );
             if (sel.includes('.surface-composer') && hasCls('surface-composer')) matched = true;
-            if (sel.includes('[data-lexical-editor="true"]') && ch.getAttribute?.('data-lexical-editor') === 'true') matched = true;
-            if (sel.includes('[contenteditable="true"]') && ch.getAttribute?.('contenteditable') === 'true') matched = true;
+            if (
+              sel.includes('[data-lexical-editor="true"]') &&
+              ch.getAttribute?.('data-lexical-editor') === 'true'
+            )
+              matched = true;
+            if (
+              sel.includes('[contenteditable="true"]') &&
+              ch.getAttribute?.('contenteditable') === 'true'
+            )
+              matched = true;
             if (/\btextarea\b/i.test(sel) && ch.tagName === 'TEXTAREA') matched = true;
             if (/\bwebview\b/i.test(sel) && ch.tagName === 'WEBVIEW') matched = true;
             if (/\biframe\b/i.test(sel) && ch.tagName === 'IFRAME') matched = true;
-            if (sel.includes('[role="dialog"]') && ch.getAttribute?.('role') === 'dialog') matched = true;
+            if (sel.includes('[role="dialog"]') && ch.getAttribute?.('role') === 'dialog')
+              matched = true;
             if (sel.includes('.ag-np-inline-ghost') && hasCls('ag-np-inline-ghost')) matched = true;
-            if (sel.includes('[data-widget-id]') && ch.hasAttribute?.('data-widget-id')) matched = true;
-            if (sel.includes('[data-cockpit-preset]') && ch.hasAttribute?.('data-cockpit-preset')) matched = true;
+            if (sel.includes('[data-widget-id]') && ch.hasAttribute?.('data-widget-id'))
+              matched = true;
+            if (sel.includes('[data-cockpit-preset]') && ch.hasAttribute?.('data-cockpit-preset'))
+              matched = true;
             if (sel.includes('.ag-cm-turn-footer') && hasCls('ag-cm-turn-footer')) matched = true;
-            if (sel.includes('.ag-cm-compact-footer-detail') && hasCls('ag-cm-compact-footer-detail')) matched = true;
-            if (sel.includes('[data-slash-command="compact"]') && ch.getAttribute?.('data-slash-command') === 'compact') matched = true;
-            if (sel.includes('cascade-system-message-toolbar') && ch.getAttribute?.('data-testid') === 'cascade-system-message-toolbar') matched = true;
-            if (sel.includes('[data-ag-np-hidden-placeholder="true"]') && ch.getAttribute?.('data-ag-np-hidden-placeholder') === 'true') matched = true;
+            if (
+              sel.includes('.ag-cm-compact-footer-detail') &&
+              hasCls('ag-cm-compact-footer-detail')
+            )
+              matched = true;
+            if (
+              sel.includes('[data-slash-command="compact"]') &&
+              ch.getAttribute?.('data-slash-command') === 'compact'
+            )
+              matched = true;
+            if (
+              sel.includes('cascade-system-message-toolbar') &&
+              ch.getAttribute?.('data-testid') === 'cascade-system-message-toolbar'
+            )
+              matched = true;
+            if (
+              sel.includes('[data-ag-np-hidden-placeholder="true"]') &&
+              ch.getAttribute?.('data-ag-np-hidden-placeholder') === 'true'
+            )
+              matched = true;
             const roleM = sel.match(/\[data-csb-role="([^"]+)"\]/);
             if (roleM && ch.getAttribute?.('data-csb-role') === roleM[1]) matched = true;
             const grpM = sel.match(/\[data-csb-group="([^"]+)"\]/);
             if (grpM && ch.getAttribute?.('data-csb-group') === grpM[1]) matched = true;
-            if (/^div,\s*span,\s*p$/i.test(sel.trim()) && ['DIV', 'SPAN', 'P'].includes(ch.tagName)) matched = true;
+            if (/^div,\s*span,\s*p$/i.test(sel.trim()) && ['DIV', 'SPAN', 'P'].includes(ch.tagName))
+              matched = true;
             if (matched) out.push(ch);
             walk(ch);
           }
@@ -218,9 +338,20 @@ function createBatch03Harness(opts = {}) {
         walk(el);
         return out;
       },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      },
       getBoundingClientRect() {
-        return el._rect || { left: 0, top: 0, width: el.clientWidth, height: el.clientHeight, right: el.clientWidth, bottom: el.clientHeight };
+        return (
+          el._rect || {
+            left: 0,
+            top: 0,
+            width: el.clientWidth,
+            height: el.clientHeight,
+            right: el.clientWidth,
+            bottom: el.clientHeight
+          }
+        );
       }
     };
     return el;
@@ -238,15 +369,23 @@ function createBatch03Harness(opts = {}) {
   const storageMap = new Map(Object.entries(opts.localStorage || {}));
 
   const sandbox = {
-    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: opts.pathname || '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', search: opts.search || '' },
+    location: {
+      protocol: 'https:',
+      hostname: '127.0.0.1',
+      pathname: opts.pathname || '/c/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      search: opts.search || ''
+    },
     localStorage: {
-      getItem: k => (storageMap.has(k) ? storageMap.get(k) : null),
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
       setItem: (k, v) => storageMap.set(k, String(v)),
-      removeItem: k => storageMap.delete(k),
+      removeItem: (k) => storageMap.delete(k),
       clear: () => storageMap.clear()
     },
     document: {
-      head, body, documentElement: html, hidden: false,
+      head,
+      body,
+      documentElement: html,
+      hidden: false,
       activeElement: body,
       createElement(tag) {
         if (first) {
@@ -257,7 +396,10 @@ function createBatch03Harness(opts = {}) {
               host: hostNode,
               children: [],
               innerHTML: '',
-              appendChild(c) { shadowRoot.children.push(c); return c; },
+              appendChild(c) {
+                shadowRoot.children.push(c);
+                return c;
+              },
               getElementById(id) {
                 if (!elements.has(id)) {
                   const n = makeEl('div');
@@ -266,8 +408,12 @@ function createBatch03Harness(opts = {}) {
                 }
                 return elements.get(id);
               },
-              querySelectorAll() { return []; },
-              querySelector() { return null; },
+              querySelectorAll() {
+                return [];
+              },
+              querySelector() {
+                return null;
+              },
               addEventListener() {},
               removeEventListener() {}
             };
@@ -277,22 +423,35 @@ function createBatch03Harness(opts = {}) {
         }
         return makeEl(tag);
       },
-      getElementById: id => docElements.get(id) || null,
-      querySelector: sel => body.querySelector(sel),
-      querySelectorAll: sel => body.querySelectorAll(sel),
+      getElementById: (id) => docElements.get(id) || null,
+      querySelector: (sel) => body.querySelector(sel),
+      querySelectorAll: (sel) => body.querySelectorAll(sel),
       addEventListener(type, fn) {
         if (!docListeners.has(type)) docListeners.set(type, new Set());
         docListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
+      removeEventListener(type, fn) {
+        docListeners.get(type)?.delete(fn);
+      },
       dispatchEvent(ev) {
         let stopped = false;
         let immStopped = false;
         const origStop = ev?.stopPropagation;
         const origImm = ev?.stopImmediatePropagation;
         if (ev && typeof ev === 'object') {
-          ev.stopPropagation = () => { stopped = true; try { origStop?.call(ev); } catch { } };
-          ev.stopImmediatePropagation = () => { stopped = true; immStopped = true; try { origImm?.call(ev); } catch { } };
+          ev.stopPropagation = () => {
+            stopped = true;
+            try {
+              origStop?.call(ev);
+            } catch {}
+          };
+          ev.stopImmediatePropagation = () => {
+            stopped = true;
+            immStopped = true;
+            try {
+              origImm?.call(ev);
+            } catch {}
+          };
         }
         for (const fn of Array.from(winListeners.get(ev.type) || [])) {
           fn(ev);
@@ -329,7 +488,9 @@ function createBatch03Harness(opts = {}) {
         if (!winListeners.has(type)) winListeners.set(type, new Set());
         winListeners.get(type).add(fn);
       },
-      removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+      removeEventListener(type, fn) {
+        winListeners.get(type)?.delete(fn);
+      },
       dispatchEvent(ev) {
         for (const fn of Array.from(winListeners.get(ev.type) || [])) fn(ev);
         return true;
@@ -347,16 +508,15 @@ function createBatch03Harness(opts = {}) {
     AbortController,
     Date,
     setTimeout: opts.useRealTimers
-      ? ((fn, ms = 0) => {
-        if (Number(ms) <= 80) {
-          const t = setTimeout(fn, 1);
-          t.unref?.();
-          return t;
+      ? (fn, ms = 0) => {
+          if (Number(ms) <= 80) {
+            const t = setTimeout(fn, 1);
+            return t;
+          }
+          return 1;
         }
-        return 1;
-      })
-      : (() => 1),
-    clearTimeout: opts.useRealTimers ? clearTimeout : (() => {}),
+      : () => 1,
+    clearTimeout: opts.useRealTimers ? clearTimeout : () => {},
     setInterval: () => 1,
     clearInterval() {},
     requestAnimationFrame: () => 1,
@@ -378,20 +538,38 @@ function createBatch03Harness(opts = {}) {
     makeEl,
     savedSettings,
     dispose() {
-      try { sandbox.__AGContextMeter?.dispose?.(); } catch { }
+      try {
+        sandbox.__AGContextMeter?.dispose?.();
+      } catch {}
     }
   };
 }
 
 test('Batch03 共享中键按住滚动、预设长按拖动与平滑面板过渡契约齐全', () => {
   assert.match(MAIN_SOURCE, /MIDDLE_SCROLL_DEADZONE_PX\s*=\s*8/, '中键按住滚动必须有舒适死区');
-  assert.match(MAIN_SOURCE, /MIDDLE_SCROLL_MAX_SPEED_PX_PER_FRAME\s*=\s*26/, '中键按住滚动必须有平稳速率上限');
-  assert.match(MAIN_SOURCE, /findInnermostPluginScrollContainer/, '必须沿 composedPath 查找最内层插件自有纵向滚动容器');
-  assert.match(MAIN_SOURCE, /isInteractiveMiddleClickTarget/, '必须保护链接、输入框与按钮，不劫持链接中键开新页');
+  assert.match(
+    MAIN_SOURCE,
+    /MIDDLE_SCROLL_MAX_SPEED_PX_PER_FRAME\s*=\s*26/,
+    '中键按住滚动必须有平稳速率上限'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /findInnermostPluginScrollContainer/,
+    '必须沿 composedPath 查找最内层插件自有纵向滚动容器'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /isInteractiveMiddleClickTarget/,
+    '必须保护链接、输入框与按钮，不劫持链接中键开新页'
+  );
   assert.match(MAIN_SOURCE, /stopPluginMiddleScroll/, '必须实现松开/Esc/失焦/卸载清理函数');
   assert.match(MAIN_SOURCE, /ev\.button !== 1/, '仅在按下鼠标中键时接管');
   assert.match(MAIN_SOURCE, /ev\?\.key === 'Escape'/, 'Esc 必须立即停止中键滚动');
-  assert.match(MAIN_SOURCE, /addEventListener\?\.\('blur',\s*stopPluginMiddleScroll\)/, '窗口失焦必须立即停止中键滚动');
+  assert.match(
+    MAIN_SOURCE,
+    /addEventListener\?\.\('blur',\s*stopPluginMiddleScroll\)/,
+    '窗口失焦必须立即停止中键滚动'
+  );
 
   assert.match(GRID_SOURCE, /PRESET_LONG_PRESS_MS\s*=\s*140/, '预设长按触发阈值必须为 140ms');
   assert.match(GRID_SOURCE, /PRESET_DRAG_THRESHOLD_PX\s*=\s*5/, '预设拖动激活位移必须为 5px');
@@ -403,52 +581,128 @@ test('Batch03 共享中键按住滚动、预设长按拖动与平滑面板过渡
   assert.match(GRID_SOURCE, /PRESET_LOWPASS_NEW\s*=\s*0\.28/, '预设浮层当前帧权重必须为 0.28');
   assert.match(GRID_SOURCE, /PRESET_MAX_STRETCH\s*=\s*0\b/, '06 规范：预设浮层必须零拉伸不变形');
   assert.match(GRID_SOURCE, /PRESET_POINTER_WEIGHT\s*=\s*0\.65/, '预设 2D 命中指针权重必须为 0.65');
-  assert.match(GRID_SOURCE, /PRESET_GHOST_CENTER_WEIGHT\s*=\s*0\.35/, '预设 2D 命中卡片中心权重必须为 0.35');
+  assert.match(
+    GRID_SOURCE,
+    /PRESET_GHOST_CENTER_WEIGHT\s*=\s*0\.35/,
+    '预设 2D 命中卡片中心权重必须为 0.35'
+  );
   assert.match(GRID_SOURCE, /ag-preset-drag-ghost/, '预设拖动必须挂载独立浮层');
   assert.match(GRID_SOURCE, /is-drag-placeholder/, '原位置必须留柔和占位而非整行塌陷');
   assert.match(GRID_SOURCE, /hitTestFrozenHomeSlots/, '必须使用冻结原坑位 2D 命中算法');
   assert.match(GRID_SOURCE, /applyDirectSwapOrder/, '必须使用点对点直接互换而不顺移中间项');
-  assert.match(GRID_SOURCE, /if \(presetDragInProgress\) return;/, '拖动期间外部渲染不得覆写预设轨道');
+  assert.match(
+    GRID_SOURCE,
+    /if \(presetDragInProgress\) return;/,
+    '拖动期间外部渲染不得覆写预设轨道'
+  );
 
   assert.match(STYLES_SOURCE, /--ag-motion-chip:\s*120ms/, '必须定义 120ms 快反馈 token');
   assert.match(STYLES_SOURCE, /--ag-motion-popover:\s*150ms/, '必须定义 150ms 基础过渡 token');
   assert.match(STYLES_SOURCE, /--ag-motion-panel-in:\s*220ms/, '必须定义 220ms 面板进场 token');
   assert.match(STYLES_SOURCE, /--ag-motion-panel-out:\s*180ms/, '必须定义 180ms 面板退场 token');
   assert.match(STYLES_SOURCE, /--ag-motion-tab:\s*160ms/, '必须定义 160ms 标签切换 token');
-  assert.match(MAIN_SOURCE, /function setPanelVisibleSmooth\(/, 'showPanel 必须经过可打断平滑进出场控制器');
-  assert.match(STYLES_SOURCE, /@media \(prefers-reduced-motion: reduce\)/, '必须完整支持 prefers-reduced-motion 降级');
+  assert.match(
+    MAIN_SOURCE,
+    /function setPanelVisibleSmooth\(/,
+    'showPanel 必须经过可打断平滑进出场控制器'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /@media \(prefers-reduced-motion: reduce\)/,
+    '必须完整支持 prefers-reduced-motion 降级'
+  );
 });
 
 test('Batch03 归档弹窗不应被误判为宿主设置页、三栏共存与 PR #121 挂载校验', () => {
-  assert.match(HOST_SETTINGS_SOURCE, /function isLikelyRealHostSettingsModal\(/, '必须具备严格宿主设置弹窗判别函数');
-  assert.match(HOST_SETTINGS_SOURCE, /dismiss\|undo\|archive/i, '必须识别并排除归档/撤销/确认提示框');
+  assert.match(
+    HOST_SETTINGS_SOURCE,
+    /function isLikelyRealHostSettingsModal\(/,
+    '必须具备严格宿主设置弹窗判别函数'
+  );
+  assert.match(
+    HOST_SETTINGS_SOURCE,
+    /dismiss\|undo\|archive/i,
+    '必须识别并排除归档/撤销/确认提示框'
+  );
 
   assert.match(MAIN_SOURCE, /AUX_TRIPANE_MIN_WIDTH\s*=\s*660/, '三栏共存最小宽度阈值必须明确定义');
   assert.match(MAIN_SOURCE, /data-ag-aux-tripane/, '必须写入三栏共存标记属性');
-  assert.match(MAIN_SOURCE, /function markAuxUserScrolling\(/, '必须记录用户主动滚动时间保护辅助栏滚动锚点');
-  assert.match(MAIN_SOURCE, /auxUserScrollingUntil/, '用户主动滚动期内禁止旧 scrollTop 盖写当前位置');
+  assert.match(
+    MAIN_SOURCE,
+    /function markAuxUserScrolling\(/,
+    '必须记录用户主动滚动时间保护辅助栏滚动锚点'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /auxUserScrollingUntil/,
+    '用户主动滚动期内禁止旧 scrollTop 盖写当前位置'
+  );
 
-  assert.match(GRID_SOURCE, /COCKPIT_CARD_SIZE_HYSTERESIS_PX\s*=\s*10/, '必须设置 ±10px 卡片尺寸滞回防边界抖动');
-  assert.match(GRID_SOURCE, /function resolveCardSizeTierWithHysteresis\(/, '必须按滞回区间决定 compact/regular/wide');
-  assert.match(GRID_SOURCE, /grid\.__agLayoutApplying\s*=\s*true/, '排版期间必须立起写锁阻断 ResizeObserver 反馈循环');
-  assert.match(GRID_SOURCE, /if \(grid\.__agLayoutApplying\) return;/, 'ResizeObserver 回调在写锁期间必须跳过');
+  assert.match(
+    GRID_SOURCE,
+    /COCKPIT_CARD_SIZE_HYSTERESIS_PX\s*=\s*10/,
+    '必须设置 ±10px 卡片尺寸滞回防边界抖动'
+  );
+  assert.match(
+    GRID_SOURCE,
+    /function resolveCardSizeTierWithHysteresis\(/,
+    '必须按滞回区间决定 compact/regular/wide'
+  );
+  assert.match(
+    GRID_SOURCE,
+    /grid\.__agLayoutApplying\s*=\s*true/,
+    '排版期间必须立起写锁阻断 ResizeObserver 反馈循环'
+  );
+  assert.match(
+    GRID_SOURCE,
+    /if \(grid\.__agLayoutApplying\) return;/,
+    'ResizeObserver 回调在写锁期间必须跳过'
+  );
 
-  assert.match(MAIN_SOURCE, /function isValidComposerMountHost\(/, 'PR #121 必须校验挂载宿主容器合法性');
+  assert.match(
+    MAIN_SOURCE,
+    /function isValidComposerMountHost\(/,
+    'PR #121 必须校验挂载宿主容器合法性'
+  );
   assert.match(MAIN_SOURCE, /fDir === 'row'/, 'PR #121 必须拒绝挂载到横排 flex 行容器');
-  assert.match(MAIN_SOURCE, /disp === 'grid' \|\| disp === 'inline-grid'/, 'PR #121 必须拒绝挂载到多列 grid 容器');
+  assert.match(
+    MAIN_SOURCE,
+    /disp === 'grid' \|\| disp === 'inline-grid'/,
+    'PR #121 必须拒绝挂载到多列 grid 容器'
+  );
 });
 
 test('Batch03 Gemini 4 Neon 归属不被末尾空子调用挤掉、Issue #114 速度口径与 Issue #117 设置', () => {
-  assert.match(MAIN_SOURCE, /const resolveTurnFooterModelInfo = \(\) =>/, '必须实现独立本轮汇总模型归属函数');
-  assert.match(MAIN_SOURCE, /unknownReason:\s*rawMissing\s*\?\s*t\('turnHover\.unknownModelId'[^)]*\)\s*:\s*t\('turnHover\.unknownModelNoId'\)/, '全部子调用缺模型时必须记录明确原因而非盲猜');
+  assert.match(
+    MAIN_SOURCE,
+    /const resolveTurnFooterModelInfo = \(\) =>/,
+    '必须实现独立本轮汇总模型归属函数'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /unknownReason:\s*rawMissing\s*\?\s*t\('turnHover\.unknownModelId'[^)]*\)\s*:\s*t\('turnHover\.unknownModelNoId'\)/,
+    '全部子调用缺模型时必须记录明确原因而非盲猜'
+  );
 
   const outTokens = 123575;
   const streamSec = 1377.42;
   const wallSec = 3031.97;
-  assert.equal((outTokens / streamSec).toFixed(1), '89.7', '流式输出速度口径必须严格匹配 89.7 tok/s');
-  assert.equal((outTokens / wallSec).toFixed(1), '40.8', '端到端综合速度口径必须严格匹配 40.8 tok/s');
+  assert.equal(
+    (outTokens / streamSec).toFixed(1),
+    '89.7',
+    '流式输出速度口径必须严格匹配 89.7 tok/s'
+  );
+  assert.equal(
+    (outTokens / wallSec).toFixed(1),
+    '40.8',
+    '端到端综合速度口径必须严格匹配 40.8 tok/s'
+  );
   assert.match(MAIN_SOURCE, /speedDisplayMode/, '必须实现 speedDisplayMode 统一偏好');
-  assert.match(MAIN_SOURCE, /wantE2e = speedDisplayMode === 'e2e'/, '顶栏与详情口径必须随 speedDisplayMode 同步切换');
+  assert.match(
+    MAIN_SOURCE,
+    /wantE2e = speedDisplayMode === 'e2e'/,
+    '顶栏与详情口径必须随 speedDisplayMode 同步切换'
+  );
   assert.match(SETTINGS_UI_SOURCE, /speedDisplayMode/, '宿主设置页必须暴露速度显示口径选择器');
 
   assert.match(SETTINGS_UI_SOURCE, /barFontScale/, '宿主设置页必须暴露底栏与尾标字号档');
@@ -461,14 +715,25 @@ test('Batch03 输入框内浅色内联预览、连续两轮不坏子节点、保
   assert.equal(NEXT_PROMPT_SOURCE.includes('ag-np-tab-btn'), false, '必须移除旧底部 Tab 按钮');
   assert.equal(NEXT_PROMPT_SOURCE.includes('ag-np-esc-btn'), false, '必须移除旧底部 Esc 按钮');
   assert.match(NEXT_PROMPT_SOURCE, /ag-np-inline-ghost/, '必须使用输入框内浅色内联预览层');
-  assert.match(NEXT_PROMPT_SOURCE, /state\.sessionTimeline\?\.turns/, '必须从真实的 state.sessionTimeline.turns 抽取上下文');
-  assert.match(NEXT_PROMPT_SOURCE, /function isHostNativeCompletionOpen\(/, '必须检测并避让宿主原生联想菜单');
+  assert.match(
+    NEXT_PROMPT_SOURCE,
+    /state\.sessionTimeline\?\.turns/,
+    '必须从真实的 state.sessionTimeline.turns 抽取上下文'
+  );
+  assert.match(
+    NEXT_PROMPT_SOURCE,
+    /function isHostNativeCompletionOpen\(/,
+    '必须检测并避让宿主原生联想菜单'
+  );
   assert.match(NEXT_PROMPT_SOURCE, /function placeCaretAtEnd\(/, 'Tab 填入后必须把光标移至末尾');
 
   let pendingResolve = null;
   const h = createBatch03Harness({
     apiOverrides: {
-      predictNextPrompt: () => new Promise(r => { pendingResolve = r; })
+      predictNextPrompt: () =>
+        new Promise((r) => {
+          pendingResolve = r;
+        })
     }
   });
   try {
@@ -484,25 +749,39 @@ test('Batch03 输入框内浅色内联预览、连续两轮不坏子节点、保
     h.body.appendChild(conv);
     h.sandbox.document.activeElement = editor;
     h.sandbox.document.querySelector = (sel) => {
-      if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog')) return null;
+      if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog'))
+        return null;
       if (sel.includes('.surface-composer')) return comp;
       return null;
     };
-    h.sandbox.document.querySelectorAll = (sel) => (sel.includes('.surface-composer') ? [comp] : []);
+    h.sandbox.document.querySelectorAll = (sel) =>
+      sel.includes('.surface-composer') ? [comp] : [];
 
     h.api.setNextPromptEnabledForTest(true);
     const p1 = h.api.maybeRequestNextPromptForTest({
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: comp,
       turnKey: 'round-1',
-      turns: [{ role: 'user', text: '测试第一轮' }, { role: 'assistant', text: '第一轮完成' }]
+      turns: [
+        { role: 'user', text: '测试第一轮' },
+        { role: 'assistant', text: '第一轮完成' }
+      ]
     });
     assert.equal(typeof pendingResolve, 'function', '第一轮必须真实触发预测调用');
     pendingResolve({ ok: true, suggestion: '继续核对第二项测试结果', model: 'gemini-3-flash' });
     await p1;
-    assert.equal(h.api.getNextPromptStateForTest().ghostHidden, false, '第一轮预测结果必须内联显示');
+    assert.equal(
+      h.api.getNextPromptStateForTest().ghostHidden,
+      false,
+      '第一轮预测结果必须内联显示'
+    );
 
-    h.sandbox.document.dispatchEvent({ type: 'keydown', key: 'Escape', target: editor, preventDefault() {} });
+    h.sandbox.document.dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+      target: editor,
+      preventDefault() {}
+    });
     assert.equal(h.api.getNextPromptStateForTest().ghostHidden, true, 'Esc 必须立即隐藏内联预测');
 
     pendingResolve = null;
@@ -510,19 +789,42 @@ test('Batch03 输入框内浅色内联预览、连续两轮不坏子节点、保
       routeId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       composer: comp,
       turnKey: 'round-2',
-      turns: [{ role: 'user', text: '测试第二轮' }, { role: 'assistant', text: '第二轮完成' }]
+      turns: [
+        { role: 'user', text: '测试第二轮' },
+        { role: 'assistant', text: '第二轮完成' }
+      ]
     });
     assert.equal(typeof pendingResolve, 'function', '第二轮必须真实触发预测调用');
     pendingResolve({ ok: true, suggestion: '跑完回归后输出最终报告', model: 'gemini-3-flash' });
     await p2;
-    assert.equal(h.api.getNextPromptStateForTest().ghostHidden, false, '第二轮复用容器后必须正常显示');
+    assert.equal(
+      h.api.getNextPromptStateForTest().ghostHidden,
+      false,
+      '第二轮复用容器后必须正常显示'
+    );
 
-    h.sandbox.document.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: true, target: editor, preventDefault() {} });
+    h.sandbox.document.dispatchEvent({
+      type: 'keydown',
+      key: 'Tab',
+      shiftKey: true,
+      target: editor,
+      preventDefault() {}
+    });
     assert.equal(editor.textContent, '', 'Shift+Tab 绝不能误填入预测');
 
-    h.sandbox.document.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: false, target: editor, preventDefault() {} });
+    h.sandbox.document.dispatchEvent({
+      type: 'keydown',
+      key: 'Tab',
+      shiftKey: false,
+      target: editor,
+      preventDefault() {}
+    });
     assert.equal(editor.textContent, '跑完回归后输出最终报告', '单按 Tab 必须真实填入当前编辑器');
-    assert.equal(h.api.getNextPromptStateForTest().ghostHidden, true, 'Tab 填入后内联预览必须立即收起');
+    assert.equal(
+      h.api.getNextPromptStateForTest().ghostHidden,
+      true,
+      'Tab 填入后内联预览必须立即收起'
+    );
   } finally {
     h.dispose();
   }
@@ -535,18 +837,62 @@ test('Batch03 输入框内浅色内联预览、连续两轮不坏子节点、保
 });
 
 test('Batch03 压缩停用原子阻断、独立「压缩进度」页、上下文实报双轨与四张卡同行', () => {
-  assert.match(MAIN_SOURCE, /function revokeLocalAutoCompactDispatch\(/, '必须提供原子停用与派发代次递增函数');
-  assert.match(MAIN_SOURCE, /compactDispatchEpoch\s*\+=\s*1/, '每次停用必须递增派发代次阻断在途异步步骤');
-  assert.match(MAIN_SOURCE, /const canStillAutoDispatch = \(\) => !auto \|\| \(autoCompactEnabled && compactDispatchEpoch === dispatchEpochAtStart\)/, '每个 await 后必须复验开关与派发代次');
-  assert.match(SETTINGS_UI_SOURCE, /ag-ns-rehydrate-feedback/, '操作行必须包含 aria-live 实时反馈区');
-  assert.match(SETTINGS_UI_SOURCE, /ag-ns-sw-autoCompactEnabled/, '必须明确展示独立的「自动发送压缩命令」开关');
-  assert.match(SETTINGS_UI_SOURCE, /ag-ns-inp-autoCompactThreshold/, '必须提供可编辑的自动压缩触发阈值');
+  assert.match(
+    MAIN_SOURCE,
+    /function revokeLocalAutoCompactDispatch\(/,
+    '必须提供原子停用与派发代次递增函数'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /compactDispatchEpoch\s*\+=\s*1/,
+    '每次停用必须递增派发代次阻断在途异步步骤'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /const canStillAutoDispatch = \(\) => !auto \|\| \(autoCompactEnabled && compactDispatchEpoch === dispatchEpochAtStart\)/,
+    '每个 await 后必须复验开关与派发代次'
+  );
+  assert.match(
+    SETTINGS_UI_SOURCE,
+    /ag-ns-rehydrate-feedback/,
+    '操作行必须包含 aria-live 实时反馈区'
+  );
+  assert.match(
+    SETTINGS_UI_SOURCE,
+    /ag-ns-sw-autoCompactEnabled/,
+    '必须明确展示独立的「自动发送压缩命令」开关'
+  );
+  assert.match(
+    SETTINGS_UI_SOURCE,
+    /ag-ns-inp-autoCompactThreshold/,
+    '必须提供可编辑的自动压缩触发阈值'
+  );
 
-  assert.match(HOST_SETTINGS_SOURCE, /NAV_COMPACT_ID\s*=\s*'ag-cm-host-settings-compact-nav'/, '左栏必须新增独立压缩进度入口');
-  assert.match(HOST_SETTINGS_SOURCE, /PAGE_COMPACT_ID\s*=\s*'ag-cm-host-compact-progress-page'/, '右侧必须新增独立压缩进度页面');
-  assert.match(SETTINGS_UI_SOURCE, /function buildCompactionProgressPageHtml\(/, '必须实现独立压缩进度页渲染');
-  assert.match(MAIN_SOURCE, /function updateCompactionProgress\(/, '必须提供统一压缩进度状态机更新入口');
-  assert.match(MAIN_SOURCE, /function buildCompactionProgressSnapshot\(/, '必须向进度页导出统一快照');
+  assert.match(
+    HOST_SETTINGS_SOURCE,
+    /NAV_COMPACT_ID\s*=\s*'ag-cm-host-settings-compact-nav'/,
+    '左栏必须新增独立压缩进度入口'
+  );
+  assert.match(
+    HOST_SETTINGS_SOURCE,
+    /PAGE_COMPACT_ID\s*=\s*'ag-cm-host-compact-progress-page'/,
+    '右侧必须新增独立压缩进度页面'
+  );
+  assert.match(
+    SETTINGS_UI_SOURCE,
+    /function buildCompactionProgressPageHtml\(/,
+    '必须实现独立压缩进度页渲染'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /function updateCompactionProgress\(/,
+    '必须提供统一压缩进度状态机更新入口'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /function buildCompactionProgressSnapshot\(/,
+    '必须向进度页导出统一快照'
+  );
 
   const breakdown = core.buildSessionCompositionBreakdown(
     {
@@ -560,32 +906,59 @@ test('Batch03 压缩停用原子阻断、独立「压缩进度」页、上下文
     { budgetTokens: 512000 }
   );
   assert.equal(breakdown.actualTokens, 289100, '实报上下文必须保持 289100');
-  assert.equal(breakdown.estimateExceedsActual, true, '估算总量超过实报总量时必须显式标记 estimateExceedsActual');
+  assert.equal(
+    breakdown.estimateExceedsActual,
+    true,
+    '估算总量超过实报总量时必须显式标记 estimateExceedsActual'
+  );
   assert.equal(breakdown.pctDenomSource, 'estimate', '估算超过实报时副轨百分比必须按估算总量归一');
-  for (const cat of (breakdown.items || [])) {
-    assert.ok(cat.pctOfUsed <= 100.01, `分类 ${cat.key} 占已用比例不得突破 100%，实际 ${cat.pctOfUsed}%`);
+  for (const cat of breakdown.items || []) {
+    assert.ok(
+      cat.pctOfUsed <= 100.01,
+      `分类 ${cat.key} 占已用比例不得突破 100%，实际 ${cat.pctOfUsed}%`
+    );
   }
-  assert.match(MAIN_SOURCE, /const mainUsedPct = hasReportedRatio/, '主轨填充宽度必须严格锚定实报窗口比例');
+  assert.match(
+    MAIN_SOURCE,
+    /const mainUsedPct = hasReportedRatio/,
+    '主轨填充宽度必须严格锚定实报窗口比例'
+  );
 
-  assert.match(STYLES_SOURCE, /container-type:\s*inline-size/, '宽屏流体字号必须基于容器查询 @container');
+  assert.match(
+    STYLES_SOURCE,
+    /container-type:\s*inline-size/,
+    '宽屏流体字号必须基于容器查询 @container'
+  );
   assert.match(STYLES_SOURCE, /clamp\(/, '关键指标与数字必须使用 clamp() 流体缩放');
 
   const h = createBatch03Harness();
   try {
     const w4 = h.api.resolveSkylineCardWidthForTest({ span: 3 }, 1000, 10);
     assert.ok(w4 >= 176 && w4 <= 245, `1000px 下 3 列卡宽应落在 [176, 245]，实际 ${w4}`);
-    const placed4 = h.api.packSkylineBoxesForTest([
-      { w: w4, h: 210 },
-      { w: w4, h: 245 },
-      { w: w4, h: 190 },
-      { w: w4, h: 230 },
-      { w: 495, h: 200 }
-    ], 1000, 10);
+    const placed4 = h.api.packSkylineBoxesForTest(
+      [
+        { w: w4, h: 210 },
+        { w: w4, h: 245 },
+        { w: w4, h: 190 },
+        { w: w4, h: 230 },
+        { w: 495, h: 200 }
+      ],
+      1000,
+      10
+    );
     for (let i = 0; i < 4; i++) {
       assert.equal(placed4[i].y, 0, `第 ${i + 1} 张卡必须落在首行 y=0，实际 y=${placed4[i].y}`);
-      assert.equal(placed4[i].rowHeight, 245, `同行第 ${i + 1} 张卡行底必须对齐至最大行高 245，实际 ${placed4[i].rowHeight}`);
+      assert.equal(
+        placed4[i].rowHeight,
+        245,
+        `同行第 ${i + 1} 张卡行底必须对齐至最大行高 245，实际 ${placed4[i].rowHeight}`
+      );
     }
-    assert.equal(placed4[4].y, 255, `下一行起点必须对齐上一行最大底边 + gap = 255，实际 ${placed4[4].y}`);
+    assert.equal(
+      placed4[4].y,
+      255,
+      `下一行起点必须对齐上一行最大底边 + gap = 255，实际 ${placed4[4].y}`
+    );
     assert.equal(placed4[3].x + placed4[3].w, 1000, '四张卡同行右缘必须贴齐容器右缘 1000px');
   } finally {
     h.dispose();
@@ -651,7 +1024,7 @@ test('Batch03 文案合规: 本批新增全部简中、繁中、英文词条严�
   const i18nLines = I18N_SOURCE.split(/\r?\n/);
   const bracketRe = /[（）()]/;
   for (const key of newKeys) {
-    const line = i18nLines.find(l => l.includes(`'${key}':`));
+    const line = i18nLines.find((l) => l.includes(`'${key}':`));
     assert.ok(line, `缺少词条: ${key}`);
     assert.ok(line.includes("'zh-CN'"), `${key} 缺少 zh-CN`);
     assert.ok(line.includes("'zh-TW'"), `${key} 缺少 zh-TW`);
@@ -660,7 +1033,8 @@ test('Batch03 文案合规: 本批新增全部简中、繁中、英文词条严�
   }
 });
 
-test('Batch03 硬验证补证 1: 原生 compact 命令节点粘贴还原、裸文本/字面量强拒发与 handoff 预留', () => checkCompactDispatch(false));
+test('Batch03 硬验证补证 1: 原生 compact 命令节点粘贴还原、裸文本/字面量强拒发与 handoff 预留', () =>
+  checkCompactDispatch(false));
 test('压缩派发: 宿主点击时同步进入压缩，确认回调不得重建任务', () => checkCompactDispatch(true));
 
 async function checkCompactDispatch(hostStartsImmediately) {
@@ -685,18 +1059,26 @@ async function checkCompactDispatch(hostStartsImmediately) {
     editor.setAttribute('contenteditable', 'true');
     editor.getClientRects = () => [{ width: 320, height: 32 }];
     editor.isConnected = true;
-    editor.focus = () => { h.sandbox.document.activeElement = editor; };
+    editor.focus = () => {
+      h.sandbox.document.activeElement = editor;
+    };
     const origEditorQsa = editor.querySelectorAll.bind(editor);
     editor.querySelectorAll = (sel) => {
       if (sel.includes('data-lexical-decorator')) {
-        return editor.children.filter(c => c.getAttribute('data-lexical-decorator') || c.getAttribute('data-slash-command'));
+        return editor.children.filter(
+          (c) => c.getAttribute('data-lexical-decorator') || c.getAttribute('data-slash-command')
+        );
       }
       return origEditorQsa(sel);
     };
     const origEditorQs = editor.querySelector.bind(editor);
     editor.querySelector = (sel) => {
       if (sel.includes('data-lexical-decorator')) {
-        return editor.children.find(c => c.getAttribute('data-lexical-decorator') || c.getAttribute('data-slash-command')) || null;
+        return (
+          editor.children.find(
+            (c) => c.getAttribute('data-lexical-decorator') || c.getAttribute('data-slash-command')
+          ) || null
+        );
       }
       return origEditorQs(sel);
     };
@@ -704,7 +1086,7 @@ async function checkCompactDispatch(hostStartsImmediately) {
     let editorOwnText = '';
     Object.defineProperty(editor, 'textContent', {
       get() {
-        return editorOwnText + editor.children.map(c => c.textContent || '').join('');
+        return editorOwnText + editor.children.map((c) => c.textContent || '').join('');
       },
       set(v) {
         editorOwnText = String(v ?? '');
@@ -779,16 +1161,20 @@ test('Batch03 硬验证补证 2: 压缩完成后立即收口并冻结耗时，�
   const h = createBatch03Harness({ pathname: `/c/${cid}` });
   try {
     const startTs = Date.now() - 25000;
-    h.api.updateCompactionProgressForTest(cid, {
-      isNewTask: true,
-      taskKey: `${cid}:${startTs}`,
-      source: 'plugin_manual',
-      phase: 'compacting',
-      startedAtMs: startTs,
-      beforeTokens: 216500,
-      budget: 512000,
-      checkpointIndexBefore: 458
-    }, '压缩上下文中');
+    h.api.updateCompactionProgressForTest(
+      cid,
+      {
+        isNewTask: true,
+        taskKey: `${cid}:${startTs}`,
+        source: 'plugin_manual',
+        phase: 'compacting',
+        startedAtMs: startTs,
+        beforeTokens: 216500,
+        budget: 512000,
+        checkpointIndexBefore: 458
+      },
+      '压缩上下文中'
+    );
 
     const settled = h.api.reconcileCompactionCompletionForTest(cid, {
       scannedCpIdx: 592,
@@ -806,10 +1192,14 @@ test('Batch03 硬验证补证 2: 压缩完成后立即收口并冻结耗时，�
     assert.ok(snap1.completedAtMs > 0, '必须记录冻结完成时间 completedAtMs');
     const frozenElapsed = snap1.elapsedLabel;
 
-    h.api.updateCompactionProgressForTest(cid, {
-      taskKey: `${cid}:${startTs}`,
-      phase: 'compacting'
-    }, '压缩上下文中');
+    h.api.updateCompactionProgressForTest(
+      cid,
+      {
+        taskKey: `${cid}:${startTs}`,
+        phase: 'compacting'
+      },
+      '压缩上下文中'
+    );
     const snap2 = h.api.buildCompactionProgressSnapshotForTest();
     assert.equal(snap2.phase, 'completed', '迟到信号严禁重燃已结案压缩');
     assert.equal(snap2.elapsedLabel, frozenElapsed, '刷新或折返页面时已冻结耗时不得继续增长');
@@ -823,38 +1213,69 @@ test('Batch03 硬验证补证 3: rawSteps 提取下一句预测上下文 + 单�
   const extracted = extractTurnsFromRawSteps([
     { userInput: { userResponse: '帮我修复原生 compact 命令节点' } },
     { type: 'TOOL_RESULT', toolName: 'edit_file', content: 'Updated src/renderer/main.js' },
-    { plannerResponse: { response: '已改为合成 paste 粘贴 [/compact](slashCommand;compact) 并加上实体节点校验。' } }
+    {
+      plannerResponse: {
+        response: '已改为合成 paste 粘贴 [/compact](slashCommand;compact) 并加上实体节点校验。'
+      }
+    }
   ]);
   assert.equal(extracted.length, 2, 'rawSteps 必须正确提取用户与助手轮次');
   assert.equal(extracted[0].role, 'user');
   assert.equal(extracted[1].role, 'assistant');
   assert.match(extracted[1].toolSummary, /edit_file/, '必须保留工具摘要辅助下一句预测');
 
-  assert.match(STYLES_SOURCE, /:host\(\[data-dock="aux"\]\[data-aux-view="browser"\]\)\s*\{[\s\S]*display:\s*none\s*!important/, '单浏览器模式必须用 CSS 让插件外壳零占位退出布局流');
+  assert.match(
+    STYLES_SOURCE,
+    /:host\(\[data-dock="aux"\]\[data-aux-view="browser"\]\)\s*\{[\s\S]*display:\s*none\s*!important/,
+    '单浏览器模式必须用 CSS 让插件外壳零占位退出布局流'
+  );
   assert.match(STYLES_SOURCE, /\.ag-panel\.is-entering/, '面板平滑过渡必须命中真实的 .ag-panel 类');
-  assert.match(STYLES_SOURCE, /\.ag-preset-drag-ghost\.is-dropping/, '预设拖动松手必须具备平滑落位动画而非瞬移');
+  assert.match(
+    STYLES_SOURCE,
+    /\.ag-preset-drag-ghost\.is-dropping/,
+    '预设拖动松手必须具备平滑落位动画而非瞬移'
+  );
   assert.match(GRID_SOURCE, /ag-ghost-surface/, '预设拖动浮层必须采用三层浮起克隆结构');
-  assert.match(MAIN_SOURCE, /TRANSIENT_TOAST_TOTAL_MS\s*=\s*1500/, '瞬态轻提示默认时长必须收口为 1500ms 内');
-  assert.match(MAIN_SOURCE, /if \(type === 'context' && \(state\.radialMenuOpen \|\| state\.radialClosing\)\) return;/, '径向菜单打开或退场期间严禁弹出底栏上下文预览卡');
+  assert.match(
+    MAIN_SOURCE,
+    /TRANSIENT_TOAST_TOTAL_MS\s*=\s*1500/,
+    '瞬态轻提示默认时长必须收口为 1500ms 内'
+  );
+  assert.match(
+    MAIN_SOURCE,
+    /if \(type === 'context' && \(state\.radialMenuOpen \|\| state\.radialClosing\)\) return;/,
+    '径向菜单打开或退场期间严禁弹出底栏上下文预览卡'
+  );
   assert.match(SETTINGS_UI_SOURCE, /ag-ns-seg-indicator/, '设置分段器必须具备平滑滑动高亮底块');
-  assert.match(NEXT_PROMPT_SOURCE, /ag-np-has-suggestion/, '显示内联预测时必须临时隐藏宿主默认 placeholder');
+  assert.match(
+    NEXT_PROMPT_SOURCE,
+    /ag-np-has-suggestion/,
+    '显示内联预测时必须临时隐藏宿主默认 placeholder'
+  );
 });
 
 test('Batch03 续跑硬验证4: 07:52 压缩终态防误标取消、晚到证据自纠、持久化历史与压缩轮次可点尾标', () => {
   const cid = '274d1a3c-89c4-434f-a9ce-24977dfccb58';
-  const h = createBatch03Harness({ pathname: `/c/${cid}`, localStorage: { ag_show_turn_footer_stats: 'true' } });
+  const h = createBatch03Harness({
+    pathname: `/c/${cid}`,
+    localStorage: { ag_show_turn_footer_stats: 'true' }
+  });
   try {
     const startTs = Date.now() - 41500;
-    h.api.updateCompactionProgressForTest(cid, {
-      isNewTask: true,
-      taskKey: `${cid}:${startTs}`,
-      source: 'plugin_manual',
-      phase: 'compacting',
-      startedAtMs: startTs,
-      beforeTokens: 216800,
-      budget: 512000,
-      checkpointIndexBefore: 458
-    }, '压缩上下文中');
+    h.api.updateCompactionProgressForTest(
+      cid,
+      {
+        isNewTask: true,
+        taskKey: `${cid}:${startTs}`,
+        source: 'plugin_manual',
+        phase: 'compacting',
+        startedAtMs: startTs,
+        beforeTokens: 216800,
+        budget: 512000,
+        checkpointIndexBefore: 458
+      },
+      '压缩上下文中'
+    );
 
     h.api.clearCompactingTransitionForTest('timeout_waiting');
     const snapWait = h.api.buildCompactionProgressSnapshotForTest();
@@ -875,7 +1296,11 @@ test('Batch03 续跑硬验证4: 07:52 压缩终态防误标取消、晚到证据
     assert.equal(snapDone.progressPct, 100);
     const frozenElapsed = snapDone.elapsedLabel;
 
-    h.api.updateCompactionProgressForTest(cid, { taskKey: `${cid}:${startTs}`, phase: 'cancelled' }, '压缩已取消');
+    h.api.updateCompactionProgressForTest(
+      cid,
+      { taskKey: `${cid}:${startTs}`, phase: 'cancelled' },
+      '压缩已取消'
+    );
     h.api.revokeLocalAutoCompactDispatchForTest('disabled_by_user');
     h.api.clearCompactingTransitionForTest('route_switched');
     const snapProtected = h.api.buildCompactionProgressSnapshotForTest();
@@ -926,15 +1351,41 @@ test('Batch03 续跑硬验证4: 07:52 压缩终态防误标取消、晚到证据
     normalTurnWrap.setAttribute('data-turn-index', '2');
     const nowTs = Date.now();
     h.api.setSessionCallsForTest([
-      { callId: 'c-compact-1', cascadeId: cid, status: 'final', stepIndex: 592, timestamp: nowTs - 300000, inputTokens: 415900, outputTokens: 4300, cacheReadTokens: 411700, totalTokens: 420200 },
-      { callId: 'c-normal-2', cascadeId: cid, status: 'final', stepIndex: 600, timestamp: nowTs, modelExactId: 'M533', modelLabel: 'Gemini 4 Neon', inputTokens: 12000, outputTokens: 800, cacheReadTokens: 10000, totalTokens: 12800 }
+      {
+        callId: 'c-compact-1',
+        cascadeId: cid,
+        status: 'final',
+        stepIndex: 592,
+        timestamp: nowTs - 300000,
+        inputTokens: 415900,
+        outputTokens: 4300,
+        cacheReadTokens: 411700,
+        totalTokens: 420200
+      },
+      {
+        callId: 'c-normal-2',
+        cascadeId: cid,
+        status: 'final',
+        stepIndex: 600,
+        timestamp: nowTs,
+        modelExactId: 'M533',
+        modelLabel: 'Gemini 4 Neon',
+        inputTokens: 12000,
+        outputTokens: 800,
+        cacheReadTokens: 10000,
+        totalTokens: 12800
+      }
     ]);
     h.api.renderTurnFooterStatsForTest();
 
     const compactBadge = compactRow.querySelector('.ag-cm-turn-footer');
     assert.ok(compactBadge, '压缩轮次必须渲染独立尾标');
     assert.equal(compactBadge.getAttribute('data-ag-turn-footer-kind'), 'compaction');
-    assert.equal(compactBadge.textContent, '压缩已完成', '压缩轮次尾标必须简洁显示「压缩已完成」且移除未知模型与 In/Out');
+    assert.equal(
+      compactBadge.textContent,
+      '压缩已完成',
+      '压缩轮次尾标必须简洁显示「压缩已完成」且移除未知模型与 In/Out'
+    );
     assert.equal(compactBadge.textContent.includes('未知模型'), false);
     assert.equal(compactBadge.textContent.includes('415.9K'), false);
 
@@ -948,21 +1399,33 @@ test('Batch03 续跑硬验证4: 07:52 压缩终态防误标取消、晚到证据
 
     const normalBadge = normalRow.querySelector('.ag-cm-turn-footer');
     assert.ok(normalBadge, '普通回复仍应正常渲染尾标');
-    assert.notEqual(normalBadge.getAttribute('data-ag-turn-footer-kind'), 'compaction', '普通消息提到 compact 不得误判为压缩轮次');
+    assert.notEqual(
+      normalBadge.getAttribute('data-ag-turn-footer-kind'),
+      'compaction',
+      '普通消息提到 compact 不得误判为压缩轮次'
+    );
 
     const cancelTs = Date.now();
-    h.api.updateCompactionProgressForTest(cid, {
-      isNewTask: true,
-      taskKey: `${cid}:${cancelTs}`,
-      source: 'plugin_manual',
-      phase: 'compacting',
-      startedAtMs: cancelTs,
-      beforeTokens: 120000,
-      budget: 512000,
-      checkpointIndexBefore: 597
-    }, '压缩上下文中');
+    h.api.updateCompactionProgressForTest(
+      cid,
+      {
+        isNewTask: true,
+        taskKey: `${cid}:${cancelTs}`,
+        source: 'plugin_manual',
+        phase: 'compacting',
+        startedAtMs: cancelTs,
+        beforeTokens: 120000,
+        budget: 512000,
+        checkpointIndexBefore: 597
+      },
+      '压缩上下文中'
+    );
     h.api.clearCompactingTransitionForTest('cancelled');
-    assert.equal(h.api.buildCompactionProgressSnapshotForTest().phase, 'cancelled', '真实取消必须维持 cancelled');
+    assert.equal(
+      h.api.buildCompactionProgressSnapshotForTest().phase,
+      'cancelled',
+      '真实取消必须维持 cancelled'
+    );
   } finally {
     h.dispose();
   }
@@ -992,17 +1455,36 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
     const convDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
     fs.mkdirSync(convDir, { recursive: true });
     const jsonl = [
-      JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: '帮我跑完单元测试再发构建报告' }),
-      JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: '已经修完 src/renderer/next-prompt.js，接下来需要运行 npm test 验证。' })
+      JSON.stringify({
+        step_index: 0,
+        type: 'USER_INPUT',
+        content: '帮我跑完单元测试再发构建报告'
+      }),
+      JSON.stringify({
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        content: '已经修完 src/renderer/next-prompt.js，接下来需要运行 npm test 验证。'
+      })
     ].join('\n');
     fs.writeFileSync(path.join(convDir, 'transcript.jsonl'), jsonl, 'utf8');
 
     const { collectSessionTimelineAsync } = require('../lib/meter-collector');
-    const tl = await collectSessionTimelineAsync(cid, { agDir: tmpDir, force: true, disableWorker: true });
-    assert.ok(Array.isArray(tl.recentConversationTurns) && tl.recentConversationTurns.length === 2, 'collectSessionTimelineAsync 必须返回 recentConversationTurns 供面板关闭时使用');
+    const tl = await collectSessionTimelineAsync(cid, {
+      agDir: tmpDir,
+      force: true,
+      disableWorker: true
+    });
+    assert.ok(
+      Array.isArray(tl.recentConversationTurns) && tl.recentConversationTurns.length === 2,
+      'collectSessionTimelineAsync 必须返回 recentConversationTurns 供面板关闭时使用'
+    );
     assert.equal(tl.recentConversationTurns[0].role, 'user');
     assert.equal(tl.recentConversationTurns[1].role, 'assistant');
-    assert.match(tl.recentConversationTurns[1].text, /npm test/, 'recentConversationTurns 必须保留最新真实助手回复正文');
+    assert.match(
+      tl.recentConversationTurns[1].text,
+      /npm test/,
+      'recentConversationTurns 必须保留最新真实助手回复正文'
+    );
 
     const { callCloudCodeGenerateContent } = require('../lib/meter-next-prompt');
     let apiCalls = 0;
@@ -1024,9 +1506,12 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({
-          response: { candidates: [{ content: { parts: [{ text: '现在运行 npm test 看全部回归结果' }] } }] }
-        })
+        text: async () =>
+          JSON.stringify({
+            response: {
+              candidates: [{ content: { parts: [{ text: '现在运行 npm test 看全部回归结果' }] } }]
+            }
+          })
       };
     };
     const fakeAccountStore = {
@@ -1034,7 +1519,11 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
       accounts: {
         'user@example.com': {
           projectId: 'proj-test',
-          credential: { accessToken: 'expired_tok', refreshToken: 'ref_tok_1', expiresAt: Date.now() + 600000 }
+          credential: {
+            accessToken: 'expired_tok',
+            refreshToken: 'ref_tok_1',
+            expiresAt: Date.now() + 600000
+          }
         }
       }
     };
@@ -1058,7 +1547,11 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
     const h = createBatch03Harness({
       pathname: `/c/${cid}`,
       apiOverrides: {
-        predictNextPrompt: async () => ({ ok: true, suggestion: '运行 npm test 验证修复', model: 'gemini-3-flash' })
+        predictNextPrompt: async () => ({
+          ok: true,
+          suggestion: '运行 npm test 验证修复',
+          model: 'gemini-3-flash'
+        })
       }
     });
     try {
@@ -1077,10 +1570,12 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
       h.body.appendChild(comp);
       h.sandbox.document.activeElement = editor;
       h.sandbox.document.querySelector = (sel) => {
-        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog')) return null;
+        if (sel.includes('stop-button') || sel.includes('approval') || sel.includes('alertdialog'))
+          return null;
         return sel.includes('.surface-composer') ? comp : null;
       };
-      h.sandbox.document.querySelectorAll = (sel) => (sel.includes('.surface-composer') ? [comp] : []);
+      h.sandbox.document.querySelectorAll = (sel) =>
+        sel.includes('.surface-composer') ? [comp] : [];
 
       assert.equal(h.elements.get('panel').hidden, true, '本用例要求右侧面板全程关闭');
       h.api.setNextPromptEnabledForTest(true);
@@ -1091,15 +1586,33 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
         turns: tl.recentConversationTurns
       });
       assert.equal(r.ok, true);
-      assert.equal(placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'), 'true', '显示灰字建议时必须临时隐藏原生 Ask anything 占位节点');
+      assert.equal(
+        placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'),
+        'true',
+        '显示灰字建议时必须临时隐藏原生 Ask anything 占位节点'
+      );
       assert.equal(placeholderDiv.style.opacity, '0');
 
-      h.sandbox.document.dispatchEvent({ type: 'keydown', key: 'Tab', shiftKey: false, target: editor, preventDefault() {} });
+      h.sandbox.document.dispatchEvent({
+        type: 'keydown',
+        key: 'Tab',
+        shiftKey: false,
+        target: editor,
+        preventDefault() {}
+      });
       assert.equal(editor.textContent, '运行 npm test 验证修复', '单按 Tab 必须填入同一真编辑器');
-      assert.equal(placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'), 'true', 'Tab 填入后草稿非空期间应保持原生占位隐藏防重影');
+      assert.equal(
+        placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'),
+        'true',
+        'Tab 填入后草稿非空期间应保持原生占位隐藏防重影'
+      );
       editor.textContent = '';
       h.sandbox.document.dispatchEvent({ type: 'input', target: editor });
-      assert.equal(placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'), null, '清空草稿后必须还原原生占位并清除隐藏标记');
+      assert.equal(
+        placeholderDiv.getAttribute('data-ag-np-hidden-placeholder'),
+        null,
+        '清空草稿后必须还原原生占位并清除隐藏标记'
+      );
       assert.equal(placeholderDiv.style.opacity, '', '清空草稿后必须还原原生占位不透明度');
     } finally {
       h.dispose();
@@ -1110,12 +1623,36 @@ test('Batch03 续跑硬验证5: 07:49 面板关闭时 timeline 导出 recentConv
 });
 
 test('Batch03 续跑硬验证6: 07:43/07:45 顶栏与侧栏分离、悬浮球避让、浮层视口安全区与预设胶囊 2d.html 规格及顶层 z-index', () => {
-  assert.match(STYLES_SOURCE, /:host\(\[data-dock="aux"\]\)\s*\.ag-bar\s*\{[\s\S]*display:\s*none\s*!important/, 'aux 停靠态必须彻底隐藏右栏内部的 .ag-bar 顶栏指标条');
-  assert.match(STYLES_SOURCE, /#pane-ctx-session\s+\.ctx-cockpit-presets\s*\{[\s\S]*gap:\s*7px/, '预设栏间距必须严格对齐 2d.html 的 7px');
-  assert.match(STYLES_SOURCE, /#pane-ctx-session\s+\.ctx-preset-btn\.ctx-preset-pill[\s\S]*flex-direction:\s*row[\s\S]*height:\s*30px[\s\S]*padding:\s*0 10px 0 7px[\s\S]*font-size:\s*12px/, '预设胶囊必须对齐 2d.html 横向 inline-flex、30px 高、0 10px 0 7px 内边距与 12px 字号');
-  assert.match(STYLES_SOURCE, /\.ctx-preset-grip[\s\S]*width:\s*14px;[\s\S]*height:\s*20px;/, '左侧六点手柄必须对齐 2d.html 的 14x20px');
-  assert.match(STYLES_SOURCE, /\.ag-preset-drag-ghost\s*\{[\s\S]*z-index:\s*2147483647\s*!important/, '浮起拖拽卡片 z-index 必须为 2147483647，高于 .ag-panel 的 2147483500');
-  assert.match(GRID_SOURCE, /ghost\.style\.zIndex\s*=\s*'2147483647'/, '拖拽创建 ghost 时必须显式置顶层级');
+  assert.match(
+    STYLES_SOURCE,
+    /:host\(\[data-dock="aux"\]\)\s*\.ag-bar\s*\{[\s\S]*display:\s*none\s*!important/,
+    'aux 停靠态必须彻底隐藏右栏内部的 .ag-bar 顶栏指标条'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /#pane-ctx-session\s+\.ctx-cockpit-presets\s*\{[\s\S]*gap:\s*7px/,
+    '预设栏间距必须严格对齐 2d.html 的 7px'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /#pane-ctx-session\s+\.ctx-preset-btn\.ctx-preset-pill[\s\S]*flex-direction:\s*row[\s\S]*height:\s*30px[\s\S]*padding:\s*0 10px 0 7px[\s\S]*font-size:\s*12px/,
+    '预设胶囊必须对齐 2d.html 横向 inline-flex、30px 高、0 10px 0 7px 内边距与 12px 字号'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /\.ctx-preset-grip[\s\S]*width:\s*14px;[\s\S]*height:\s*20px;/,
+    '左侧六点手柄必须对齐 2d.html 的 14x20px'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /\.ag-preset-drag-ghost\s*\{[\s\S]*z-index:\s*2147483647\s*!important/,
+    '浮起拖拽卡片 z-index 必须为 2147483647，高于 .ag-panel 的 2147483500'
+  );
+  assert.match(
+    GRID_SOURCE,
+    /ghost\.style\.zIndex\s*=\s*'2147483647'/,
+    '拖拽创建 ghost 时必须显式置顶层级'
+  );
 
   const h = createBatch03Harness();
   try {
@@ -1123,21 +1660,53 @@ test('Batch03 续跑硬验证6: 07:43/07:45 顶栏与侧栏分离、悬浮球避
     h.sandbox.window.innerHeight = 900;
     const orb = h.elements.get('ctx-radial-orb');
     if (orb) {
-      orb.getBoundingClientRect = () => ({ left: 1380, top: 836, right: 1424, bottom: 880, width: 44, height: 44 });
+      orb.getBoundingClientRect = () => ({
+        left: 1380,
+        top: 836,
+        right: 1424,
+        bottom: 880,
+        width: 44,
+        height: 44
+      });
     }
     const panelQuota = h.elements.get('panel-quota');
     const badgeQuota = h.elements.get('badge-quota');
     if (badgeQuota) {
-      badgeQuota.getBoundingClientRect = () => ({ left: 780, top: 6, right: 860, bottom: 38, width: 80, height: 32 });
+      badgeQuota.getBoundingClientRect = () => ({
+        left: 780,
+        top: 6,
+        right: 860,
+        bottom: 38,
+        width: 80,
+        height: 32
+      });
     }
-    h.host.getBoundingClientRect = () => ({ left: 680, top: 6, right: 980, bottom: 38, width: 300, height: 32 });
+    h.host.getBoundingClientRect = () => ({
+      left: 680,
+      top: 6,
+      right: 980,
+      bottom: 38,
+      width: 300,
+      height: 32
+    });
     const fakeAux = h.makeEl('div');
     fakeAux.setAttribute('data-side-panel-open', 'true');
     fakeAux.setAttribute('data-side-panel-focus-scope', 'true');
-    fakeAux.getBoundingClientRect = () => ({ left: 980, top: 38, right: 1440, bottom: 900, width: 460, height: 862 });
+    fakeAux.getBoundingClientRect = () => ({
+      left: 980,
+      top: 38,
+      right: 1440,
+      bottom: 900,
+      width: 460,
+      height: 862
+    });
     h.body.appendChild(fakeAux);
-    h.sandbox.document.querySelector = (sel) => (sel.includes('data-side-panel-open') || sel.includes('data-aux-pane-focus-scope') ? fakeAux : null);
-    h.sandbox.document.querySelectorAll = (sel) => (sel.includes('data-side-panel-open') ? [fakeAux] : []);
+    h.sandbox.document.querySelector = (sel) =>
+      sel.includes('data-side-panel-open') || sel.includes('data-aux-pane-focus-scope')
+        ? fakeAux
+        : null;
+    h.sandbox.document.querySelectorAll = (sel) =>
+      sel.includes('data-side-panel-open') ? [fakeAux] : [];
 
     h.api.setFloatingOrbLiveOverrideForTest?.({ phase: 'idle' });
     h.api.showPanelForTest?.('context');
@@ -1153,12 +1722,21 @@ test('Batch03 续跑硬验证6: 07:43/07:45 顶栏与侧栏分离、悬浮球避
     const qTop = Number.parseFloat(panelQuota.style.top || '999');
     const qLeft = Number.parseFloat(panelQuota.style.left || '-1');
     assert.equal(panelQuota.style.position, 'fixed', '模型额度看板必须为独立 fixed 悬浮窗');
-    assert.ok(qTop >= 40 && qTop <= 420, `模型额度独立悬浮窗 top 必须居中在视口安全区内，实际 ${qTop}px`);
-    assert.ok(qLeft >= 300 && qLeft <= 500, `1440px 视口下模型额度独立悬浮窗 left 应居中，实际 ${qLeft}px`);
+    assert.ok(
+      qTop >= 40 && qTop <= 420,
+      `模型额度独立悬浮窗 top 必须居中在视口安全区内，实际 ${qTop}px`
+    );
+    assert.ok(
+      qLeft >= 300 && qLeft <= 500,
+      `1440px 视口下模型额度独立悬浮窗 left 应居中，实际 ${qLeft}px`
+    );
 
     h.api.applyOrbPositionToDomForTest();
     const orbLeftAfter = Number.parseFloat(orb.style.left || '9999');
-    assert.ok(orbLeftAfter <= 920, `右栏展开占据 980..1440 时悬浮球必须左移避让，实际 left=${orbLeftAfter}px`);
+    assert.ok(
+      orbLeftAfter <= 920,
+      `右栏展开占据 980..1440 时悬浮球必须左移避让，实际 left=${orbLeftAfter}px`
+    );
   } finally {
     h.dispose();
   }
@@ -1168,8 +1746,16 @@ test('Batch03 09:21 硬验证7: 删旧排序、保存/新建0模块空分组持�
   assert.doesNotMatch(TEMPLATE_SOURCE, /id="btn-ctx-preset-sort"/, '旧「排序」按钮必须彻底移除');
   assert.match(TEMPLATE_SOURCE, /id="fsp-root"/, '必须承载新完整面板根容器 #fsp-root');
   assert.match(TEMPLATE_SOURCE, /id="fsp-pbar"/, '必须保留顶部预设栏 #fsp-pbar');
-  assert.match(TEMPLATE_SOURCE, /id="fsp-custpop"/, '必须保留客制化与自定义预设保存弹层 #fsp-custpop');
-  assert.match(STYLES_SOURCE, /:host\(\[data-preset-dragging="true"\]\)\s+\.ag-preset-add-btn/, '拖动期间「新建分组」样式契约保留');
+  assert.match(
+    TEMPLATE_SOURCE,
+    /id="fsp-custpop"/,
+    '必须保留客制化与自定义预设保存弹层 #fsp-custpop'
+  );
+  assert.match(
+    STYLES_SOURCE,
+    /:host\(\[data-preset-dragging="true"\]\)\s+\.ag-preset-add-btn/,
+    '拖动期间「新建分组」样式契约保留'
+  );
 
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/i18n.js'), 'utf8');
   const checkedKeys = [
@@ -1197,25 +1783,32 @@ test('Batch03 09:21 硬验证7: 删旧排序、保存/新建0模块空分组持�
   const { savePluginSettings, getPluginSettings } = require('../lib/meter-collector');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-b03-empty-group-'));
   try {
-    const saveRes = savePluginSettings({
-      sessionCockpitLayout: {
-        presetId: 'custom-empty-1',
-        emptyGroup: true,
-        modules: [],
-        widgets: [
-          { id: 'overview-kpi', visible: false, span: 12, order: 0 },
-          { id: 'trend-pulse', visible: false, span: 12, order: 1 }
-        ],
-        customPresets: [
-          { id: 'custom-empty-1', name: '空白分组 1', emptyGroup: true, modules: [], widgets: [] }
-        ]
-      }
-    }, { agDir: tmpDir });
+    const saveRes = savePluginSettings(
+      {
+        sessionCockpitLayout: {
+          presetId: 'custom-empty-1',
+          emptyGroup: true,
+          modules: [],
+          widgets: [
+            { id: 'overview-kpi', visible: false, span: 12, order: 0 },
+            { id: 'trend-pulse', visible: false, span: 12, order: 1 }
+          ],
+          customPresets: [
+            { id: 'custom-empty-1', name: '空白分组 1', emptyGroup: true, modules: [], widgets: [] }
+          ]
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saveRes.ok, true);
     const loaded = getPluginSettings({ agDir: tmpDir }).sessionCockpitLayout;
     assert.equal(loaded.emptyGroup, true, '已保存的 0 模块空分组必须保留 emptyGroup=true');
     assert.deepEqual(loaded.modules, [], '0 模块空分组读取后 modules 必须仍为空数组');
-    assert.equal(loaded.widgets.filter(w => w.visible).length, 0, '0 模块空分组冷重启后不得自动塞回默认模块');
+    assert.equal(
+      loaded.widgets.filter((w) => w.visible).length,
+      0,
+      '0 模块空分组冷重启后不得自动塞回默认模块'
+    );
     assert.equal(loaded.customPresets[0].emptyGroup, true);
     assert.deepEqual(loaded.customPresets[0].modules, []);
   } finally {
@@ -1228,17 +1821,31 @@ test('Batch03 09:21 硬验证7: 删旧排序、保存/新建0模块空分组持�
     assert.ok(created && created.activeCustomId, '新建空分组必须生成新自定义预设 ID');
     assert.equal(created.emptyGroup, true, '新建分组初始必须标记 emptyGroup=true');
     assert.deepEqual(Array.from(created.modules || []), [], '新建分组初始 modules 必须为空数组');
-    assert.equal(created.widgets.filter(w => w.visible).length, 0, '新建空分组初始可见模块数必须严格为 0');
+    assert.equal(
+      created.widgets.filter((w) => w.visible).length,
+      0,
+      '新建空分组初始可见模块数必须严格为 0'
+    );
     const trackState = h.api.getPresetTrackStateForTest();
     assert.equal(trackState.emptyStateHidden, false, '0 模块空分组必须显示空态引导卡片');
     assert.equal(trackState.hasNewGroupBtn, true, '轨道末尾必须存在「新建分组」按钮');
-    assert.ok(!trackState.domOrder.includes('btn-ctx-preset-new-group'), '「新建分组」按钮严禁混入可换位预设 ID 序列');
+    assert.ok(
+      !trackState.domOrder.includes('btn-ctx-preset-new-group'),
+      '「新建分组」按钮严禁混入可换位预设 ID 序列'
+    );
 
     h.api.toggleCockpitWidgetVisibleForTest('overview-kpi', true);
     const afterAdd = h.api.getCockpitLayoutForTest();
-    assert.equal(afterAdd.widgets.filter(w => w.visible).length, 1, '手动添加 1 个模块后应精确为 1 个可见模块');
+    assert.equal(
+      afterAdd.widgets.filter((w) => w.visible).length,
+      1,
+      '手动添加 1 个模块后应精确为 1 个可见模块'
+    );
     const backSystem = h.api.applyCockpitPresetForTest('cockpit', { persist: true });
-    assert.ok(backSystem.widgets.filter(w => w.visible).length > 1, '切回系统预设后系统默认模块必须完好无损');
+    assert.ok(
+      backSystem.widgets.filter((w) => w.visible).length > 1,
+      '切回系统预设后系统默认模块必须完好无损'
+    );
 
     const swapApi = h.api.getPresetSwapApiForTest();
     assert.ok(swapApi, 'presetTrack 必须挂载 __agPresetSwapApi');
@@ -1261,7 +1868,11 @@ test('Batch03 09:21 硬验证7: 删旧排序、保存/新建0模块空分组持�
     h.api.swapCockpitPresetsForTest(sFirst, sLast);
     const afterSwapOrder = Array.from(h.api.getPresetTrackStateForTest().presetOrder);
     assert.equal(afterSwapOrder[0], sLast, '2D 直接交换后目标项应落到首槽');
-    assert.equal(afterSwapOrder[afterSwapOrder.length - 1], sFirst, '2D 直接交换后来源项应落到末槽');
+    assert.equal(
+      afterSwapOrder[afterSwapOrder.length - 1],
+      sFirst,
+      '2D 直接交换后来源项应落到末槽'
+    );
     assert.deepEqual(
       afterSwapOrder.slice(1, -1),
       beforeSwapOrder.slice(1, -1),
@@ -1273,9 +1884,21 @@ test('Batch03 09:21 硬验证7: 删旧排序、保存/新建0模块空分组持�
       { id: 'p2', rect: { left: 0, top: 37, right: 90, bottom: 67, width: 90, height: 30 } },
       { id: 'p3', rect: { left: 97, top: 37, right: 187, bottom: 67, width: 90, height: 30 } }
     ];
-    assert.equal(swapApi.hitTestFrozenHomeSlots(140, 50, frozenSlots), 3, '第二行右侧点必须命中索引 3');
-    assert.equal(swapApi.hitTestFrozenHomeSlots(45, 15, frozenSlots), 0, '第一行左侧点必须命中索引 0');
-    assert.equal(swapApi.hitTestFrozenHomeSlots(500, 500, frozenSlots), -1, '拖出有效槽区必须返回 -1');
+    assert.equal(
+      swapApi.hitTestFrozenHomeSlots(140, 50, frozenSlots),
+      3,
+      '第二行右侧点必须命中索引 3'
+    );
+    assert.equal(
+      swapApi.hitTestFrozenHomeSlots(45, 15, frozenSlots),
+      0,
+      '第一行左侧点必须命中索引 0'
+    );
+    assert.equal(
+      swapApi.hitTestFrozenHomeSlots(500, 500, frozenSlots),
+      -1,
+      '拖出有效槽区必须返回 -1'
+    );
   } finally {
     h.dispose();
   }
@@ -1291,7 +1914,14 @@ test('Batch03 09:21 硬验证8: 三栏顺序一键互换不重建浏览器、单
     auxOuter.setAttribute('data-side-panel-open', 'true');
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
-    auxInner.getBoundingClientRect = () => ({ left: 560, top: 38, right: 1480, bottom: 900, width: 920, height: 862 });
+    auxInner.getBoundingClientRect = () => ({
+      left: 560,
+      top: 38,
+      right: 1480,
+      bottom: 900,
+      width: 920,
+      height: 862
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
     const webview = h.makeEl('webview');
@@ -1325,9 +1955,17 @@ test('Batch03 09:21 硬验证8: 三栏顺序一键互换不重建浏览器、单
     h.api.setAuxViewTabForTest('both', { persist: true });
     let auxSt = h.api.getAuxDockStateForTest();
     assert.equal(auxSt.auxViewTab, 'both', '应成功进入三栏并排共存态');
-    assert.equal(auxSt.auxTripaneAttr, 'true', `宽屏并排时 host 必须标上 data-aux-tripane=true，实际: ${JSON.stringify(auxSt)}`);
+    assert.equal(
+      auxSt.auxTripaneAttr,
+      'true',
+      `宽屏并排时 host 必须标上 data-aux-tripane=true，实际: ${JSON.stringify(auxSt)}`
+    );
     assert.equal(auxSt.auxInnerResizerHidden, false, '三栏并排时第二条内分隔线必须可见');
-    assert.equal(browserPane.style.display, '', '三栏并排时宿主浏览器必须可见而非被 display:none 隐藏');
+    assert.equal(
+      browserPane.style.display,
+      '',
+      '三栏并排时宿主浏览器必须可见而非被 display:none 隐藏'
+    );
 
     const origBrowserRef = browserPane;
     h.api.setAuxOrderForTest('browser-first', { persist: true });
@@ -1343,11 +1981,18 @@ test('Batch03 09:21 硬验证8: 三栏顺序一键互换不重建浏览器、单
 
     const nextShare = h.api.setAuxPluginShareForTest(480, { persist: true });
     assert.equal(nextShare, 480);
-    assert.ok(h.savedSettings.some(s => s && s.auxPluginSharePx === 480), '内分隔线拖拽后的插件栏宽必须持久化');
+    assert.ok(
+      h.savedSettings.some((s) => s && s.auxPluginSharePx === 480),
+      '内分隔线拖拽后的插件栏宽必须持久化'
+    );
 
     h.api.setAuxViewTabForTest('browser', { persist: true });
     auxSt = h.api.getAuxDockStateForTest();
-    assert.equal(auxSt.auxBrowserDetachedAttr, 'true', '单浏览器退场时必须标上 data-aux-browser-detached=true 以隐藏顶栏多余灰条');
+    assert.equal(
+      auxSt.auxBrowserDetachedAttr,
+      'true',
+      '单浏览器退场时必须标上 data-aux-browser-detached=true 以隐藏顶栏多余灰条'
+    );
     assert.equal(browserPane.style.display, '', '单浏览器态宿主浏览器必须恢复原生显示');
 
     h.api.setRadialBottombarEnabledForTest(true);
@@ -1370,9 +2015,13 @@ test('Batch03 09:21 硬验证8: 三栏顺序一键互换不重建浏览器、单
 
     const origGetComputedStyle = h.sandbox.window.getComputedStyle;
     h.sandbox.window.getComputedStyle = (node) => {
-      if (node === badRow || node === convRoot) return { display: 'flex', flexDirection: 'row', gridTemplateColumns: '' };
-      if (node === goodCol) return { display: 'flex', flexDirection: 'column', gridTemplateColumns: '' };
-      return origGetComputedStyle ? origGetComputedStyle(node) : { display: 'block', flexDirection: '', gridTemplateColumns: '' };
+      if (node === badRow || node === convRoot)
+        return { display: 'flex', flexDirection: 'row', gridTemplateColumns: '' };
+      if (node === goodCol)
+        return { display: 'flex', flexDirection: 'column', gridTemplateColumns: '' };
+      return origGetComputedStyle
+        ? origGetComputedStyle(node)
+        : { display: 'block', flexDirection: '', gridTemplateColumns: '' };
     };
     let activeForms = [badForm];
     h.sandbox.document.querySelectorAll = (sel) => {
@@ -1388,7 +2037,11 @@ test('Batch03 09:21 硬验证8: 三栏顺序一键互换不重建浏览器、单
     activeForms = [goodForm];
     h.api.renderComposerStatusBarForTest();
     assert.equal(csb.hidden, false, 'PR #121: 合法纵向 composer 出现后底栏必须恢复显示');
-    assert.equal(goodForm.nextElementSibling, csb, 'PR #121: 底栏必须真实挂载在合法 composer 节点之后');
+    assert.equal(
+      goodForm.nextElementSibling,
+      csb,
+      'PR #121: 底栏必须真实挂载在合法 composer 节点之后'
+    );
   } finally {
     h.dispose();
   }
@@ -1420,7 +2073,14 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
       tb2.appendChild(tb2Row);
       const compWrap = h.makeEl('div');
       const form = h.makeEl('form');
-      form.getBoundingClientRect = () => ({ left: leftPx, top: 760, right: leftPx + 420, bottom: 840, width: 420, height: 80 });
+      form.getBoundingClientRect = () => ({
+        left: leftPx,
+        top: 760,
+        right: leftPx + 420,
+        bottom: 840,
+        width: 420,
+        height: 80
+      });
       const ed = h.makeEl('div');
       ed.setAttribute('contenteditable', 'true');
       form.appendChild(ed);
@@ -1447,15 +2107,17 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
         const cls = String(n.className || '');
         const tag = String(n.tagName || '');
         if (
-          (sel.includes('form') && tag === 'FORM')
-          || (sel.includes('cascade-system-message-toolbar') && tid === 'cascade-system-message-toolbar')
-          || (sel.includes('ag-csb-pane-clone') && cls.includes('ag-csb-pane-clone'))
-          || (sel.includes('ag-cm-turn-footer') && cls.includes('ag-cm-turn-footer'))
-          || (sel.includes('ag-cm-compact-footer-detail') && cls.includes('ag-cm-compact-footer-detail'))
+          (sel.includes('form') && tag === 'FORM') ||
+          (sel.includes('cascade-system-message-toolbar') &&
+            tid === 'cascade-system-message-toolbar') ||
+          (sel.includes('ag-csb-pane-clone') && cls.includes('ag-csb-pane-clone')) ||
+          (sel.includes('ag-cm-turn-footer') && cls.includes('ag-cm-turn-footer')) ||
+          (sel.includes('ag-cm-compact-footer-detail') &&
+            cls.includes('ag-cm-compact-footer-detail'))
         ) {
           out.push(n);
         }
-        for (const ch of (n.children || [])) walk(ch);
+        for (const ch of n.children || []) walk(ch);
       };
       walk(root);
       return out;
@@ -1470,24 +2132,68 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
     };
 
     const callsA = [
-      { callId: 'call-a-1', turnIndex: 0, stepIndex: 0, model: 'Gemini 4 Neon Medium', inputTokens: 60000, cacheReadTokens: 0, outputTokens: 1200, streamingTps: 100, status: 'final' },
-      { callId: 'call-a-2', turnIndex: 1, stepIndex: 1, model: 'Gemini 4 Neon Medium', inputTokens: 60000, cacheReadTokens: 0, outputTokens: 1800, streamingTps: 98, status: 'final' }
+      {
+        callId: 'call-a-1',
+        turnIndex: 0,
+        stepIndex: 0,
+        model: 'Gemini 4 Neon Medium',
+        inputTokens: 60000,
+        cacheReadTokens: 0,
+        outputTokens: 1200,
+        streamingTps: 100,
+        status: 'final'
+      },
+      {
+        callId: 'call-a-2',
+        turnIndex: 1,
+        stepIndex: 1,
+        model: 'Gemini 4 Neon Medium',
+        inputTokens: 60000,
+        cacheReadTokens: 0,
+        outputTokens: 1800,
+        streamingTps: 98,
+        status: 'final'
+      }
     ];
     const callsB = [
-      { callId: 'call-b-1', turnIndex: 0, stepIndex: 0, model: 'Claude Sonnet 4.6', inputTokens: 100000, cacheReadTokens: 400000, outputTokens: 2000, streamingTps: 65, status: 'final' },
-      { callId: 'call-b-2', turnIndex: 1, stepIndex: 1, model: 'Claude Sonnet 4.6', inputTokens: 20000, cacheReadTokens: 80000, outputTokens: 800, streamingTps: 60, status: 'final' }
-    ];
-    h.api.seedSessionSnapshotForTest(sessA, {
-      latest: { actual: 120000, budget: 1000000, model: 'Gemini 4 Neon Medium' },
-      sessionCalls: callsA,
-      sessionTimeline: {
-        cascadeId: sessA,
-        turns: [
-          { turnIndex: 1, calls: [callsA[0]] },
-          { turnIndex: 2, calls: [callsA[1]] }
-        ]
+      {
+        callId: 'call-b-1',
+        turnIndex: 0,
+        stepIndex: 0,
+        model: 'Claude Sonnet 4.6',
+        inputTokens: 100000,
+        cacheReadTokens: 400000,
+        outputTokens: 2000,
+        streamingTps: 65,
+        status: 'final'
+      },
+      {
+        callId: 'call-b-2',
+        turnIndex: 1,
+        stepIndex: 1,
+        model: 'Claude Sonnet 4.6',
+        inputTokens: 20000,
+        cacheReadTokens: 80000,
+        outputTokens: 800,
+        streamingTps: 60,
+        status: 'final'
       }
-    }, { applyToActiveState: true });
+    ];
+    h.api.seedSessionSnapshotForTest(
+      sessA,
+      {
+        latest: { actual: 120000, budget: 1000000, model: 'Gemini 4 Neon Medium' },
+        sessionCalls: callsA,
+        sessionTimeline: {
+          cascadeId: sessA,
+          turns: [
+            { turnIndex: 1, calls: [callsA[0]] },
+            { turnIndex: 2, calls: [callsA[1]] }
+          ]
+        }
+      },
+      { applyToActiveState: true }
+    );
     h.api.seedSessionSnapshotForTest(sessB, {
       latest: { actual: 500000, budget: 1000000, model: 'Claude Sonnet 4.6' },
       sessionCalls: callsB,
@@ -1498,7 +2204,13 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
           {
             turnIndex: 2,
             isCompactionTurn: true,
-            compactionRecord: { phase: 'completed', taskKey: 'cmp-b-2', beforeTokens: 500000, afterTokens: 120000, budget: 1000000 },
+            compactionRecord: {
+              phase: 'completed',
+              taskKey: 'cmp-b-2',
+              beforeTokens: 500000,
+              afterTokens: 120000,
+              budget: 1000000
+            },
             calls: [callsB[1]]
           }
         ]
@@ -1510,8 +2222,8 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
 
     const bars = h.api.getMultiPaneComposerBarsForTest();
     assert.equal(bars.length, 2, '双会话同屏必须分别挂载 2 条独立输入框状态条');
-    const barA = bars.find(b => b.sessionId === sessA);
-    const barB = bars.find(b => b.sessionId === sessB);
+    const barA = bars.find((b) => b.sessionId === sessA);
+    const barB = bars.find((b) => b.sessionId === sessB);
     assert.ok(barA && barB, '左右两会话必须各自匹配正确 sessionId');
     assert.equal(barA.contextText, '12%', `左会话上下文占比应为 12%，实际: ${barA.contextText}`);
     assert.equal(barB.contextText, '50%', `右会话上下文占比应为 50%，实际: ${barB.contextText}`);
@@ -1520,11 +2232,31 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
     const footersB = collectMatches(paneB.pane, 'ag-cm-turn-footer');
     assert.equal(footersA.length, 2, '左会话 2 条回复必须各自有独立尾标');
     assert.equal(footersB.length, 2, '右会话 2 条回复必须各自有独立尾标');
-    assert.match(footersA[0].textContent, /Gemini 4 Neon Medium.*0%/, `左第1轮尾标应归属 sessA，实际: ${footersA[0].textContent}`);
-    assert.match(footersA[1].textContent, /Gemini 4 Neon Medium.*0%/, `左第2轮尾标应归属 sessA，实际: ${footersA[1].textContent}`);
-    assert.match(footersB[0].textContent, /Claude Sonnet 4\.6.*80%/, `右第1轮尾标应归属 sessB，实际: ${footersB[0].textContent}`);
-    assert.equal(footersB[1].getAttribute('data-ag-turn-footer-kind'), 'compaction', '右第2轮压缩轮次必须标记为 compaction 尾标');
-    assert.match(footersB[1].textContent, /压缩已完成|Compaction done|壓縮已完成/, `右第2轮压缩尾标应简洁显示压缩已完成，实际: ${footersB[1].textContent}`);
+    assert.match(
+      footersA[0].textContent,
+      /Gemini 4 Neon Medium.*0%/,
+      `左第1轮尾标应归属 sessA，实际: ${footersA[0].textContent}`
+    );
+    assert.match(
+      footersA[1].textContent,
+      /Gemini 4 Neon Medium.*0%/,
+      `左第2轮尾标应归属 sessA，实际: ${footersA[1].textContent}`
+    );
+    assert.match(
+      footersB[0].textContent,
+      /Claude Sonnet 4\.6.*80%/,
+      `右第1轮尾标应归属 sessB，实际: ${footersB[0].textContent}`
+    );
+    assert.equal(
+      footersB[1].getAttribute('data-ag-turn-footer-kind'),
+      'compaction',
+      '右第2轮压缩轮次必须标记为 compaction 尾标'
+    );
+    assert.match(
+      footersB[1].textContent,
+      /压缩已完成|Compaction done|壓縮已完成/,
+      `右第2轮压缩尾标应简洁显示压缩已完成，实际: ${footersB[1].textContent}`
+    );
 
     paneB.pane.setAttribute('data-cascade-id', sessA);
     h.api.renderComposerStatusBarForTest();
@@ -1533,11 +2265,19 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
     assert.equal(sameBars.length, 2, '同会话双开仍须为每个窗格挂载独立 DOM 底栏');
     assert.equal(sameBars[0].contextText, '12%');
     assert.equal(sameBars[1].contextText, '12%');
-    assert.equal(collectMatches(paneB.pane, 'ag-cm-turn-footer').length, 2, '同会话双开第二个窗格的 2 条回复也必须独立渲染尾标');
+    assert.equal(
+      collectMatches(paneB.pane, 'ag-cm-turn-footer').length,
+      2,
+      '同会话双开第二个窗格的 2 条回复也必须独立渲染尾标'
+    );
 
     paneB.pane.remove();
     h.api.renderComposerStatusBarForTest();
-    assert.equal(h.api.getMultiPaneComposerBarsForTest().length, 1, '关闭分屏后必须清理不再存在的克隆底栏');
+    assert.equal(
+      h.api.getMultiPaneComposerBarsForTest().length,
+      1,
+      '关闭分屏后必须清理不再存在的克隆底栏'
+    );
   } finally {
     h.dispose();
   }
@@ -1545,7 +2285,10 @@ test('Batch03 09:21 硬验证9: 双会话各自独立底栏与回复尾标、保
 
 test('Batch03 09:21 硬验证10: 看板卡片 8 方向全方位调尺寸、上沿手柄真实缩放与紧凑下限任意高度保存', () => {
   const minHeightMatch = GRID_SOURCE.match(/COCKPIT_MIN_HEIGHT\s*=\s*(\d+)/);
-  assert.ok(minHeightMatch && Number(minHeightMatch[1]) > 0 && Number(minHeightMatch[1]) <= 140, `JS 最小自定义高度下限必须在 (0, 140] 内，实得 ${minHeightMatch?.[1]}`);
+  assert.ok(
+    minHeightMatch && Number(minHeightMatch[1]) > 0 && Number(minHeightMatch[1]) <= 140,
+    `JS 最小自定义高度下限必须在 (0, 140] 内，实得 ${minHeightMatch?.[1]}`
+  );
   assert.match(GRID_SOURCE, /vertical:\s*'top',\s*edge:\s*'left'/, '必须包含左上角缩放柄');
   assert.match(GRID_SOURCE, /vertical:\s*'top',\s*edge:\s*'right'/, '必须包含右上角缩放柄');
   assert.match(GRID_SOURCE, /vertical:\s*'bottom',\s*edge:\s*'left'/, '必须包含左下角缩放柄');
@@ -1555,24 +2298,45 @@ test('Batch03 09:21 硬验证10: 看板卡片 8 方向全方位调尺寸、上�
   assert.match(GRID_SOURCE, /axis:\s*'x',\s*edge:\s*'right'/, '必须包含右沿纯横向缩放柄');
   assert.match(GRID_SOURCE, /allowX\s*=\s*resizeAxis\s*!==\s*'y'/, '纯水平边柄必须仅改宽不改高');
   assert.match(GRID_SOURCE, /allowY\s*=\s*resizeAxis\s*!==\s*'x'/, '纯垂直边柄必须仅改高不改宽');
-  assert.match(GRID_SOURCE, /if \(!card\.classList\?\.contains\?\.\('is-resizing'\)\)/, '单列布局同步期间必须跳过正在缩放卡片的高度/位置覆写');
+  assert.match(
+    GRID_SOURCE,
+    /if \(!card\.classList\?\.contains\?\.\('is-resizing'\)\)/,
+    '单列布局同步期间必须跳过正在缩放卡片的高度/位置覆写'
+  );
 
   const { savePluginSettings, getPluginSettings } = require('../lib/meter-collector');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-b03-card-resize-'));
   try {
-    const saved = savePluginSettings({
-      sessionCockpitLayout: {
-        presetId: 'cockpit',
-        widgets: [
-          { id: 'overview-kpi', visible: true, span: 6, heightMode: 'custom', customHeightPx: 156, order: 0 },
-          { id: 'agent-collab', visible: true, span: 6, heightMode: 'custom', customHeightPx: 140, order: 1 }
-        ]
-      }
-    }, { agDir: tmpDir });
+    const saved = savePluginSettings(
+      {
+        sessionCockpitLayout: {
+          presetId: 'cockpit',
+          widgets: [
+            {
+              id: 'overview-kpi',
+              visible: true,
+              span: 6,
+              heightMode: 'custom',
+              customHeightPx: 156,
+              order: 0
+            },
+            {
+              id: 'agent-collab',
+              visible: true,
+              span: 6,
+              heightMode: 'custom',
+              customHeightPx: 140,
+              order: 1
+            }
+          ]
+        }
+      },
+      { agDir: tmpDir }
+    );
     assert.equal(saved.ok, true);
     const loaded = getPluginSettings({ agDir: tmpDir }).sessionCockpitLayout;
-    const ov = loaded.widgets.find(w => w.id === 'overview-kpi');
-    const col = loaded.widgets.find(w => w.id === 'agent-collab');
+    const ov = loaded.widgets.find((w) => w.id === 'overview-kpi');
+    const col = loaded.widgets.find((w) => w.id === 'agent-collab');
     assert.equal(ov.customHeightPx, 156, '任意自定义中间高度 156px 必须原样持久化不弹回固定档');
     assert.equal(col.customHeightPx, 140, '140px 下限高度必须被 collector 允许保存');
   } finally {
@@ -1583,18 +2347,41 @@ test('Batch03 09:21 硬验证10: 看板卡片 8 方向全方位调尺寸、上�
 test('Batch03 03.html 接入 11: 新增三语文案零中英文括号且 collector 持久化工作区比例、会话权重并忽略历史手动折叠', () => {
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/i18n.js'), 'utf8');
   const addedKeys = [
-    'settings.dock.auxRatioCompact', 'settings.dock.auxRatioBalanced', 'settings.dock.auxRatioWide',
-    'settings.dock.auxRatioCompactTitle', 'settings.dock.auxRatioBalancedTitle', 'settings.dock.auxRatioWideTitle',
-    'settings.dock.auxTierNarrow', 'settings.dock.auxTierMedium', 'settings.dock.auxTierWide',
-    'settings.dock.auxSessionSelectAria', 'settings.dock.auxLockFollow', 'settings.dock.auxLockPinned',
-    'settings.dock.auxLockTitle', 'settings.dock.auxToastLocked', 'settings.dock.auxToastUnlocked',
-    'settings.dock.auxToastResetOuter', 'settings.dock.auxToastResetSessions', 'settings.dock.auxToastWideCap',
-    'settings.dock.auxToastWideBento', 'settings.dock.auxNarrowDegraded', 'settings.dock.auxNarrowRestore',
-    'settings.dock.auxAutoFoldLabel', 'settings.dock.auxAutoFoldTitle',
-    'settings.dock.auxRestoreSession', 'settings.dock.auxRulerSessions', 'settings.dock.auxRulerPlugin',
-    'settings.dock.auxRulerBrowser', 'settings.dock.auxSubSplitterTitle', 'settings.dock.auxOuterSplitterTitle',
-    'settings.dock.auxToastPresetCompact', 'settings.dock.auxToastPresetBalanced', 'settings.dock.auxToastPresetWide',
-    'settings.dock.auxSessionIndexed', 'settings.dock.auxSessionTagLocked', 'settings.dock.auxSessionTagFocused'
+    'settings.dock.auxRatioCompact',
+    'settings.dock.auxRatioBalanced',
+    'settings.dock.auxRatioWide',
+    'settings.dock.auxRatioCompactTitle',
+    'settings.dock.auxRatioBalancedTitle',
+    'settings.dock.auxRatioWideTitle',
+    'settings.dock.auxTierNarrow',
+    'settings.dock.auxTierMedium',
+    'settings.dock.auxTierWide',
+    'settings.dock.auxSessionSelectAria',
+    'settings.dock.auxLockFollow',
+    'settings.dock.auxLockPinned',
+    'settings.dock.auxLockTitle',
+    'settings.dock.auxToastLocked',
+    'settings.dock.auxToastUnlocked',
+    'settings.dock.auxToastResetOuter',
+    'settings.dock.auxToastResetSessions',
+    'settings.dock.auxToastWideCap',
+    'settings.dock.auxToastWideBento',
+    'settings.dock.auxNarrowDegraded',
+    'settings.dock.auxNarrowRestore',
+    'settings.dock.auxAutoFoldLabel',
+    'settings.dock.auxAutoFoldTitle',
+    'settings.dock.auxRestoreSession',
+    'settings.dock.auxRulerSessions',
+    'settings.dock.auxRulerPlugin',
+    'settings.dock.auxRulerBrowser',
+    'settings.dock.auxSubSplitterTitle',
+    'settings.dock.auxOuterSplitterTitle',
+    'settings.dock.auxToastPresetCompact',
+    'settings.dock.auxToastPresetBalanced',
+    'settings.dock.auxToastPresetWide',
+    'settings.dock.auxSessionIndexed',
+    'settings.dock.auxSessionTagLocked',
+    'settings.dock.auxSessionTagFocused'
   ];
   for (const key of addedKeys) {
     const m = i18nSrc.match(new RegExp(`'${key.replace(/\./g, '\\.')}':\\s*\\{([^\\n}]+)\\}`));
@@ -1602,33 +2389,48 @@ test('Batch03 03.html 接入 11: 新增三语文案零中英文括号且 collect
     assert.doesNotMatch(m[1], /[()（）]/, `三语词条 ${key} 严禁包含任何中英文括号，实际: ${m[1]}`);
   }
   assert.doesNotMatch(i18nSrc, /'settings\.dock\.auxFoldSession'/, '手动收起会话词条必须已删除');
-  assert.doesNotMatch(i18nSrc, /'settings\.dock\.auxFoldSessionTitle'/, '手动收起会话标题词条必须已删除');
+  assert.doesNotMatch(
+    i18nSrc,
+    /'settings\.dock\.auxFoldSessionTitle'/,
+    '手动收起会话标题词条必须已删除'
+  );
 
   const { savePluginSettings, getPluginSettings } = require('../lib/meter-collector');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-b03-ws-prefs-'));
   try {
-    fs.writeFileSync(path.join(tmpDir, 'custom_plan_v1.json'), JSON.stringify({
-      auxManualCollapsedPanes: ['pane-id-pane-2', 'pane-0-legacy']
-    }), 'utf8');
+    fs.writeFileSync(
+      path.join(tmpDir, 'custom_plan_v1.json'),
+      JSON.stringify({
+        auxManualCollapsedPanes: ['pane-id-pane-2', 'pane-0-legacy']
+      }),
+      'utf8'
+    );
     const legacyLoaded = getPluginSettings({ agDir: tmpDir });
-    assert.deepEqual(legacyLoaded.auxManualCollapsedPanes, [], '旧配置中残留的 auxManualCollapsedPanes 读取时必须被忽略为空数组');
+    assert.deepEqual(
+      legacyLoaded.auxManualCollapsedPanes,
+      [],
+      '旧配置中残留的 auxManualCollapsedPanes 读取时必须被忽略为空数组'
+    );
 
-    const res = savePluginSettings({
-      auxWidthPx: 1280,
-      auxPluginSharePx: 540,
-      auxRatios: {
-        tripane: { sessions: 0.42, plugin: 0.28, browser: 0.30 },
-        pluginOnly: { sessions: 0.64, plugin: 0.36 }
+    const res = savePluginSettings(
+      {
+        auxWidthPx: 1280,
+        auxPluginSharePx: 540,
+        auxRatios: {
+          tripane: { sessions: 0.42, plugin: 0.28, browser: 0.3 },
+          pluginOnly: { sessions: 0.64, plugin: 0.36 }
+        },
+        auxSessionWeights: { 'pane-id-p1': 1.35, 'pane-id-p2': 0.65 },
+        auxAutoCollapseSessions: false,
+        auxManualCollapsedPanes: ['pane-id-p2']
       },
-      auxSessionWeights: { 'pane-id-p1': 1.35, 'pane-id-p2': 0.65 },
-      auxAutoCollapseSessions: false,
-      auxManualCollapsedPanes: ['pane-id-p2']
-    }, { agDir: tmpDir });
+      { agDir: tmpDir }
+    );
     assert.equal(res.ok, true);
     const loaded = getPluginSettings({ agDir: tmpDir });
     assert.equal(loaded.auxWidthPx, 1280, '宽屏三栏 auxWidthPx=1280 必须被持久化保留');
     assert.equal(loaded.auxPluginSharePx, 540, 'auxPluginSharePx=540 必须被持久化保留');
-    assert.deepEqual(loaded.auxRatios.tripane, { sessions: 0.42, plugin: 0.28, browser: 0.30 });
+    assert.deepEqual(loaded.auxRatios.tripane, { sessions: 0.42, plugin: 0.28, browser: 0.3 });
     assert.deepEqual(loaded.auxRatios.pluginOnly, { sessions: 0.64, plugin: 0.36 });
     assert.equal(loaded.auxSessionWeights['pane-id-p1'], 1.35);
     assert.equal(loaded.auxAutoCollapseSessions, false);
@@ -1643,11 +2445,25 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
   try {
     const auxOuter = h.makeEl('div');
     auxOuter.setAttribute('data-side-panel-open', 'true');
-    auxOuter.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxOuter.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
     auxInner.clientWidth = 780;
-    auxInner.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxInner.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
     const webview = h.makeEl('webview');
@@ -1661,7 +2477,7 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
       const walk = (n) => {
         if (!n) return;
         if (pred(n)) out.push(n);
-        for (const ch of (n.children || [])) walk(ch);
+        for (const ch of n.children || []) walk(ch);
       };
       walk(root);
       return out;
@@ -1669,7 +2485,12 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
     let auxOpenNow = true;
     h.sandbox.document.querySelector = (sel) => {
       if (sel.includes('data-ag-ws-splitter="outer-left"')) {
-        return findOwnInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left')[0] || null;
+        return (
+          findOwnInTree(
+            auxInner,
+            (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+          )[0] || null
+        );
       }
       if (auxOpenNow && sel.includes('data-side-panel-focus-scope')) return auxInner;
       if (auxOpenNow && sel.includes('data-side-panel-open')) return auxOuter;
@@ -1677,10 +2498,15 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
     };
     h.sandbox.document.querySelectorAll = (sel) => {
       if (sel.includes('data-ag-ws-splitter="outer-left"')) {
-        return findOwnInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left');
+        return findOwnInTree(
+          auxInner,
+          (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+        );
       }
       if (sel.includes('ag-ws-narrow-banner')) {
-        return findOwnInTree(auxInner, n => String(n.className || '').includes('ag-ws-narrow-banner'));
+        return findOwnInTree(auxInner, (n) =>
+          String(n.className || '').includes('ag-ws-narrow-banner')
+        );
       }
       if (auxOpenNow && sel.includes('data-side-panel-focus-scope')) return [auxInner];
       if (auxOpenNow && sel.includes('data-side-panel-open')) return [auxOuter];
@@ -1698,14 +2524,30 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
 
     h.api.setAuxOrderForTest('browser-first', { persist: false });
     st = h.api.getAuxDockStateForTest();
-    assert.equal(st.hostOuterLeftSplitterPresent, true, 'browser-first 三栏必须挂载宿主同级外左分隔条');
-    assert.equal(st.auxResizerHidden, true, 'browser-first 三栏必须隐藏 Shadow 内重复的 dock-aux-resizer');
+    assert.equal(
+      st.hostOuterLeftSplitterPresent,
+      true,
+      'browser-first 三栏必须挂载宿主同级外左分隔条'
+    );
+    assert.equal(
+      st.auxResizerHidden,
+      true,
+      'browser-first 三栏必须隐藏 Shadow 内重复的 dock-aux-resizer'
+    );
     const outerLeft = h.sandbox.document.querySelector('[data-ag-ws-splitter="outer-left"]');
-    assert.equal(outerLeft.style.order, '0', '宿主外左分隔条必须位于 order:0 贴紧会话组与浏览器之间');
+    assert.equal(
+      outerLeft.style.order,
+      '0',
+      '宿主外左分隔条必须位于 order:0 贴紧会话组与浏览器之间'
+    );
 
     h.api.setAuxOrderForTest('plugin-first', { persist: false });
     st = h.api.getAuxDockStateForTest();
-    assert.equal(st.hostOuterLeftSplitterPresent, false, '切回 plugin-first 必须移除宿主外左分隔条');
+    assert.equal(
+      st.hostOuterLeftSplitterPresent,
+      false,
+      '切回 plugin-first 必须移除宿主外左分隔条'
+    );
     assert.equal(st.auxResizerHidden, false, 'plugin-first 下 dock-aux-resizer 必须恢复可见');
 
     h.sandbox.window.innerWidth = 800;
@@ -1732,7 +2574,11 @@ test('Batch03 03.html 接入 12: browser-first 外左分隔条、先浏览器后
     h.api.setAuxViewTabForTest('plugin', { persist: false });
     auxOpenNow = true;
     h.api.setAuxViewTabForTest('plugin', { persist: false });
-    assert.equal(h.api.getAuxDockStateForTest().auxCollapsed, false, '宿主辅助栏关闭重开后必须自动解除上次折叠防止空白');
+    assert.equal(
+      h.api.getAuxDockStateForTest().auxCollapsed,
+      false,
+      '宿主辅助栏关闭重开后必须自动解除上次折叠防止空白'
+    );
   } finally {
     h.dispose();
   }
@@ -1752,7 +2598,14 @@ test('Batch03 03.html 接入 13: 3/4 会话不被误判辅助栏、移除手动�
 
     const group = h.makeEl('div');
     group.clientWidth = 900;
-    group.getBoundingClientRect = () => ({ left: 200, top: 40, right: 1100, bottom: 920, width: 900, height: 880 });
+    group.getBoundingClientRect = () => ({
+      left: 200,
+      top: 40,
+      right: 1100,
+      bottom: 920,
+      width: 900,
+      height: 880
+    });
 
     const makePane = (pid, sid, left, focused) => {
       const p = h.makeEl('div');
@@ -1760,13 +2613,27 @@ test('Batch03 03.html 接入 13: 3/4 会话不被误判辅助栏、移除手动�
       p.setAttribute('data-pane-id', pid);
       p.setAttribute('data-cascade-id', sid);
       if (focused) p.setAttribute('data-focused', 'true');
-      p.getBoundingClientRect = () => ({ left, top: 40, right: left + 300, bottom: 920, width: 300, height: 880 });
+      p.getBoundingClientRect = () => ({
+        left,
+        top: 40,
+        right: left + 300,
+        bottom: 920,
+        width: 300,
+        height: 880
+      });
       const msgArea = h.makeEl('div');
       msgArea.className = 'message-stream-blank';
       p.appendChild(msgArea);
       const f = h.makeEl('form');
       f.className = 'surface-composer';
-      f.getBoundingClientRect = () => ({ left: left + 10, top: 820, right: left + 290, bottom: 890, width: 280, height: 70 });
+      f.getBoundingClientRect = () => ({
+        left: left + 10,
+        top: 820,
+        right: left + 290,
+        bottom: 890,
+        width: 280,
+        height: 70
+      });
       const ed = h.makeEl('div');
       ed.setAttribute('contenteditable', 'true');
       ed.setAttribute('data-lexical-editor', 'true');
@@ -1787,12 +2654,15 @@ test('Batch03 03.html 接入 13: 3/4 会话不被误判辅助栏、移除手动�
     h.sandbox.document.querySelectorAll = (sel) => {
       if (sel.includes('surface-composer') || sel.includes('form')) return [p1.f, p2.f, p3.f];
       if (sel.includes('ag-ws-sub-splitter')) {
-        return group.children.filter(c => String(c.className || '').includes('ag-ws-sub-splitter'));
+        return group.children.filter((c) =>
+          String(c.className || '').includes('ag-ws-sub-splitter')
+        );
       }
       if (sel.includes('ag-ws-fold-btn')) {
         const out = [];
         for (const ch of [p1.p, p2.p, p3.p]) {
-          for (const sub of ch.children) if (String(sub.className || '').includes('ag-ws-fold-btn')) out.push(sub);
+          for (const sub of ch.children)
+            if (String(sub.className || '').includes('ag-ws-fold-btn')) out.push(sub);
         }
         return out;
       }
@@ -1803,63 +2673,141 @@ test('Batch03 03.html 接入 13: 3/4 会话不被误判辅助栏、移除手动�
     let st = h.api.getAuxDockStateForTest();
     assert.equal(st.sessionSubSplitterCount, 2, '3 个展开会话之间必须挂载 2 条独立子分隔条');
     assert.equal(st.foldButtonCount, 0, '严禁注入任何手动「收起会话／收纳此会话」按钮');
-    assert.deepEqual(Array.from(st.auxManualCollapsedPanes || []), [], '运行期手动折叠集合必须恒为空');
-    assert.equal(p2.p.getAttribute('data-ag-ws-pane-folded'), null, '旧配置残留手动折叠不得让 p2 在宽屏变竖条');
+    assert.deepEqual(
+      Array.from(st.auxManualCollapsedPanes || []),
+      [],
+      '运行期手动折叠集合必须恒为空'
+    );
+    assert.equal(
+      p2.p.getAttribute('data-ag-ws-pane-folded'),
+      null,
+      '旧配置残留手动折叠不得让 p2 在宽屏变竖条'
+    );
 
     group.clientWidth = 420;
-    group.getBoundingClientRect = () => ({ left: 200, top: 40, right: 620, bottom: 920, width: 420, height: 880 });
+    group.getBoundingClientRect = () => ({
+      left: 200,
+      top: 40,
+      right: 620,
+      bottom: 920,
+      width: 420,
+      height: 880
+    });
     h.api.syncMultiSessionWorkspacePanesForTest();
     st = h.api.getAuxDockStateForTest();
-    assert.ok(st.auxAutoCollapsedPanes.includes('pane-id-p3'), '极窄空间时必须自动收纳最远非焦点会话 p3');
+    assert.ok(
+      st.auxAutoCollapsedPanes.includes('pane-id-p3'),
+      '极窄空间时必须自动收纳最远非焦点会话 p3'
+    );
     assert.equal(p1.p.getAttribute('data-ag-ws-pane-folded'), null, '焦点会话 p1 绝不可被自动收纳');
 
     group.clientWidth = 960;
-    group.getBoundingClientRect = () => ({ left: 200, top: 40, right: 1160, bottom: 920, width: 960, height: 880 });
+    group.getBoundingClientRect = () => ({
+      left: 200,
+      top: 40,
+      right: 1160,
+      bottom: 920,
+      width: 960,
+      height: 880
+    });
     h.api.syncMultiSessionWorkspacePanesForTest();
     st = h.api.getAuxDockStateForTest();
-    assert.deepEqual(Array.from(st.auxAutoCollapsedPanes || []), [], '拉宽到足够空间后必须立即全部恢复，不留任何竖条');
+    assert.deepEqual(
+      Array.from(st.auxAutoCollapsedPanes || []),
+      [],
+      '拉宽到足够空间后必须立即全部恢复，不留任何竖条'
+    );
     assert.equal(p2.p.getAttribute('data-ag-ws-pane-folded'), null);
     assert.equal(p3.p.getAttribute('data-ag-ws-pane-folded'), null);
 
     h.api.syncFocusedWorkspacePaneFromTargetForTest(p2.msgArea);
-    assert.equal(h.api.getConversationScopeStateForTest().activeRoute, sess2, '点击第二窗格消息区空白必须跟随切到 sess2');
+    assert.equal(
+      h.api.getConversationScopeStateForTest().activeRoute,
+      sess2,
+      '点击第二窗格消息区空白必须跟随切到 sess2'
+    );
     h.api.syncFocusedWorkspacePaneFromTargetForTest(p3.ed);
-    assert.equal(h.api.getConversationScopeStateForTest().activeRoute, sess3, '聚焦第三窗格输入框必须跟随切到 sess3');
+    assert.equal(
+      h.api.getConversationScopeStateForTest().activeRoute,
+      sess3,
+      '聚焦第三窗格输入框必须跟随切到 sess3'
+    );
 
     h.api.setSessionViewerLockedForTest(sess2, { silent: true });
     assert.equal(h.api.getAuxDockStateForTest().lockedSessionId, sess2);
     h.api.syncFocusedWorkspacePaneFromTargetForTest(p1.ed);
-    assert.equal(h.api.getConversationScopeStateForTest().activeRoute, sess2, '锁定时点击其他窗格输入框绝不可抢跳查看器');
+    assert.equal(
+      h.api.getConversationScopeStateForTest().activeRoute,
+      sess2,
+      '锁定时点击其他窗格输入框绝不可抢跳查看器'
+    );
     h.sandbox.location.search = `?focused=${sess3}`;
     h.api.tickForTest();
-    assert.equal(h.api.getConversationScopeStateForTest().activeRoute, sess2, '锁定时左侧切焦点绝不可抢跳查看器');
+    assert.equal(
+      h.api.getConversationScopeStateForTest().activeRoute,
+      sess2,
+      '锁定时左侧切焦点绝不可抢跳查看器'
+    );
     h.api.unlockSessionViewerForTest({ silent: true });
     assert.equal(h.api.getAuxDockStateForTest().lockedSessionId, null);
-    assert.equal(h.api.getConversationScopeStateForTest().activeRoute, sess3, '解锁后查看器必须立刻恢复跟随焦点 sess3');
+    assert.equal(
+      h.api.getConversationScopeStateForTest().activeRoute,
+      sess3,
+      '解锁后查看器必须立刻恢复跟随焦点 sess3'
+    );
   } finally {
     h.dispose();
   }
 });
 
 test('Batch03 03.html 接入 14: host-settings 严格拒绝归档通知弹窗栈误判为宿主设置页', () => {
-  const hsSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/host-settings.js'), 'utf8');
-  assert.match(hsSrc, /conversation\\s\+archived|view\\s\+archived|对话已归档/i, 'host-settings 必须显式排除归档通知文本');
+  const hsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/host-settings.js'),
+    'utf8'
+  );
+  assert.match(
+    hsSrc,
+    /conversation\\s\+archived|view\\s\+archived|对话已归档/i,
+    'host-settings 必须显式排除归档通知文本'
+  );
   assert.match(hsSrc, /aria-live/, 'host-settings 必须排除 aria-live 通知容器');
-  assert.match(hsSrc, /matchedNavNames\.size\s*>=\s*2/, '无显式设置锚点时必须要求命中至少 2 个不同标准设置导航标签');
+  assert.match(
+    hsSrc,
+    /matchedNavNames\.size\s*>=\s*2/,
+    '无显式设置锚点时必须要求命中至少 2 个不同标准设置导航标签'
+  );
 });
 
 test('Batch03 生产修复 15: P0-1 关闭宿主右栏完全释放历史占位与双分屏退回单会话零残留 50% 宽度', () => {
   const sess1 = '11111111-1111-4111-8111-111111111111';
   const sess2 = '22222222-2222-4222-8222-222222222222';
-  const h = createBatch03Harness({ innerWidth: 1600, pathname: `/c/${sess1}+${sess2}`, search: `?focused=${sess1}` });
+  const h = createBatch03Harness({
+    innerWidth: 1600,
+    pathname: `/c/${sess1}+${sess2}`,
+    search: `?focused=${sess1}`
+  });
   try {
     const auxOuter = h.makeEl('div');
     auxOuter.setAttribute('data-side-panel-open', 'true');
-    auxOuter.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxOuter.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
     auxInner.clientWidth = 780;
-    auxInner.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxInner.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
     const webview = h.makeEl('webview');
@@ -1890,16 +2838,31 @@ test('Batch03 生产修复 15: P0-1 关闭宿主右栏完全释放历史占位�
     auxOuter.setAttribute('data-side-panel-open', 'false');
     h.api.tickForTest?.();
     h.api.setDockPositionForTest('aux', { persist: false });
-    assert.equal(h.elements.get('panel').hidden, true, '关闭宿主右栏退回单会话时，原右栏停靠面板必须自动收起而非变成居中浮层挡住会话正文');
+    assert.equal(
+      h.elements.get('panel').hidden,
+      true,
+      '关闭宿主右栏退回单会话时，原右栏停靠面板必须自动收起而非变成居中浮层挡住会话正文'
+    );
     h.api.setDockPositionForTest('topbar', { persist: false });
-    assert.equal(auxOuter.style.width, '', '宿主关闭右栏后历史 width 必须彻底清零，杜绝右侧幽灵黑洞');
+    assert.equal(
+      auxOuter.style.width,
+      '',
+      '宿主关闭右栏后历史 width 必须彻底清零，杜绝右侧幽灵黑洞'
+    );
     assert.equal(auxOuter.style.minWidth, '', '宿主关闭右栏后历史 minWidth 必须彻底清零');
     assert.equal(auxOuter.style.flexBasis, '', '宿主关闭右栏后历史 flexBasis 必须彻底清零');
     assert.equal(auxOuter.getAttribute('data-ag-aux-sized'), null, '关闭右栏后受管标记必须移除');
 
     const group = h.makeEl('div');
     group.clientWidth = 1200;
-    group.getBoundingClientRect = () => ({ left: 200, top: 40, right: 1400, bottom: 920, width: 1200, height: 880 });
+    group.getBoundingClientRect = () => ({
+      left: 200,
+      top: 40,
+      right: 1400,
+      bottom: 920,
+      width: 1200,
+      height: 880
+    });
     const mkPane = (pid, sid) => {
       const p = h.makeEl('div');
       p.setAttribute('data-testid', 'conversation-view');
@@ -1919,14 +2882,19 @@ test('Batch03 生产修复 15: P0-1 关闭宿主右栏完全释放历史占位�
     const s2 = mkPane('s2', sess2);
     h.body.appendChild(group);
     let forms = [s1.f, s2.f];
-    h.sandbox.document.querySelectorAll = (sel) => (sel.includes('surface-composer') || sel.includes('form') ? forms : []);
+    h.sandbox.document.querySelectorAll = (sel) =>
+      sel.includes('surface-composer') || sel.includes('form') ? forms : [];
 
     h.api.syncMultiSessionWorkspacePanesForTest();
     assert.equal(s1.p.getAttribute('data-ag-ws-pane-styled'), 'true');
     s2.p.remove();
     forms = [s1.f];
     h.api.syncMultiSessionWorkspacePanesForTest();
-    assert.equal(s1.p.style.width, '', '双会话关闭回到单会话后必须清空旧 50% 宽度，让单会话占满全部空间');
+    assert.equal(
+      s1.p.style.width,
+      '',
+      '双会话关闭回到单会话后必须清空旧 50% 宽度，让单会话占满全部空间'
+    );
     assert.equal(s1.p.style.flex, '', '单会话恢复时必须清空受管 flex 样式');
   } finally {
     h.dispose();
@@ -1938,19 +2906,47 @@ test('Batch03 生产修复 16: P0-2 多宿主子节点启用 CSS Grid 零黑墙�
   try {
     const auxOuter = h.makeEl('div');
     auxOuter.setAttribute('data-side-panel-open', 'true');
-    auxOuter.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxOuter.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
     auxInner.clientWidth = 780;
-    auxInner.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 960, width: 780, height: 922 });
+    auxInner.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 922
+    });
 
     const hostStrip = h.makeEl('div');
     hostStrip.setAttribute('data-side-panel-strip', 'true');
     hostStrip.textContent = 'Browser · Review · Terminal';
-    hostStrip.getBoundingClientRect = () => ({ left: 820, top: 38, right: 1600, bottom: 74, width: 780, height: 36 });
+    hostStrip.getBoundingClientRect = () => ({
+      left: 820,
+      top: 38,
+      right: 1600,
+      bottom: 74,
+      width: 780,
+      height: 36
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
-    browserPane.getBoundingClientRect = () => ({ left: 820, top: 74, right: 1600, bottom: 960, width: 780, height: 886 });
+    browserPane.getBoundingClientRect = () => ({
+      left: 820,
+      top: 74,
+      right: 1600,
+      bottom: 960,
+      width: 780,
+      height: 886
+    });
     const webview = h.makeEl('webview');
     browserPane.appendChild(webview);
 
@@ -2002,8 +2998,14 @@ test('Batch03 生产修复 16: P0-2 多宿主子节点启用 CSS Grid 零黑墙�
     assert.equal(restored.auxAutoDegradedTriPane, false);
     const sepReserve = restored.auxOrder === 'browser-first' ? 1 : 0;
     const restoredBrowserW = restored.auxWidthPx - restored.auxPluginSharePx - sepReserve;
-    assert.ok(restored.auxPluginSharePx >= 300, `1600px 恢复后插件宽必须 >= 300px，实际 ${restored.auxPluginSharePx}`);
-    assert.ok(restoredBrowserW >= 320, `1600px 恢复后 Browser 宽必须 >= 320px，实际 ${restoredBrowserW}（total=${restored.auxWidthPx}, plug=${restored.auxPluginSharePx}）`);
+    assert.ok(
+      restored.auxPluginSharePx >= 300,
+      `1600px 恢复后插件宽必须 >= 300px，实际 ${restored.auxPluginSharePx}`
+    );
+    assert.ok(
+      restoredBrowserW >= 320,
+      `1600px 恢复后 Browser 宽必须 >= 320px，实际 ${restoredBrowserW}（total=${restored.auxWidthPx}, plug=${restored.auxPluginSharePx}）`
+    );
   } finally {
     h.dispose();
   }
@@ -2014,8 +3016,22 @@ test('Batch03 生产修复 17: P0-3 悬浮球零交集避让、440px/680px 断�
   try {
     const panel = h.elements.get('panel');
     panel.hidden = false;
-    panel.getBoundingClientRect = () => ({ left: 880, top: 40, right: 1260, bottom: 420, width: 380, height: 380 });
-    h.host.getBoundingClientRect = () => ({ left: 880, top: 40, right: 1260, bottom: 420, width: 380, height: 380 });
+    panel.getBoundingClientRect = () => ({
+      left: 880,
+      top: 40,
+      right: 1260,
+      bottom: 420,
+      width: 380,
+      height: 380
+    });
+    h.host.getBoundingClientRect = () => ({
+      left: 880,
+      top: 40,
+      right: 1260,
+      bottom: 420,
+      width: 380,
+      height: 380
+    });
     h.api.setPanelWidthForTest(380);
     assert.equal(h.host.getAttribute('data-aux-tier'), 'narrow', '380px 必须命中 narrow');
     assert.equal(panel.getAttribute('data-aux-tier'), 'narrow');
@@ -2031,18 +3047,40 @@ test('Batch03 生产修复 17: P0-3 悬浮球零交集避让、440px/680px 断�
     const orb = h.elements.get('ctx-radial-orb');
     const compBox = h.makeEl('div');
     compBox.className = 'surface-composer';
-    compBox.getBoundingClientRect = () => ({ left: 480, top: 310, right: 920, bottom: 410, width: 440, height: 100 });
+    compBox.getBoundingClientRect = () => ({
+      left: 480,
+      top: 310,
+      right: 920,
+      bottom: 410,
+      width: 440,
+      height: 100
+    });
     const sendBtn = h.makeEl('button');
     sendBtn.setAttribute('data-testid', 'send-button');
-    sendBtn.getBoundingClientRect = () => ({ left: 870, top: 360, right: 912, bottom: 400, width: 42, height: 40 });
+    sendBtn.getBoundingClientRect = () => ({
+      left: 870,
+      top: 360,
+      right: 912,
+      bottom: 400,
+      width: 42,
+      height: 40
+    });
     compBox.appendChild(sendBtn);
     const fakeAux = h.makeEl('div');
     fakeAux.setAttribute('data-side-panel-open', 'true');
-    fakeAux.getBoundingClientRect = () => ({ left: 940, top: 38, right: 1280, bottom: 420, width: 340, height: 382 });
+    fakeAux.getBoundingClientRect = () => ({
+      left: 940,
+      top: 38,
+      right: 1280,
+      bottom: 420,
+      width: 340,
+      height: 382
+    });
     h.body.appendChild(compBox);
     h.body.appendChild(fakeAux);
 
-    h.sandbox.document.querySelector = (sel) => (sel.includes('data-side-panel-open') ? fakeAux : null);
+    h.sandbox.document.querySelector = (sel) =>
+      sel.includes('data-side-panel-open') ? fakeAux : null;
     h.sandbox.document.querySelectorAll = (sel) => {
       const out = [];
       if (sel.includes('surface-composer')) out.push(compBox);
@@ -2054,16 +3092,36 @@ test('Batch03 生产修复 17: P0-3 悬浮球零交集避让、440px/680px 断�
     const ox = Number.parseFloat(orb.style.left || '0');
     const oy = Number.parseFloat(orb.style.top || '0');
     const orbRect = { left: ox, top: oy, right: ox + 44, bottom: oy + 44 };
-    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-    assert.equal(overlaps(orbRect, compBox.getBoundingClientRect()), false, `悬浮球 (${ox},${oy}) 严禁与输入框相交`);
-    assert.equal(overlaps(orbRect, sendBtn.getBoundingClientRect()), false, `悬浮球 (${ox},${oy}) 严禁与发送按钮相交`);
-    assert.equal(overlaps(orbRect, fakeAux.getBoundingClientRect()), false, `悬浮球 (${ox},${oy}) 严禁与右侧栏相交`);
+    const overlaps = (a, b) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    assert.equal(
+      overlaps(orbRect, compBox.getBoundingClientRect()),
+      false,
+      `悬浮球 (${ox},${oy}) 严禁与输入框相交`
+    );
+    assert.equal(
+      overlaps(orbRect, sendBtn.getBoundingClientRect()),
+      false,
+      `悬浮球 (${ox},${oy}) 严禁与发送按钮相交`
+    );
+    assert.equal(
+      overlaps(orbRect, fakeAux.getBoundingClientRect()),
+      false,
+      `悬浮球 (${ox},${oy}) 严禁与右侧栏相交`
+    );
 
     const csb = h.elements.get('composer-status-bar');
     const colWrap = h.makeEl('div');
     const noFormComp = h.makeEl('div');
     noFormComp.className = 'surface-composer';
-    noFormComp.getBoundingClientRect = () => ({ left: 40, top: 220, right: 440, bottom: 380, width: 400, height: 160 });
+    noFormComp.getBoundingClientRect = () => ({
+      left: 40,
+      top: 220,
+      right: 440,
+      bottom: 380,
+      width: 400,
+      height: 160
+    });
     const ed = h.makeEl('div');
     ed.setAttribute('data-lexical-editor', 'true');
     ed.setAttribute('contenteditable', 'true');
@@ -2073,14 +3131,23 @@ test('Batch03 生产修复 17: P0-3 悬浮球零交集避让、440px/680px 断�
     h.body.appendChild(colWrap);
     h.sandbox.document.activeElement = ed;
     h.sandbox.document.querySelectorAll = (sel) => {
-      if (sel.includes('surface-composer') || sel.includes('data-lexical-editor')) return [noFormComp];
+      if (sel.includes('surface-composer') || sel.includes('data-lexical-editor'))
+        return [noFormComp];
       return [];
     };
     h.sandbox.document.querySelector = () => null;
     h.api.setRadialBottombarEnabledForTest(true);
     h.api.renderComposerStatusBarForTest();
-    assert.equal(csb.hidden, false, 'PR #121: 矮窗无 form 长草稿的合法纵向 composer 必须正常挂载底栏');
-    assert.equal(noFormComp.nextElementSibling, csb, 'PR #121: 底栏必须挂载在无 form composer 之后');
+    assert.equal(
+      csb.hidden,
+      false,
+      'PR #121: 矮窗无 form 长草稿的合法纵向 composer 必须正常挂载底栏'
+    );
+    assert.equal(
+      noFormComp.nextElementSibling,
+      csb,
+      'PR #121: 底栏必须挂载在无 form composer 之后'
+    );
     assert.equal(h.sandbox.document.activeElement, ed, 'PR #121: 挂载底栏严禁抢走输入框焦点');
 
     h.api.setComposerQuotaSummaryEnabledForTest(false);
@@ -2090,11 +3157,23 @@ test('Batch03 生产修复 17: P0-3 悬浮球零交集避让、440px/680px 断�
     h.api.setRadialBottombarEnabledForTest(true);
     h.api.renderComposerStatusBarForTest();
     assert.equal(csb.hidden, false, 'PR #121: 重开底栏必须恢复显示');
-    assert.equal(colWrap.children.filter(c => c === csb).length, 1, 'PR #121: 重开后只能存在唯一 1 条底栏');
+    assert.equal(
+      colWrap.children.filter((c) => c === csb).length,
+      1,
+      'PR #121: 重开后只能存在唯一 1 条底栏'
+    );
     assert.equal(h.sandbox.document.activeElement, ed, 'PR #121: 重开底栏严禁抢走输入框焦点');
 
-    assert.match(STYLES_SOURCE, /\.dock-aux-resizer,[\s\S]*z-index:\s*2147483560\s*!important/, '外/内分隔条 z-index 必须严格高于停靠态面板');
-    assert.match(STYLES_SOURCE, /:host\(\[data-dock="aux"\]\)\s+\.ag-panel\[data-panel-docked="true"\][\s\S]*z-index:\s*1\s*!important/, '停靠态面板不得以高 z-index 压死外/内分隔条');
+    assert.match(
+      STYLES_SOURCE,
+      /\.dock-aux-resizer,[\s\S]*z-index:\s*2147483560\s*!important/,
+      '外/内分隔条 z-index 必须严格高于停靠态面板'
+    );
+    assert.match(
+      STYLES_SOURCE,
+      /:host\(\[data-dock="aux"\]\)\s+\.ag-panel\[data-panel-docked="true"\][\s\S]*z-index:\s*1\s*!important/,
+      '停靠态面板不得以高 z-index 压死外/内分隔条'
+    );
   } finally {
     h.dispose();
   }
@@ -2115,21 +3194,52 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     'btn-dock-aux-view-browser',
     'btn-dock-aux-swap-order'
   ]) {
-    assert.doesNotMatch(TEMPLATE_SOURCE, new RegExp(`id="${removedId}"`), `插件内部模板必须移除冗余或迁出的旧按钮 ${removedId}`);
+    assert.doesNotMatch(
+      TEMPLATE_SOURCE,
+      new RegExp(`id="${removedId}"`),
+      `插件内部模板必须移除冗余或迁出的旧按钮 ${removedId}`
+    );
   }
-  assert.doesNotMatch(TEMPLATE_SOURCE, /ag-v2-splitter-pill/, '分隔线模板不得残留突兀粗胶囊 Pill 抓手');
+  assert.doesNotMatch(
+    TEMPLATE_SOURCE,
+    /ag-v2-splitter-pill/,
+    '分隔线模板不得残留突兀粗胶囊 Pill 抓手'
+  );
 
-  const splitterBlockMatch = STYLES_SOURCE.match(/\.dock-aux-resizer,[\s\S]*?\.dock-aux-inner-resizer\[hidden\]\s*\{[\s\S]*?\}/);
-  assert.ok(splitterBlockMatch, 'styles.css 必须包含 .dock-aux-resizer / .dock-aux-inner-resizer 样式块');
-  assert.doesNotMatch(splitterBlockMatch[0], /#22e09b|34,\s*224,\s*155|#6366f1|#8b5cf6|ag-v2-splitter-pill/i, 'Shadow 分隔线严禁残留亮绿/蓝紫或粗胶囊样式');
-  assert.match(splitterBlockMatch[0], /width:\s*7px;/, 'Shadow 分隔线必须保留 6px-8px 透明可抓热区');
+  const splitterBlockMatch = STYLES_SOURCE.match(
+    /\.dock-aux-resizer,[\s\S]*?\.dock-aux-inner-resizer\[hidden\]\s*\{[\s\S]*?\}/
+  );
+  assert.ok(
+    splitterBlockMatch,
+    'styles.css 必须包含 .dock-aux-resizer / .dock-aux-inner-resizer 样式块'
+  );
+  assert.doesNotMatch(
+    splitterBlockMatch[0],
+    /#22e09b|34,\s*224,\s*155|#6366f1|#8b5cf6|ag-v2-splitter-pill/i,
+    'Shadow 分隔线严禁残留亮绿/蓝紫或粗胶囊样式'
+  );
+  assert.match(
+    splitterBlockMatch[0],
+    /width:\s*7px;/,
+    'Shadow 分隔线必须保留 6px-8px 透明可抓热区'
+  );
   assert.match(splitterBlockMatch[0], /width:\s*1px;/, 'Shadow 分隔线视觉细线常态必须为 1px');
 
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/main.js'), 'utf8');
-  const hostWsBlock = mainSrc.match(/function ensureHostWorkspaceStyles\(\)[\s\S]*?document\.head\.appendChild\(st\);/);
+  const hostWsBlock = mainSrc.match(
+    /function ensureHostWorkspaceStyles\(\)[\s\S]*?document\.head\.appendChild\(st\);/
+  );
   assert.ok(hostWsBlock, 'main.js 必须包含 ensureHostWorkspaceStyles');
-  assert.doesNotMatch(hostWsBlock[0], /#22e09b|34,\s*224,\s*155|ag-ws-splitter-pill/i, '宿主级分隔线严禁残留亮绿或粗胶囊 Pill');
-  assert.match(hostWsBlock[0], /#ag-topbar-ws-controls\{[^}]*flex-wrap:nowrap !important[^}]*white-space:nowrap !important/, '顶栏锁定控件必须强制单行不折行');
+  assert.doesNotMatch(
+    hostWsBlock[0],
+    /#22e09b|34,\s*224,\s*155|ag-ws-splitter-pill/i,
+    '宿主级分隔线严禁残留亮绿或粗胶囊 Pill'
+  );
+  assert.match(
+    hostWsBlock[0],
+    /#ag-topbar-ws-controls\{[^}]*flex-wrap:nowrap !important[^}]*white-space:nowrap !important/,
+    '顶栏锁定控件必须强制单行不折行'
+  );
 
   const i18nSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/i18n.js'), 'utf8');
   for (const key of [
@@ -2169,12 +3279,26 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
 
     const titleMenuBar = h.makeEl('div');
     titleMenuBar.setAttribute('data-testid', 'title-menu-bar');
-    titleMenuBar.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1440, bottom: 32, width: 1440, height: 32 });
+    titleMenuBar.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 1440,
+      bottom: 32,
+      width: 1440,
+      height: 32
+    });
     h.body.appendChild(titleMenuBar);
 
     const workspaceRow = h.makeEl('div');
     workspaceRow.clientWidth = 1440;
-    workspaceRow.getBoundingClientRect = () => ({ left: 0, top: 32, right: 1440, bottom: 900, width: 1440, height: 868 });
+    workspaceRow.getBoundingClientRect = () => ({
+      left: 0,
+      top: 32,
+      right: 1440,
+      bottom: 900,
+      width: 1440,
+      height: 868
+    });
 
     const leftGroup = h.makeEl('div');
     const parsePx = (v, fallback) => {
@@ -2183,11 +3307,17 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     };
     leftGroup.getBoundingClientRect = () => {
       const explicitW = parsePx(leftGroup.style.width, null);
-      const auxWNow = auxOuter.getAttribute('data-side-panel-open') === 'true' ? parsePx(auxOuter.style.width, 420) : 0;
+      const auxWNow =
+        auxOuter.getAttribute('data-side-panel-open') === 'true'
+          ? parsePx(auxOuter.style.width, 420)
+          : 0;
       const w = explicitW != null ? explicitW : Math.max(0, 1440 - auxWNow);
       return { left: 0, top: 32, right: w, bottom: 900, width: w, height: 868 };
     };
-    Object.defineProperty(leftGroup, 'clientWidth', { get: () => leftGroup.getBoundingClientRect().width, configurable: true });
+    Object.defineProperty(leftGroup, 'clientWidth', {
+      get: () => leftGroup.getBoundingClientRect().width,
+      configurable: true
+    });
 
     const makeSess = (pid, sid, focused) => {
       const p = h.makeEl('div');
@@ -2197,11 +3327,25 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
       if (focused) p.setAttribute('data-focused', 'true');
       p.getBoundingClientRect = () => {
         const half = Math.round(leftGroup.getBoundingClientRect().width / 2);
-        return { left: pid === 's1' ? 0 : half, top: 32, right: pid === 's1' ? half : leftGroup.getBoundingClientRect().width, bottom: 900, width: half, height: 868 };
+        return {
+          left: pid === 's1' ? 0 : half,
+          top: 32,
+          right: pid === 's1' ? half : leftGroup.getBoundingClientRect().width,
+          bottom: 900,
+          width: half,
+          height: 868
+        };
       };
       const f = h.makeEl('form');
       f.className = 'surface-composer';
-      f.getBoundingClientRect = () => ({ left: 10, top: 810, right: 260, bottom: 880, width: 250, height: 70 });
+      f.getBoundingClientRect = () => ({
+        left: 10,
+        top: 810,
+        right: 260,
+        bottom: 880,
+        width: 250,
+        height: 70
+      });
       const ed = h.makeEl('div');
       ed.setAttribute('contenteditable', 'true');
       ed.setAttribute('data-lexical-editor', 'true');
@@ -2222,7 +3366,10 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
     auxInner.getBoundingClientRect = () => auxOuter.getBoundingClientRect();
-    Object.defineProperty(auxInner, 'clientWidth', { get: () => auxOuter.getBoundingClientRect().width, configurable: true });
+    Object.defineProperty(auxInner, 'clientWidth', {
+      get: () => auxOuter.getBoundingClientRect().width,
+      configurable: true
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
     const webview = h.makeEl('webview');
@@ -2238,14 +3385,24 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     const findInTree = (root, pred, out = []) => {
       if (!root) return out;
       if (pred(root)) out.push(root);
-      for (const ch of (root.children || [])) findInTree(ch, pred, out);
+      for (const ch of root.children || []) findInTree(ch, pred, out);
       return out;
     };
-    h.sandbox.document.getElementById = (id) => findInTree(h.body, n => n.id === id)[0] || findInTree(h.sandbox.document.head, n => n.id === id)[0] || null;
+    h.sandbox.document.getElementById = (id) =>
+      findInTree(h.body, (n) => n.id === id)[0] ||
+      findInTree(h.sandbox.document.head, (n) => n.id === id)[0] ||
+      null;
     h.sandbox.document.querySelector = (sel) => {
       if (sel.includes('title-menu-bar')) return titleMenuBar;
-      if (sel.includes('data-ag-ws-splitter="outer-left"')) return findInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left')[0] || null;
-      if (sel.includes('ag-topbar-ws-controls')) return findInTree(h.body, n => n.id === 'ag-topbar-ws-controls')[0] || null;
+      if (sel.includes('data-ag-ws-splitter="outer-left"'))
+        return (
+          findInTree(
+            auxInner,
+            (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+          )[0] || null
+        );
+      if (sel.includes('ag-topbar-ws-controls'))
+        return findInTree(h.body, (n) => n.id === 'ag-topbar-ws-controls')[0] || null;
       if (sel.includes('data-side-panel-focus-scope')) return auxInner;
       if (sel.includes('data-side-panel-open')) return auxOuter;
       return null;
@@ -2256,9 +3413,17 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
       if (sel.includes('webview')) return [webview];
       if (sel.includes('data-side-panel-focus-scope')) return [auxInner];
       if (sel.includes('data-side-panel-open')) return [auxOuter];
-      if (sel.includes('ag-ws-sub-splitter')) return findInTree(leftGroup, n => String(n.className || '').includes('ag-ws-sub-splitter'));
-      if (sel.includes('data-ag-ws-splitter="outer-left"')) return findInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left');
-      if (sel.includes('data-ag-ws-topbar-controls')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-topbar-controls') === 'true');
+      if (sel.includes('ag-ws-sub-splitter'))
+        return findInTree(leftGroup, (n) =>
+          String(n.className || '').includes('ag-ws-sub-splitter')
+        );
+      if (sel.includes('data-ag-ws-splitter="outer-left"'))
+        return findInTree(
+          auxInner,
+          (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+        );
+      if (sel.includes('data-ag-ws-topbar-controls'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-ws-topbar-controls') === 'true');
       return [];
     };
 
@@ -2280,21 +3445,40 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     h.api.resizeAuxPanelForTest(800, { persist: false });
     h.api.setAuxPluginShareForTest(400, { persist: false });
     st = h.api.getAuxDockStateForTest();
-    assert.equal(st.topbarWsControls.present, false, '阶段二收敛后标题栏严禁再挂载冗余 4 枚按钮控件组');
+    assert.equal(
+      st.topbarWsControls.present,
+      false,
+      '阶段二收敛后标题栏严禁再挂载冗余 4 枚按钮控件组'
+    );
     let g = st.workspaceConservedGeometry;
     assert.equal(g.totalW, 1440);
     assert.equal(g.sessionsW, 640);
     assert.equal(g.pluginW, 400);
     assert.equal(g.browserW, 400);
-    assert.equal(g.sessionsW + g.pluginW + g.browserW + g.nativeSepW + g.auxSepW, 1440, '初始三栏宽度总和必须严格等于 W_total=1440');
+    assert.equal(
+      g.sessionsW + g.pluginW + g.browserW + g.nativeSepW + g.auxSepW,
+      1440,
+      '初始三栏宽度总和必须严格等于 W_total=1440'
+    );
     assert.equal(g.overflowPx, 0);
     assert.equal(leftGroup.style.width, '', '弹性主列严禁写死固定像素 width 死锁');
     assert.equal(leftGroup.style.flex, '1 1 0px', '左侧会话槽位必须以弹性 flex 填满剩余空间');
     assert.equal(auxOuter.style.width, '800px');
 
     const leftSep = h.elements.get('dock-aux-resizer');
-    leftSep.dispatchEvent({ type: 'pointerdown', pointerId: 11, button: 0, isPrimary: true, clientX: 640, preventDefault() { } });
-    assert.equal(webview.style.pointerEvents, 'none', '拖动左竖线期间必须对 webview 施加 pointer-events: none');
+    leftSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 11,
+      button: 0,
+      isPrimary: true,
+      clientX: 640,
+      preventDefault() {}
+    });
+    assert.equal(
+      webview.style.pointerEvents,
+      'none',
+      '拖动左竖线期间必须对 webview 施加 pointer-events: none'
+    );
     triggerWin('pointermove', { clientX: 520 });
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
     assert.equal(g.sessionsW, 520, '左竖线左拖 120px 后左侧双会话区必须严格缩小 120px');
@@ -2323,13 +3507,31 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     const stMin = h.api.getAuxDockStateForTest();
     assert.equal(stMin.topbarWsControls.present, false);
     triggerWin('pointerup', { clientX: 1140 });
-    assert.equal(webview.style.pointerEvents, 'auto', '松手后必须 100% 恢复 webview pointer-events');
+    assert.equal(
+      webview.style.pointerEvents,
+      'auto',
+      '松手后必须 100% 恢复 webview pointer-events'
+    );
 
     h.api.resizeAuxPanelForTest(800, { persist: false });
     h.api.setAuxPluginShareForTest(400, { persist: false });
-    h.host.getBoundingClientRect = () => ({ left: 640, top: 32, right: 1040, bottom: 900, width: 400, height: 868 });
+    h.host.getBoundingClientRect = () => ({
+      left: 640,
+      top: 32,
+      right: 1040,
+      bottom: 900,
+      width: 400,
+      height: 868
+    });
     const rightSep = h.elements.get('dock-aux-inner-resizer');
-    rightSep.dispatchEvent({ type: 'pointerdown', pointerId: 12, button: 0, isPrimary: true, clientX: 1040, preventDefault() { } });
+    rightSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 12,
+      button: 0,
+      isPrimary: true,
+      clientX: 1040,
+      preventDefault() {}
+    });
     assert.equal(webview.style.pointerEvents, 'none');
     triggerWin('pointermove', { clientX: 1100 });
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
@@ -2341,12 +3543,20 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     triggerWin('pointermove', { clientX: 3040 });
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
     assert.equal(g.sessionsW, 640);
-    assert.equal(g.browserW, 320, '右竖线暴力右拖必须在浏览器 320px 最小宽原地停住，严禁顶出右边界');
+    assert.equal(
+      g.browserW,
+      320,
+      '右竖线暴力右拖必须在浏览器 320px 最小宽原地停住，严禁顶出右边界'
+    );
     assert.equal(g.pluginW, 480);
     assert.equal(g.sumW, 1440);
     assert.equal(g.overflowPx, 0);
-    triggerWin('keydown', { key: 'Escape', preventDefault() { } });
-    assert.equal(webview.style.pointerEvents, 'auto', '按 Escape 取消拖动也必须 100% 恢复 webview pointer-events');
+    triggerWin('keydown', { key: 'Escape', preventDefault() {} });
+    assert.equal(
+      webview.style.pointerEvents,
+      'auto',
+      '按 Escape 取消拖动也必须 100% 恢复 webview pointer-events'
+    );
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
     assert.equal(g.pluginW, 400);
     assert.equal(g.browserW, 400);
@@ -2362,27 +3572,71 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     assert.equal(g.sumW, 1440);
     assert.equal(g.overflowPx, 0);
 
-    const outerLeftSep = findInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left')[0];
+    const outerLeftSep = findInTree(
+      auxInner,
+      (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+    )[0];
     assert.ok(outerLeftSep, 'browser-first 必须存在外左分隔条');
     const beforeBf = { ...h.api.getAuxDockStateForTest().workspaceConservedGeometry };
-    outerLeftSep.dispatchEvent({ type: 'pointerdown', pointerId: 13, button: 0, isPrimary: true, clientX: beforeBf.sessionsW, preventDefault() { } });
+    outerLeftSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 13,
+      button: 0,
+      isPrimary: true,
+      clientX: beforeBf.sessionsW,
+      preventDefault() {}
+    });
     triggerWin('pointermove', { clientX: beforeBf.sessionsW - 80 });
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
-    assert.equal(g.sessionsW, beforeBf.sessionsW - 80, 'browser-first 左竖线左拖 80px 会话区严格减 80px');
-    assert.equal(g.browserW, beforeBf.browserW + 80, 'browser-first 左竖线左拖 80px 浏览器严格增 80px');
+    assert.equal(
+      g.sessionsW,
+      beforeBf.sessionsW - 80,
+      'browser-first 左竖线左拖 80px 会话区严格减 80px'
+    );
+    assert.equal(
+      g.browserW,
+      beforeBf.browserW + 80,
+      'browser-first 左竖线左拖 80px 浏览器严格增 80px'
+    );
     assert.equal(g.pluginW, beforeBf.pluginW, 'browser-first 左竖线拖动期间最右插件保持不变');
     assert.equal(g.sumW, 1440);
     assert.equal(g.overflowPx, 0);
     triggerWin('pointerup', { clientX: beforeBf.sessionsW - 80 });
 
     const beforeBfInner = { ...h.api.getAuxDockStateForTest().workspaceConservedGeometry };
-    h.host.getBoundingClientRect = () => ({ left: 1440 - beforeBfInner.pluginW, top: 32, right: 1440, bottom: 900, width: beforeBfInner.pluginW, height: 868 });
-    rightSep.dispatchEvent({ type: 'pointerdown', pointerId: 14, button: 0, isPrimary: true, clientX: 1440 - beforeBfInner.pluginW, preventDefault() { } });
+    h.host.getBoundingClientRect = () => ({
+      left: 1440 - beforeBfInner.pluginW,
+      top: 32,
+      right: 1440,
+      bottom: 900,
+      width: beforeBfInner.pluginW,
+      height: 868
+    });
+    rightSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 14,
+      button: 0,
+      isPrimary: true,
+      clientX: 1440 - beforeBfInner.pluginW,
+      preventDefault() {}
+    });
     triggerWin('pointermove', { clientX: 1440 - beforeBfInner.pluginW - 70 });
     g = h.api.getAuxDockStateForTest().workspaceConservedGeometry;
-    assert.equal(g.sessionsW, beforeBfInner.sessionsW, 'browser-first 右竖线拖动期间左侧会话保持不变');
-    assert.equal(g.pluginW, beforeBfInner.pluginW + 70, 'browser-first 右竖线左拖 70px 插件严格增 70px');
-    assert.equal(g.browserW, beforeBfInner.browserW - 70, 'browser-first 右竖线左拖 70px 浏览器严格减 70px');
+    assert.equal(
+      g.sessionsW,
+      beforeBfInner.sessionsW,
+      'browser-first 右竖线拖动期间左侧会话保持不变'
+    );
+    assert.equal(
+      g.pluginW,
+      beforeBfInner.pluginW + 70,
+      'browser-first 右竖线左拖 70px 插件严格增 70px'
+    );
+    assert.equal(
+      g.browserW,
+      beforeBfInner.browserW - 70,
+      'browser-first 右竖线左拖 70px 浏览器严格减 70px'
+    );
     assert.equal(g.sumW, 1440);
     assert.equal(g.overflowPx, 0);
     triggerWin('pointerup', { clientX: 1440 - beforeBfInner.pluginW - 70 });
@@ -2401,8 +3655,22 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     h.api.setAuxViewTabForTest('both', { persist: false });
     h.api.setAuxOrderForTest('plugin-first', { persist: false });
     leftGroup.remove();
-    s1.p.getBoundingClientRect = () => ({ left: 0, top: 32, right: 320, bottom: 900, width: 320, height: 868 });
-    s2.p.getBoundingClientRect = () => ({ left: 320, top: 32, right: 640, bottom: 900, width: 320, height: 868 });
+    s1.p.getBoundingClientRect = () => ({
+      left: 0,
+      top: 32,
+      right: 320,
+      bottom: 900,
+      width: 320,
+      height: 868
+    });
+    s2.p.getBoundingClientRect = () => ({
+      left: 320,
+      top: 32,
+      right: 640,
+      bottom: 900,
+      width: 320,
+      height: 868
+    });
     workspaceRow.insertBefore(s1.p, auxOuter);
     workspaceRow.insertBefore(s2.p, auxOuter);
     h.api.resizeAuxPanelForTest(800, { persist: false });
@@ -2411,7 +3679,14 @@ test('Batch03 闭环修复 18: 顶栏锁定精简控件、原生中性灰分隔�
     assert.equal(s2.p.style.width, '');
     assert.equal(s1.p.style.flex, '1 1 0px');
     assert.equal(s2.p.style.flex, '1 1 0px');
-    leftSep.dispatchEvent({ type: 'pointerdown', pointerId: 15, button: 0, isPrimary: true, clientX: 640, preventDefault() { } });
+    leftSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 15,
+      button: 0,
+      isPrimary: true,
+      clientX: 640,
+      preventDefault() {}
+    });
     triggerWin('pointermove', { clientX: 540 });
     assert.equal(s1.p.style.width, '', '扁平双会话左拖 100px 时 S1 保持弹性权重自动收缩');
     assert.equal(s2.p.style.width, '', '扁平双会话左拖 100px 时 S2 保持弹性权重自动收缩');
@@ -2453,14 +3728,30 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
 
     const titleMenuBar = h.makeEl('div');
     titleMenuBar.setAttribute('data-testid', 'title-menu-bar');
-    titleMenuBar.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1440, bottom: 32, width: 1440, height: 32 });
+    titleMenuBar.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 1440,
+      bottom: 32,
+      width: 1440,
+      height: 32
+    });
     let titleBarClicks = 0;
-    titleMenuBar.addEventListener('click', () => { titleBarClicks += 1; });
+    titleMenuBar.addEventListener('click', () => {
+      titleBarClicks += 1;
+    });
     h.body.appendChild(titleMenuBar);
 
     const workspaceRow = h.makeEl('div');
     workspaceRow.clientWidth = 1440;
-    workspaceRow.getBoundingClientRect = () => ({ left: 0, top: 32, right: 1440, bottom: 900, width: 1440, height: 868 });
+    workspaceRow.getBoundingClientRect = () => ({
+      left: 0,
+      top: 32,
+      right: 1440,
+      bottom: 900,
+      width: 1440,
+      height: 868
+    });
 
     const parsePx = (v, fallback) => {
       const m = String(v || '').match(/^(-?\d+(?:\.\d+)?)px$/);
@@ -2477,9 +3768,17 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
     nativeLeftSep.setAttribute('role', 'separator');
     nativeLeftSep.className = 'host-native-sash cursor-col-resize';
     nativeLeftSep.getBoundingClientRect = () => {
-      if (nativeLeftSep.style.display === 'none' || !auxOpen) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      if (nativeLeftSep.style.display === 'none' || !auxOpen)
+        return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
       const auxW = parsePx(auxOuter.style.width, 480);
-      return { left: 1440 - auxW - 4, top: 32, right: 1440 - auxW, bottom: 900, width: 4, height: 868 };
+      return {
+        left: 1440 - auxW - 4,
+        top: 32,
+        right: 1440 - auxW,
+        bottom: 900,
+        width: 4,
+        height: 868
+      };
     };
 
     const auxOuter = h.makeEl('div');
@@ -2493,7 +3792,7 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
     leftPane.getBoundingClientRect = () => {
       const explicitW = parsePx(leftPane.style.width, null);
       const auxW = auxOpen ? parsePx(auxOuter.style.width, 480) : 0;
-      const sepW = (auxOpen && nativeLeftSep.style.display !== 'none') ? 4 : 0;
+      const sepW = auxOpen && nativeLeftSep.style.display !== 'none' ? 4 : 0;
       const w = explicitW != null ? explicitW : Math.max(0, 1440 - auxW - sepW);
       return { left: 0, top: 32, right: w, bottom: 900, width: w, height: 868 };
     };
@@ -2501,7 +3800,10 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
     const auxInner = h.makeEl('div');
     auxInner.setAttribute('data-side-panel-focus-scope', 'true');
     auxInner.getBoundingClientRect = () => auxOuter.getBoundingClientRect();
-    Object.defineProperty(auxInner, 'clientWidth', { get: () => auxOuter.getBoundingClientRect().width, configurable: true });
+    Object.defineProperty(auxInner, 'clientWidth', {
+      get: () => auxOuter.getBoundingClientRect().width,
+      configurable: true
+    });
     const browserPane = h.makeEl('div');
     browserPane.setAttribute('data-testid', 'host-browser-pane');
     const webview = h.makeEl('webview');
@@ -2517,14 +3819,24 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
     const findInTree = (root, pred, out = []) => {
       if (!root) return out;
       if (pred(root)) out.push(root);
-      for (const ch of (root.children || [])) findInTree(ch, pred, out);
+      for (const ch of root.children || []) findInTree(ch, pred, out);
       return out;
     };
-    h.sandbox.document.getElementById = (id) => findInTree(h.body, n => n.id === id)[0] || findInTree(h.sandbox.document.head, n => n.id === id)[0] || null;
+    h.sandbox.document.getElementById = (id) =>
+      findInTree(h.body, (n) => n.id === id)[0] ||
+      findInTree(h.sandbox.document.head, (n) => n.id === id)[0] ||
+      null;
     h.sandbox.document.querySelector = (sel) => {
       if (sel.includes('title-menu-bar')) return titleMenuBar;
-      if (sel.includes('data-ag-ws-splitter="outer-left"')) return findInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left')[0] || null;
-      if (sel.includes('ag-topbar-ws-controls')) return findInTree(h.body, n => n.id === 'ag-topbar-ws-controls')[0] || null;
+      if (sel.includes('data-ag-ws-splitter="outer-left"'))
+        return (
+          findInTree(
+            auxInner,
+            (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+          )[0] || null
+        );
+      if (sel.includes('ag-topbar-ws-controls'))
+        return findInTree(h.body, (n) => n.id === 'ag-topbar-ws-controls')[0] || null;
       if (auxOpen && sel.includes('data-side-panel-focus-scope')) return auxInner;
       if (auxOpen && sel.includes('data-side-panel-open')) return auxOuter;
       return null;
@@ -2534,16 +3846,32 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
       if (sel.includes('webview')) return [webview];
       if (auxOpen && sel.includes('data-side-panel-focus-scope')) return [auxInner];
       if (auxOpen && sel.includes('data-side-panel-open')) return [auxOuter];
-      if (sel.includes('data-ag-ws-native-sep-hidden')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-native-sep-hidden') === 'true');
-      if (sel.includes('data-ag-ws-left-styled')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-left-styled') === 'true');
-      if (sel.includes('data-ag-ws-row-styled')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-row-styled') === 'true');
-      if (sel.includes('data-ag-ws-auxchain-styled')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-auxchain-styled') === 'true');
-      if (sel.includes('data-ag-aux-styled')) return findInTree(h.body, n => n.getAttribute?.('data-ag-aux-styled') === 'true');
-      if (sel.includes('data-ag-aux-sized')) return findInTree(h.body, n => n.getAttribute?.('data-ag-aux-sized') === 'true');
-      if (sel.includes('data-ag-aux-tripane')) return findInTree(h.body, n => n.getAttribute?.('data-ag-aux-tripane') === 'true');
-      if (sel.includes('data-ag-aux-host-hidden')) return findInTree(h.body, n => n.getAttribute?.('data-ag-aux-host-hidden') === 'true');
-      if (sel.includes('data-ag-ws-splitter="outer-left"')) return findInTree(auxInner, n => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left');
-      if (sel.includes('data-ag-ws-topbar-controls')) return findInTree(h.body, n => n.getAttribute?.('data-ag-ws-topbar-controls') === 'true');
+      if (sel.includes('data-ag-ws-native-sep-hidden'))
+        return findInTree(
+          h.body,
+          (n) => n.getAttribute?.('data-ag-ws-native-sep-hidden') === 'true'
+        );
+      if (sel.includes('data-ag-ws-left-styled'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-ws-left-styled') === 'true');
+      if (sel.includes('data-ag-ws-row-styled'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-ws-row-styled') === 'true');
+      if (sel.includes('data-ag-ws-auxchain-styled'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-ws-auxchain-styled') === 'true');
+      if (sel.includes('data-ag-aux-styled'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-aux-styled') === 'true');
+      if (sel.includes('data-ag-aux-sized'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-aux-sized') === 'true');
+      if (sel.includes('data-ag-aux-tripane'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-aux-tripane') === 'true');
+      if (sel.includes('data-ag-aux-host-hidden'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-aux-host-hidden') === 'true');
+      if (sel.includes('data-ag-ws-splitter="outer-left"'))
+        return findInTree(
+          auxInner,
+          (n) => n.getAttribute?.('data-ag-ws-splitter') === 'outer-left'
+        );
+      if (sel.includes('data-ag-ws-topbar-controls'))
+        return findInTree(h.body, (n) => n.getAttribute?.('data-ag-ws-topbar-controls') === 'true');
       return [];
     };
 
@@ -2552,35 +3880,62 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
       if (auxOpen && nativeLeftSep.style.display !== 'none') n += 1;
       if (!h.elements.get('dock-aux-resizer')?.hidden) n += 1;
       if (!h.elements.get('dock-aux-inner-resizer')?.hidden) n += 1;
-      if (findInTree(auxInner, x => x.getAttribute?.('data-ag-ws-splitter') === 'outer-left').length > 0) n += 1;
+      if (
+        findInTree(auxInner, (x) => x.getAttribute?.('data-ag-ws-splitter') === 'outer-left')
+          .length > 0
+      )
+        n += 1;
       return n;
     };
 
     h.api.setDockPositionForTest('aux', { persist: false });
     h.api.setAuxViewTabForTest('both', { persist: false });
     let st = h.api.getAuxDockStateForTest();
-    assert.equal(nativeLeftSep.style.display, 'none', '并排接管期间必须隐藏宿主原生左分隔线以消灭双竖线');
+    assert.equal(
+      nativeLeftSep.style.display,
+      'none',
+      '并排接管期间必须隐藏宿主原生左分隔线以消灭双竖线'
+    );
     assert.equal(st.hiddenNativeOuterSplitterCount, 1);
     assert.equal(countVisibleSplitters(), 2, '并排模式下全屏可见分隔线总数必须严格等于 2');
     assert.equal(browserPane.style.width, '', '并排模式下浏览器兄弟必须弹性伸缩严禁写死固定像素宽');
 
-    assert.equal(findInTree(titleMenuBar, n => n.id === 'ag-topbar-ws-controls').length, 0, '阶段二收敛后标题栏严禁残留旧控件组');
+    assert.equal(
+      findInTree(titleMenuBar, (n) => n.id === 'ag-topbar-ws-controls').length,
+      0,
+      '阶段二收敛后标题栏严禁残留旧控件组'
+    );
     h.api.setAuxViewTabForTest('plugin', { persist: false });
     assert.equal(titleBarClicks, 0, '切态严禁冒泡穿透到宿主 title-menu-bar');
     assert.equal(countVisibleSplitters(), 1, '单插件模式下全屏可见分隔线总数必须严格等于 1');
     h.api.resizeAuxPanelForTest(320, { persist: false });
-    assert.equal(leftPane.getBoundingClientRect().width, 1120, '单插件拖窄至 320px 时左侧会话必须立即补位至 1120px 零黑洞');
+    assert.equal(
+      leftPane.getBoundingClientRect().width,
+      1120,
+      '单插件拖窄至 320px 时左侧会话必须立即补位至 1120px 零黑洞'
+    );
     h.api.setAuxViewTabForTest('both', { persist: false });
     st = h.api.getAuxDockStateForTest();
     assert.equal(countVisibleSplitters(), 2, '切回并排后全屏可见分隔线必须恢复为严格 2 根');
-    assert.ok(st.workspaceConservedGeometry.pluginW >= 300, '从窄单插件切回并排后插件宽必须 >= 300px 严禁压成废条');
+    assert.ok(
+      st.workspaceConservedGeometry.pluginW >= 300,
+      '从窄单插件切回并排后插件宽必须 >= 300px 严禁压成废条'
+    );
     assert.ok(st.workspaceConservedGeometry.browserW >= 320, '切回并排后浏览器宽必须 >= 320px');
 
     h.api.setAuxViewTabForTest('browser', { persist: false });
     st = h.api.getAuxDockStateForTest();
     assert.equal(nativeLeftSep.style.display, '', '单浏览器模式下必须 100% 恢复宿主原生左分隔线');
-    assert.equal(countVisibleSplitters(), 1, '单浏览器模式下全屏可见分隔线总数必须严格等于 1（仅原生线）');
-    assert.equal(auxOuter.style.width, '480px', '单浏览器模式下必须精准恢复宿主原生侧栏宽度快照 480px 避免半屏黑洞');
+    assert.equal(
+      countVisibleSplitters(),
+      1,
+      '单浏览器模式下全屏可见分隔线总数必须严格等于 1（仅原生线）'
+    );
+    assert.equal(
+      auxOuter.style.width,
+      '480px',
+      '单浏览器模式下必须精准恢复宿主原生侧栏宽度快照 480px 避免半屏黑洞'
+    );
     assert.equal(browserPane.style.width, '', '单浏览器模式下浏览器节点严禁残留插件行内宽度');
     assert.equal(leftPane.style.width, '', '单浏览器模式下左侧会话节点严禁残留插件行内宽度');
 
@@ -2592,18 +3947,37 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
     assert.equal(nativeLeftSep.style.display, '', '关闭侧栏后原生分隔线样式必须彻底恢复');
     assert.equal(leftPane.style.width, '', '关闭侧栏后左侧会话严禁残留宽度覆盖');
     assert.equal(leftPane.style.flex, '', '关闭侧栏后左侧会话 flex 覆盖必须彻底清空');
-    assert.equal(leftPane.getBoundingClientRect().width, 1440, '关闭侧栏后左侧会话必须瞬间恢复 100% 全宽 1440px 零黑洞');
+    assert.equal(
+      leftPane.getBoundingClientRect().width,
+      1440,
+      '关闭侧栏后左侧会话必须瞬间恢复 100% 全宽 1440px 零黑洞'
+    );
     assert.equal(auxOuter.style.width, '', '关闭侧栏后已关闭辅助栏外层严禁残留宽度占位');
 
     auxOpen = true;
     auxOuter.setAttribute('data-side-panel-open', 'true');
     h.api.setAuxViewTabForTest('both', { persist: false });
     const leftSep = h.elements.get('dock-aux-resizer');
-    leftSep.dispatchEvent({ type: 'pointerdown', pointerId: 21, button: 0, isPrimary: true, clientX: 640, preventDefault() { } });
-    assert.equal(h.host.getAttribute('data-pane-resizing'), 'true', '拖拽开始必须打上 data-pane-resizing="true" 降载标记');
+    leftSep.dispatchEvent({
+      type: 'pointerdown',
+      pointerId: 21,
+      button: 0,
+      isPrimary: true,
+      clientX: 640,
+      preventDefault() {}
+    });
+    assert.equal(
+      h.host.getAttribute('data-pane-resizing'),
+      'true',
+      '拖拽开始必须打上 data-pane-resizing="true" 降载标记'
+    );
     assert.equal(h.api.getAuxDockStateForTest().paneResizing, true);
     triggerWin('pointerup', { clientX: 600 });
-    assert.equal(h.host.getAttribute('data-pane-resizing'), null, '松手必须立即清除 data-pane-resizing 标记');
+    assert.equal(
+      h.host.getAttribute('data-pane-resizing'),
+      null,
+      '松手必须立即清除 data-pane-resizing 标记'
+    );
     assert.equal(h.api.getAuxDockStateForTest().paneResizing, false);
   } finally {
     h.dispose();
@@ -2613,14 +3987,36 @@ test('Batch03 终极闭环 19: 消灭双竖线、单浏览器/关侧栏零黑洞
 test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#117) 完整契约与 DOM 交互验证', () => {
   const navAlign = require('../src/renderer/host-settings-nav-align');
   const insightsMod = require('../src/renderer/insights-and-views');
-  const hsSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/host-settings.js'), 'utf8');
-  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/context-settings-ui.js'), 'utf8');
+  const hsSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/host-settings.js'),
+    'utf8'
+  );
+  const uiSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/context-settings-ui.js'),
+    'utf8'
+  );
 
   const alignedNavCss = navAlign.buildAlignedHostSettingsNavCss();
-  assert.equal(navAlign.hasForbiddenNavBoldOverride(alignedNavCss), false, '对齐样式绝不可包含 font-weight >= 600 加粗覆盖');
-  assert.equal(navAlign.hasForbiddenNavBoldOverride(hsSrc), false, 'host-settings.js 绝不可残留 font-weight >= 600 覆盖');
-  assert.match(alignedNavCss, /gap:\s*var\(--ag-hs-nav-gap,\s*6px\)\s*!important/, '左栏导航按钮必须同步宿主原生 gap: 6px');
-  assert.match(alignedNavCss, /\.ag-hs-nav-icon\s*\{[\s\S]*width:\s*16px\s*!important[\s\S]*height:\s*16px\s*!important/, '左栏简笔画图标必须锁定 16x16 尺寸');
+  assert.equal(
+    navAlign.hasForbiddenNavBoldOverride(alignedNavCss),
+    false,
+    '对齐样式绝不可包含 font-weight >= 600 加粗覆盖'
+  );
+  assert.equal(
+    navAlign.hasForbiddenNavBoldOverride(hsSrc),
+    false,
+    'host-settings.js 绝不可残留 font-weight >= 600 覆盖'
+  );
+  assert.match(
+    alignedNavCss,
+    /gap:\s*var\(--ag-hs-nav-gap,\s*6px\)\s*!important/,
+    '左栏导航按钮必须同步宿主原生 gap: 6px'
+  );
+  assert.match(
+    alignedNavCss,
+    /\.ag-hs-nav-icon\s*\{[\s\S]*width:\s*16px\s*!important[\s\S]*height:\s*16px\s*!important/,
+    '左栏简笔画图标必须锁定 16x16 尺寸'
+  );
   assert.match(
     hsSrc,
     /<svg[^>]*class="ag-hs-nav-icon ag-hs-nav-icon-brand"[^>]*width="16"[^>]*height="16"[^>]*stroke="currentColor"/i,
@@ -2629,26 +4025,29 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
 
   const mkMockStyle = () => {
     const priorities = new Map();
-    return new Proxy({ _priorities: priorities }, {
-      set(target, prop, val) {
-        target[prop] = val;
-        if (typeof prop === 'string' && !prop.startsWith('_')) {
-          priorities.set(prop, '');
+    return new Proxy(
+      { _priorities: priorities },
+      {
+        set(target, prop, val) {
+          target[prop] = val;
+          if (typeof prop === 'string' && !prop.startsWith('_')) {
+            priorities.set(prop, '');
+          }
+          return true;
+        },
+        get(target, prop) {
+          if (prop === 'setProperty') {
+            return (kebab, val, priority = '') => {
+              const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+              target[camel] = String(val);
+              target[kebab] = String(val);
+              priorities.set(kebab, priority);
+            };
+          }
+          return target[prop];
         }
-        return true;
-      },
-      get(target, prop) {
-        if (prop === 'setProperty') {
-          return (kebab, val, priority = '') => {
-            const camel = kebab.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-            target[camel] = String(val);
-            target[kebab] = String(val);
-            priorities.set(kebab, priority);
-          };
-        }
-        return target[prop];
       }
-    });
+    );
   };
   const nativeGeneral = {
     id: 'settings-nav-item-General',
@@ -2660,13 +4059,18 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
   const nativeBrowser = {
     id: 'settings-nav-item-Browser',
     className: 'text-secondary-foreground',
-    getAttribute: (k) => (k === 'aria-selected' ? 'false' : (k === 'data-testid' ? 'settings-nav-item-Browser' : null)),
+    getAttribute: (k) =>
+      k === 'aria-selected' ? 'false' : k === 'data-testid' ? 'settings-nav-item-Browser' : null,
     textContent: 'Browser',
     querySelector: () => null,
     style: mkMockStyle()
   };
   const picked = navAlign.pickUnselectedNativeNavRef([nativeGeneral, nativeBrowser], nativeGeneral);
-  assert.equal(picked.unselectedRef, nativeBrowser, '必须优先选取未选中官方 Browser 项作为排版基准');
+  assert.equal(
+    picked.unselectedRef,
+    nativeBrowser,
+    '必须优先选取未选中官方 Browser 项作为排版基准'
+  );
   assert.equal(picked.activeRef, nativeGeneral, '必须同时提取已选中官方项用于采集高亮背景色');
 
   const pluginBtn = { style: mkMockStyle(), querySelector: () => ({ style: mkMockStyle() }) };
@@ -2694,20 +4098,38 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
       return {};
     }
   };
-  const aligned = navAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin, { activeNativeRefBtn: nativeGeneral });
+  const aligned = navAlign.alignHostSettingsNavTypography(nativeBrowser, [pluginBtn], mockWin, {
+    activeNativeRefBtn: nativeGeneral
+  });
   assert.equal(aligned.applied, true);
   assert.equal(pluginBtn.style.fontWeight, '400');
-  assert.equal(pluginBtn.style._priorities.get('font-weight'), 'important', 'setProperty important 必须在最后执行以防真实 CSSOM 丢失 !important');
+  assert.equal(
+    pluginBtn.style._priorities.get('font-weight'),
+    'important',
+    'setProperty important 必须在最后执行以防真实 CSSOM 丢失 !important'
+  );
   assert.equal(pluginBtn.style['--ag-hs-inactive-color'], 'rgb(157, 157, 157)');
   assert.equal(pluginBtn.style['--ag-hs-active-bg'], 'rgb(42, 42, 46)');
 
   const liveCss = navAlign.buildAlignedHostSettingsNavCss(['#ag-cm-host-settings-nav']);
-  assert.ok(liveCss.includes('var(--secondary-foreground, var(--ag-hs-inactive-color'), '未选中态应优先使用实时宿主变量 --secondary-foreground');
-  assert.ok(liveCss.includes('var(--foreground, var(--ag-hs-active-color'), '选中态应优先使用实时宿主变量 --foreground');
-  assert.ok(liveCss.includes('var(--sidebar-secondary, var(--ag-hs-active-bg'), '选中底色应优先使用实时宿主变量 --sidebar-secondary');
+  assert.ok(
+    liveCss.includes('var(--secondary-foreground, var(--ag-hs-inactive-color'),
+    '未选中态应优先使用实时宿主变量 --secondary-foreground'
+  );
+  assert.ok(
+    liveCss.includes('var(--foreground, var(--ag-hs-active-color'),
+    '选中态应优先使用实时宿主变量 --foreground'
+  );
+  assert.ok(
+    liveCss.includes('var(--sidebar-secondary, var(--ag-hs-active-bg'),
+    '选中底色应优先使用实时宿主变量 --sidebar-secondary'
+  );
   const removedProps = [];
   const liveStyle = mkMockStyle();
-  liveStyle.removeProperty = (k) => { removedProps.push(k); delete liveStyle[k]; };
+  liveStyle.removeProperty = (k) => {
+    removedProps.push(k);
+    delete liveStyle[k];
+  };
   liveStyle['--ag-hs-inactive-color'] = 'rgb(188, 189, 198)';
   liveStyle['--ag-hs-active-color'] = 'rgb(255, 255, 255)';
   liveStyle['--ag-hs-active-bg'] = 'rgba(255, 255, 255, 0.09)';
@@ -2731,10 +4153,21 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
       return mockWin.getComputedStyle(el);
     }
   };
-  navAlign.alignHostSettingsNavTypography(nativeBrowser, [livePluginBtn], liveThemeWin, { activeNativeRefBtn: nativeGeneral });
-  assert.ok(removedProps.includes('--ag-hs-inactive-color'), '宿主具备实时主题变量时应清除静态 --ag-hs-inactive-color');
-  assert.ok(removedProps.includes('--ag-hs-active-color'), '宿主具备实时主题变量时应清除静态 --ag-hs-active-color');
-  assert.ok(removedProps.includes('--ag-hs-active-bg'), '宿主具备实时主题变量时应清除静态 --ag-hs-active-bg');
+  navAlign.alignHostSettingsNavTypography(nativeBrowser, [livePluginBtn], liveThemeWin, {
+    activeNativeRefBtn: nativeGeneral
+  });
+  assert.ok(
+    removedProps.includes('--ag-hs-inactive-color'),
+    '宿主具备实时主题变量时应清除静态 --ag-hs-inactive-color'
+  );
+  assert.ok(
+    removedProps.includes('--ag-hs-active-color'),
+    '宿主具备实时主题变量时应清除静态 --ag-hs-active-color'
+  );
+  assert.ok(
+    removedProps.includes('--ag-hs-active-bg'),
+    '宿主具备实时主题变量时应清除静态 --ag-hs-active-bg'
+  );
 
   assert.equal(typeof insightsMod.createSidebarInsightsHostController, 'function');
   assert.equal(typeof insightsMod.syncSidebarInsightsButtonStyle, 'function');
@@ -2745,22 +4178,53 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
   };
   const sbWin = {
     getComputedStyle: () => ({
-      fontFamily: 'Inter', fontSize: '13px', fontWeight: '400', lineHeight: '18px',
-      letterSpacing: '0px', color: 'rgb(157, 157, 157)', opacity: '1',
-      paddingTop: '6px', paddingRight: '10px', paddingBottom: '6px', paddingLeft: '10px',
-      height: '32px', borderRadius: '8px', gap: '8px'
+      fontFamily: 'Inter',
+      fontSize: '13px',
+      fontWeight: '400',
+      lineHeight: '18px',
+      letterSpacing: '0px',
+      color: 'rgb(157, 157, 157)',
+      opacity: '1',
+      paddingTop: '6px',
+      paddingRight: '10px',
+      paddingBottom: '6px',
+      paddingLeft: '10px',
+      height: '32px',
+      borderRadius: '8px',
+      gap: '8px'
     })
   };
-  const sbMetrics = insightsMod.syncSidebarInsightsButtonStyle(sbBtn, officialPluginsBtn, sbWin, null);
+  const sbMetrics = insightsMod.syncSidebarInsightsButtonStyle(
+    sbBtn,
+    officialPluginsBtn,
+    sbWin,
+    null
+  );
   assert.equal(sbMetrics.fontWeight, '400');
   assert.equal(sbMetrics.iconSize, 16);
-  assert.equal(sbBtn.style._priorities.get('font-weight'), 'important', '左栏上下文洞察按钮样式同步必须保留 !important');
+  assert.equal(
+    sbBtn.style._priorities.get('font-weight'),
+    'important',
+    '左栏上下文洞察按钮样式同步必须保留 !important'
+  );
   assert.equal(sbBtn.style['--ag-si-inactive-color'], 'rgb(157, 157, 157)');
 
   assert.match(hsSrc, /hasExplicitSettingsModalSignal/, '必须具备显式设置弹窗信号判定');
-  assert.match(hsSrc, /(?:uniqueLabels|matchedNavNames)\.size\s*>=\s*2/, '降级弹窗匹配必须命中 >=2 个标准设置分类名');
-  assert.match(hsSrc, /matchedCategoryBtns\.length\s*<\s*2/, '无显式设置信号时必须要求命中 >=2 个分类按钮');
-  assert.match(hsSrc, /conversation\\s\+archived|view\\s\+archived|对话已归档/i, '必须显式拦截 macOS 归档 Toast');
+  assert.match(
+    hsSrc,
+    /(?:uniqueLabels|matchedNavNames)\.size\s*>=\s*2/,
+    '降级弹窗匹配必须命中 >=2 个标准设置分类名'
+  );
+  assert.match(
+    hsSrc,
+    /matchedCategoryBtns\.length\s*<\s*2/,
+    '无显式设置信号时必须要求命中 >=2 个分类按钮'
+  );
+  assert.match(
+    hsSrc,
+    /conversation\\s\+archived|view\\s\+archived|对话已归档/i,
+    '必须显式拦截 macOS 归档 Toast'
+  );
   assert.doesNotMatch(hsSrc, /const sampleBtn\s*=\s*navBtns\[0\]/, '严禁回退盲选 navBtns[0]');
 
   assert.match(uiSrc, /data-group-area="topbar"/, '必须有独立顶栏分组');
@@ -2768,28 +4232,63 @@ test('nav-settings-ux 回归 #3/#4 + PR #126 (#124) + GitHub #127 + PR #138 (#11
   assert.match(uiSrc, /data-group-area="floating"/, '必须有独立悬浮圆环分组');
   assert.match(uiSrc, /data-group-area="stats"/, '必须有独立统计显示分组');
   assert.match(uiSrc, /data-group-area="experimental"/, '必须有独立实验功能分组');
-  assert.match(uiSrc, /\.ag-ns-switch\s*\{[\s\S]*?width:\s*40px;[\s\S]*?height:\s*22px;/, '统一开关轨道必须为 40x22');
-  assert.match(uiSrc, /\.ag-ns-switch::after\s*\{[\s\S]*?width:\s*18px;[\s\S]*?height:\s*18px;/, '统一开关滑块必须为 18px');
-  assert.match(uiSrc, /transform:\s*(?:translateX\(18px\)|translate3d\(18px,\s*0(?:px)?,\s*0(?:px)?\))/, '开启态滑块位移必须严丝合缝无右侧暗边缺口');
+  assert.match(
+    uiSrc,
+    /\.ag-ns-switch\s*\{[\s\S]*?width:\s*40px;[\s\S]*?height:\s*22px;/,
+    '统一开关轨道必须为 40x22'
+  );
+  assert.match(
+    uiSrc,
+    /\.ag-ns-switch::after\s*\{[\s\S]*?width:\s*18px;[\s\S]*?height:\s*18px;/,
+    '统一开关滑块必须为 18px'
+  );
+  assert.match(
+    uiSrc,
+    /transform:\s*(?:translateX\(18px\)|translate3d\(18px,\s*0(?:px)?,\s*0(?:px)?\))/,
+    '开启态滑块位移必须严丝合缝无右侧暗边缺口'
+  );
   assert.match(uiSrc, /min-width:\s*40px;[\s\S]*?min-height:\s*24px;/, '开关交互热区至少 40x24');
   assert.match(uiSrc, /hasNonEmptyTextSelection/, '整行点击必须检测文本选区以防干扰选字');
-  assert.match(uiSrc, /derivedDisabled\s*=\s*\(swKey === 'radialTopbar' && topbarHidden\) \|\| \(swKey === 'radialBottombar' && composerOff\)/, '入口隐藏时对应径向开关必须派生禁用');
+  assert.match(
+    uiSrc,
+    /derivedDisabled\s*=\s*\(swKey === 'radialTopbar' && topbarHidden\) \|\| \(swKey === 'radialBottombar' && composerOff\)/,
+    '入口隐藏时对应径向开关必须派生禁用'
+  );
 
   assert.match(uiSrc, /data-ag-ns-seg="barFontScale"/, '必须包含 barFontScale 三档字号控件');
-  assert.match(uiSrc, /data-val="compact"[\s\S]*?data-val="standard"[\s\S]*?data-val="large"/, 'barFontScale 必须支持 compact/standard/large 三档');
+  assert.match(
+    uiSrc,
+    /data-val="compact"[\s\S]*?data-val="standard"[\s\S]*?data-val="large"/,
+    'barFontScale 必须支持 compact/standard/large 三档'
+  );
   assert.match(uiSrc, /data-ag-ns-seg="footerContrast"/, '必须包含 footerContrast 对比度控件');
-  assert.match(uiSrc, /data-val="standard"[\s\S]*?data-val="high"/, 'footerContrast 必须支持 standard/high 两档');
+  assert.match(
+    uiSrc,
+    /data-val="standard"[\s\S]*?data-val="high"/,
+    'footerContrast 必须支持 standard/high 两档'
+  );
 
-  assert.match(uiSrc, /svg\[hidden\]\s*\{\s*display:\s*none\s*!important;/, 'svg[hidden] 必须强隐藏以防双图标重叠');
+  assert.match(
+    uiSrc,
+    /svg\[hidden\]\s*\{\s*display:\s*none\s*!important;/,
+    'svg[hidden] 必须强隐藏以防双图标重叠'
+  );
   assert.match(uiSrc, /id="ag-ac-eye-icon"/, '隐藏邮箱按钮必须为单 SVG 图标');
-  assert.match(uiSrc, /\.ag-ns-page\.is-accounts-wide\s*\{\s*max-width:\s*960px;/, '账号页容器必须加宽防邮箱与配额名过度截断');
+  assert.match(
+    uiSrc,
+    /\.ag-ns-page\.is-accounts-wide\s*\{\s*max-width:\s*960px;/,
+    '账号页容器必须加宽防邮箱与配额名过度截断'
+  );
 });
 
 test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互斥高亮、PR #126 弹窗拒挂、#127 整行点击保选字与禁用原因读屏', () => {
   const insightsMod = require('../src/renderer/insights-and-views');
   const navAlign = require('../src/renderer/host-settings-nav-align');
   const contextSettingsUi = require('../src/renderer/context-settings-ui');
-  const hsCode = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/host-settings.js'), 'utf8');
+  const hsCode = fs.readFileSync(
+    path.join(__dirname, '..', 'src/renderer/host-settings.js'),
+    'utf8'
+  );
 
   function createRuntimeDom() {
     const docListeners = new Map();
@@ -2809,44 +4308,105 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
         disabled: false,
         isConnected: true,
         dataset: {},
-        style: new Proxy({}, {
-          set(t, k, v) { t[k] = String(v); styleMap.set(k, String(v)); return true; },
-          get(t, k) {
-            if (k === 'setProperty') return (p, v) => { t[p] = String(v); const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase()); t[c] = String(v); styleMap.set(p, String(v)); };
-            if (k === 'removeProperty') return (p) => { delete t[p]; styleMap.delete(p); };
-            if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
-            return t[k] || '';
+        style: new Proxy(
+          {},
+          {
+            set(t, k, v) {
+              t[k] = String(v);
+              styleMap.set(k, String(v));
+              return true;
+            },
+            get(t, k) {
+              if (k === 'setProperty')
+                return (p, v) => {
+                  t[p] = String(v);
+                  const c = p.replace(/-([a-z])/g, (_, x) => x.toUpperCase());
+                  t[c] = String(v);
+                  styleMap.set(p, String(v));
+                };
+              if (k === 'removeProperty')
+                return (p) => {
+                  delete t[p];
+                  styleMap.delete(p);
+                };
+              if (k === 'getPropertyValue') return (p) => styleMap.get(p) || t[p] || '';
+              return t[k] || '';
+            }
           }
-        }),
-        get id() { return attrs.get('id') || ''; },
-        set id(v) { attrs.set('id', String(v || '')); },
-        get className() { return attrs.get('class') || ''; },
-        set className(v) { attrs.set('class', String(v || '')); },
+        ),
+        get id() {
+          return attrs.get('id') || '';
+        },
+        set id(v) {
+          attrs.set('id', String(v || ''));
+        },
+        get className() {
+          return attrs.get('class') || '';
+        },
+        set className(v) {
+          attrs.set('class', String(v || ''));
+        },
         get textContent() {
-          if (el.children.length > 0) return el.children.map(c => c.textContent).join('');
+          if (el.children.length > 0) return el.children.map((c) => c.textContent).join('');
           return _text;
         },
-        set textContent(v) { el.children = []; _text = String(v ?? ''); },
-        get innerHTML() { return _html; },
-        set innerHTML(v) { _html = String(v ?? ''); },
-        get firstChild() { return el.children[0] || null; },
-        get firstElementChild() { return el.children[0] || null; },
+        set textContent(v) {
+          el.children = [];
+          _text = String(v ?? '');
+        },
+        get innerHTML() {
+          return _html;
+        },
+        set innerHTML(v) {
+          _html = String(v ?? '');
+        },
+        get firstChild() {
+          return el.children[0] || null;
+        },
+        get firstElementChild() {
+          return el.children[0] || null;
+        },
         get nextSibling() {
           if (!el.parentElement) return null;
           const idx = el.parentElement.children.indexOf(el);
-          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+          return idx >= 0 ? el.parentElement.children[idx + 1] || null : null;
         },
-        get nextElementSibling() { return el.nextSibling; },
+        get nextElementSibling() {
+          return el.nextSibling;
+        },
         classList: {
-          add(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach(c => c && s.add(c)); el.className = [...s].join(' '); },
-          remove(...cs) { const s = new Set(el.className.split(/\s+/).filter(Boolean)); cs.forEach(c => s.delete(c)); el.className = [...s].join(' '); },
-          toggle(c, f) { const on = f === undefined ? !this.contains(c) : Boolean(f); if (on) this.add(c); else this.remove(c); return on; },
-          contains(c) { return el.className.split(/\s+/).includes(c); }
+          add(...cs) {
+            const s = new Set(el.className.split(/\s+/).filter(Boolean));
+            cs.forEach((c) => c && s.add(c));
+            el.className = [...s].join(' ');
+          },
+          remove(...cs) {
+            const s = new Set(el.className.split(/\s+/).filter(Boolean));
+            cs.forEach((c) => s.delete(c));
+            el.className = [...s].join(' ');
+          },
+          toggle(c, f) {
+            const on = f === undefined ? !this.contains(c) : Boolean(f);
+            if (on) this.add(c);
+            else this.remove(c);
+            return on;
+          },
+          contains(c) {
+            return el.className.split(/\s+/).includes(c);
+          }
         },
-        setAttribute(k, v) { attrs.set(String(k), String(v)); },
-        getAttribute(k) { return attrs.has(String(k)) ? attrs.get(String(k)) : null; },
-        hasAttribute(k) { return attrs.has(String(k)); },
-        removeAttribute(k) { attrs.delete(String(k)); },
+        setAttribute(k, v) {
+          attrs.set(String(k), String(v));
+        },
+        getAttribute(k) {
+          return attrs.has(String(k)) ? attrs.get(String(k)) : null;
+        },
+        hasAttribute(k) {
+          return attrs.has(String(k));
+        },
+        removeAttribute(k) {
+          attrs.delete(String(k));
+        },
         appendChild(ch) {
           if (!ch) return ch;
           if (ch.parentElement) ch.remove();
@@ -2872,51 +4432,73 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
         },
         removeChild(ch) {
           const idx = el.children.indexOf(ch);
-          if (idx >= 0) { el.children.splice(idx, 1); ch.parentElement = null; }
+          if (idx >= 0) {
+            el.children.splice(idx, 1);
+            ch.parentElement = null;
+          }
           return ch;
         },
-        remove() { if (el.parentElement) el.parentElement.removeChild(el); },
-        contains(node) { return node === el || el.children.some(c => c.contains(node)); },
+        remove() {
+          if (el.parentElement) el.parentElement.removeChild(el);
+        },
+        contains(node) {
+          return node === el || el.children.some((c) => c.contains(node));
+        },
         matches(sel) {
-          return String(sel).split(',').map(s => s.trim()).filter(Boolean).some(part => {
-            if (part === '*') return true;
-            let r = part;
-            const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
-            let m;
-            while ((m = attrRe.exec(part)) !== null) {
-              const [, k, op, val] = m;
-              const actual = el.getAttribute(k);
-              if (actual === null) return false;
-              if (op === '=' && actual !== val) return false;
-              if (op === '^=' && !actual.startsWith(val)) return false;
-              if (op === '*=' && !actual.includes(val)) return false;
-              r = r.replace(m[0], '');
-            }
-            const idM = r.match(/#([\w-]+)/);
-            if (idM) { if (el.id !== idM[1]) return false; r = r.replace(idM[0], ''); }
-            for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
-              if (!el.classList.contains(cm[1])) return false;
-              r = r.replace(cm[0], '');
-            }
-            const tagPart = r.trim();
-            if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
-            return true;
-          });
+          return String(sel)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .some((part) => {
+              if (part === '*') return true;
+              let r = part;
+              const attrRe = /\[([^\]=*^]+)(?:(\^?=|\*=)"([^"]+)")?\]/g;
+              let m;
+              while ((m = attrRe.exec(part)) !== null) {
+                const [, k, op, val] = m;
+                const actual = el.getAttribute(k);
+                if (actual === null) return false;
+                if (op === '=' && actual !== val) return false;
+                if (op === '^=' && !actual.startsWith(val)) return false;
+                if (op === '*=' && !actual.includes(val)) return false;
+                r = r.replace(m[0], '');
+              }
+              const idM = r.match(/#([\w-]+)/);
+              if (idM) {
+                if (el.id !== idM[1]) return false;
+                r = r.replace(idM[0], '');
+              }
+              for (const cm of [...r.matchAll(/\.([\w-]+)/g)]) {
+                if (!el.classList.contains(cm[1])) return false;
+                r = r.replace(cm[0], '');
+              }
+              const tagPart = r.trim();
+              if (tagPart && el.tagName.toLowerCase() !== tagPart.toLowerCase()) return false;
+              return true;
+            });
         },
         closest(sel) {
           let cur = el;
-          while (cur) { if (cur.matches(sel)) return cur; cur = cur.parentElement; }
+          while (cur) {
+            if (cur.matches(sel)) return cur;
+            cur = cur.parentElement;
+          }
           return null;
         },
         querySelectorAll(sel) {
           const out = [];
           const walk = (n) => {
-            for (const c of n.children) { if (c.matches(sel)) out.push(c); walk(c); }
+            for (const c of n.children) {
+              if (c.matches(sel)) out.push(c);
+              walk(c);
+            }
           };
           walk(el);
           return out;
         },
-        querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+        querySelector(sel) {
+          return el.querySelectorAll(sel)[0] || null;
+        },
         addEventListener(type, fn, capture) {
           const map = capture ? capListeners : listeners;
           if (!map.has(type)) map.set(type, new Set());
@@ -2929,15 +4511,26 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
           if (el.disabled) return;
           const chain = [];
           let cur = el;
-          while (cur) { chain.unshift(cur); cur = cur.parentElement; }
-          const ev = { type: 'click', target: el, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-          for (const fn of (docListeners.get('click:capture') || [])) fn(ev);
+          while (cur) {
+            chain.unshift(cur);
+            cur = cur.parentElement;
+          }
+          const ev = {
+            type: 'click',
+            target: el,
+            stopped: false,
+            preventDefault() {},
+            stopPropagation() {
+              this.stopped = true;
+            }
+          };
+          for (const fn of docListeners.get('click:capture') || []) fn(ev);
           for (const node of chain) {
-            for (const fn of (node._capListeners?.get('click') || [])) fn(ev);
+            for (const fn of node._capListeners?.get('click') || []) fn(ev);
             if (ev.stopped) return;
           }
           for (let i = chain.length - 1; i >= 0; i--) {
-            for (const fn of (chain[i]._listeners?.get('click') || [])) fn(ev);
+            for (const fn of chain[i]._listeners?.get('click') || []) fn(ev);
             if (ev.stopped) return;
           }
         },
@@ -2949,7 +4542,8 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
     const head = mkEl('head');
     const body = mkEl('body');
     const doc = {
-      head, body,
+      head,
+      body,
       activeElement: body,
       createElement: mkEl,
       createElementNS: (_ns, t) => mkEl(t),
@@ -2999,10 +4593,22 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
 
     const mockWin = {
       getComputedStyle: () => ({
-        fontFamily: 'Inter', fontSize: '13px', fontWeight: '400', lineHeight: '18px',
-        letterSpacing: '0px', color: 'rgb(157, 157, 157)', opacity: '1',
-        paddingTop: '6px', paddingRight: '10px', paddingBottom: '6px', paddingLeft: '10px',
-        borderRadius: '8px', gap: '8px', height: '32px', backgroundColor: 'rgb(20, 20, 22)', position: 'static'
+        fontFamily: 'Inter',
+        fontSize: '13px',
+        fontWeight: '400',
+        lineHeight: '18px',
+        letterSpacing: '0px',
+        color: 'rgb(157, 157, 157)',
+        opacity: '1',
+        paddingTop: '6px',
+        paddingRight: '10px',
+        paddingBottom: '6px',
+        paddingLeft: '10px',
+        borderRadius: '8px',
+        gap: '8px',
+        height: '32px',
+        backgroundColor: 'rgb(20, 20, 22)',
+        position: 'static'
       })
     };
     const ctrl = insightsMod.createSidebarInsightsHostController({
@@ -3010,20 +4616,34 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
       window: mockWin,
       lang: 'zh-CN',
       getInsightsData: () => ({
-        summary: { sessionCount: 2, totalTokens: 125000, apiCostLabel: '$1.42', cacheHitLabel: '76%', toolCalls: 14, activeTimeLabel: '18m' },
+        summary: {
+          sessionCount: 2,
+          totalTokens: 125000,
+          apiCostLabel: '$1.42',
+          cacheHitLabel: '76%',
+          toolCalls: 14,
+          activeTimeLabel: '18m'
+        },
         sessions: [{ sessionId: 's1', title: '会话一', totalTokens: 80000 }]
       })
     });
     assert.equal(ctrl.syncMount('zh-CN'), true);
     assert.ok(ctrl.getButtonEl(), '必须存在左侧栏详细上下文入口');
     const insightsBtn = ctrl.getButtonEl();
-    assert.ok(insightsBtn.querySelector('.ag-sidebar-insights-icon'), '左栏详细上下文必须带 16px SVG 线条图标');
+    assert.ok(
+      insightsBtn.querySelector('.ag-sidebar-insights-icon'),
+      '左栏详细上下文必须带 16px SVG 线条图标'
+    );
     assert.equal(insightsBtn.querySelector('.ag-sidebar-insights-label').textContent, '上下文汇总');
 
     insightsBtn.click();
     assert.equal(ctrl.getState().active, true);
     assert.equal(ctrl.getState().pageVisible, true);
-    assert.equal(btnAuto.getAttribute('aria-current'), 'false', '进入洞察页后必须互斥清除原高亮官方项');
+    assert.equal(
+      btnAuto.getAttribute('aria-current'),
+      'false',
+      '进入洞察页后必须互斥清除原高亮官方项'
+    );
     assert.equal(btnAuto.classList.contains('bg-sidebar-secondary'), false);
 
     convItem.click();
@@ -3038,10 +4658,13 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
     const toastDlg = mkEl('div');
     toastDlg.setAttribute('role', 'dialog');
     const toastHdr = mkEl('div');
-    const closeB = mkEl('button'); closeB.textContent = '×';
+    const closeB = mkEl('button');
+    closeB.textContent = '×';
     toastHdr.appendChild(closeB);
-    const toastBody = mkEl('div'); toastBody.textContent = 'Conversation Archived. View archived in the sidebar.';
-    const undoB = mkEl('button'); undoB.textContent = '撤销';
+    const toastBody = mkEl('div');
+    toastBody.textContent = 'Conversation Archived. View archived in the sidebar.';
+    const undoB = mkEl('button');
+    undoB.textContent = '撤销';
     toastBody.appendChild(undoB);
     toastDlg.appendChild(toastHdr);
     toastDlg.appendChild(toastBody);
@@ -3049,12 +4672,17 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
 
     const confirmDlg = mkEl('div');
     confirmDlg.setAttribute('role', 'dialog');
-    const confirmBody = mkEl('div'); confirmBody.textContent = 'Confirm action?';
+    const confirmBody = mkEl('div');
+    confirmBody.textContent = 'Confirm action?';
     const confirmAct = mkEl('div');
-    const okB = mkEl('button'); okB.textContent = '继续';
-    const cancelB = mkEl('button'); cancelB.textContent = '取消';
-    confirmAct.appendChild(okB); confirmAct.appendChild(cancelB);
-    confirmDlg.appendChild(confirmBody); confirmDlg.appendChild(confirmAct);
+    const okB = mkEl('button');
+    okB.textContent = '继续';
+    const cancelB = mkEl('button');
+    cancelB.textContent = '取消';
+    confirmAct.appendChild(okB);
+    confirmAct.appendChild(cancelB);
+    confirmDlg.appendChild(confirmBody);
+    confirmDlg.appendChild(confirmAct);
     body.appendChild(confirmDlg);
 
     const hsSandbox = {
@@ -3062,47 +4690,88 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
       window: {
         AGHostSettingsNavAlign: navAlign,
         getComputedStyle: () => ({
-          fontFamily: 'Inter', fontSize: '13px', fontWeight: '400', lineHeight: '20px',
-          letterSpacing: '0px', color: 'rgb(157, 157, 157)', opacity: '1', paddingLeft: '8px'
+          fontFamily: 'Inter',
+          fontSize: '13px',
+          fontWeight: '400',
+          lineHeight: '20px',
+          letterSpacing: '0px',
+          color: 'rgb(157, 157, 157)',
+          opacity: '1',
+          paddingLeft: '8px'
         })
       },
       setTimeout: () => 1,
       clearTimeout: () => {}
     };
     vm.createContext(hsSandbox);
-    vm.runInContext(`${hsCode}\nthis.__createHostSettingsController = createHostSettingsController;`, hsSandbox);
+    vm.runInContext(
+      `${hsCode}\nthis.__createHostSettingsController = createHostSettingsController;`,
+      hsSandbox
+    );
     const ctrl = hsSandbox.__createHostSettingsController({ t: (k) => k });
 
-    assert.equal(ctrl.syncModalMount(), false, '普通 [role="dialog"] 归档提示与确认框绝不可误挂设置页');
+    assert.equal(
+      ctrl.syncModalMount(),
+      false,
+      '普通 [role="dialog"] 归档提示与确认框绝不可误挂设置页'
+    );
     assert.equal(toastHdr.children.length, 1, '归档 Toast 标题行严禁被注入按钮');
     assert.equal(confirmAct.children.length, 2, '确认弹窗按钮栏严禁被注入按钮');
 
     const realModal = mkEl('div');
     realModal.className = 'settings-modal-container';
     realModal.setAttribute('role', 'dialog');
-    const split = mkEl('div'); split.className = 'relative flex w-full h-full';
-    const sb = mkEl('aside'); sb.setAttribute('data-testid', 'settings-sidebar');
+    const split = mkEl('div');
+    split.className = 'relative flex w-full h-full';
+    const sb = mkEl('aside');
+    sb.setAttribute('data-testid', 'settings-sidebar');
     const grp = mkEl('div');
-    const bGen = mkEl('button'); bGen.id = 'settings-nav-item-General'; bGen.setAttribute('aria-selected', 'true'); bGen.textContent = 'General';
-    const bBrw = mkEl('button'); bBrw.id = 'settings-nav-item-Browser'; bBrw.setAttribute('aria-selected', 'false'); bBrw.textContent = 'Browser';
-    grp.appendChild(bGen); grp.appendChild(bBrw);
+    const bGen = mkEl('button');
+    bGen.id = 'settings-nav-item-General';
+    bGen.setAttribute('aria-selected', 'true');
+    bGen.textContent = 'General';
+    const bBrw = mkEl('button');
+    bBrw.id = 'settings-nav-item-Browser';
+    bBrw.setAttribute('aria-selected', 'false');
+    bBrw.textContent = 'Browser';
+    grp.appendChild(bGen);
+    grp.appendChild(bBrw);
     sb.appendChild(grp);
-    const rp = mkEl('section'); rp.setAttribute('data-settings-content-pane', 'true');
-    const nativePane = mkEl('div'); nativePane.textContent = 'General body';
+    const rp = mkEl('section');
+    rp.setAttribute('data-settings-content-pane', 'true');
+    const nativePane = mkEl('div');
+    nativePane.textContent = 'General body';
     rp.appendChild(nativePane);
-    split.appendChild(sb); split.appendChild(rp);
+    split.appendChild(sb);
+    split.appendChild(rp);
     realModal.appendChild(split);
     body.appendChild(realModal);
 
     assert.equal(ctrl.syncModalMount(), true, '真实 Settings 弹窗必须单次同步成功挂载');
-    for (const navId of ['ag-cm-host-settings-nav', 'ag-cm-host-settings-accounts-nav', 'ag-cm-host-settings-models-nav']) {
+    for (const navId of [
+      'ag-cm-host-settings-nav',
+      'ag-cm-host-settings-accounts-nav',
+      'ag-cm-host-settings-models-nav'
+    ]) {
       const nBtn = doc.getElementById(navId);
       assert.ok(nBtn, `必须挂载 ${navId}`);
       const navHtml = String(nBtn.innerHTML || '');
-      assert.match(navHtml, /<svg[^>]*class="ag-hs-nav-icon\b[^>]*width="16"[^>]*height="16"[^>]*fill="none"[^>]*stroke="currentColor"/i, `${navId} 必须包含 16x16 单色 currentColor 简笔画 SVG 图标`);
-      assert.doesNotMatch(navHtml, /stroke="(?:#fff|white|#ffffff)"/i, `${navId} 图标严禁硬编码亮白色`);
+      assert.match(
+        navHtml,
+        /<svg[^>]*class="ag-hs-nav-icon\b[^>]*width="16"[^>]*height="16"[^>]*fill="none"[^>]*stroke="currentColor"/i,
+        `${navId} 必须包含 16x16 单色 currentColor 简笔画 SVG 图标`
+      );
+      assert.doesNotMatch(
+        navHtml,
+        /stroke="(?:#fff|white|#ffffff)"/i,
+        `${navId} 图标严禁硬编码亮白色`
+      );
       if (navId === 'ag-cm-host-settings-nav') {
-        assert.match(navHtml, /ag-hs-nav-icon-brand/, 'Context Viewer 导航项必须佩戴专属双叠卡品牌简笔画 Logo');
+        assert.match(
+          navHtml,
+          /ag-hs-nav-icon-brand/,
+          'Context Viewer 导航项必须佩戴专属双叠卡品牌简笔画 Logo'
+        );
       }
       assert.equal(nBtn.style.fontWeight, '400', `${navId} 字重必须与未选中官方 Browser 一致`);
       assert.equal(nBtn.style.paddingLeft, '8px', `${navId} 左内边距必须与官方项一致`);
@@ -3115,22 +4784,47 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
     let mockSelectedText = '';
     const container = mkEl('section');
     container.id = 'ag-ns-root';
-    container.ownerDocument = { defaultView: { getSelection: () => ({ toString: () => mockSelectedText }) } };
+    container.ownerDocument = {
+      defaultView: { getSelection: () => ({ toString: () => mockSelectedText }) }
+    };
 
     const row = mkEl('div');
     row.className = 'ag-ns-row is-switch-row';
-    const textWrap = mkEl('div'); textWrap.className = 'ag-ns-row-text';
-    const titleEl = mkEl('div'); titleEl.id = 'ag-ns-title-radialTopbar'; titleEl.className = 'ag-ns-row-title'; titleEl.textContent = '顶栏径向展开';
-    const descEl = mkEl('div'); descEl.id = 'ag-ns-radialTopbar-desc'; descEl.className = 'ag-ns-row-desc'; descEl.textContent = '点击顶栏展开';
-    textWrap.appendChild(titleEl); textWrap.appendChild(descEl);
-    const ctl = mkEl('div'); ctl.className = 'ag-ns-control';
-    const wrap = mkEl('div'); wrap.className = 'ag-ns-switch-wrap';
-    const stEl = mkEl('span'); stEl.id = 'ag-ns-status-radialTopbar'; stEl.className = 'ag-ns-switch-state'; stEl.setAttribute('data-ag-ns-sw-status', 'radialTopbar');
-    const sw = mkEl('button'); sw.id = 'ag-ns-sw-radialTopbar'; sw.className = 'ag-ns-switch'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', 'false'); sw.setAttribute('data-ag-ns-switch', 'radialTopbar');
-    wrap.appendChild(stEl); wrap.appendChild(sw); ctl.appendChild(wrap);
-    row.appendChild(textWrap); row.appendChild(ctl);
+    const textWrap = mkEl('div');
+    textWrap.className = 'ag-ns-row-text';
+    const titleEl = mkEl('div');
+    titleEl.id = 'ag-ns-title-radialTopbar';
+    titleEl.className = 'ag-ns-row-title';
+    titleEl.textContent = '顶栏径向展开';
+    const descEl = mkEl('div');
+    descEl.id = 'ag-ns-radialTopbar-desc';
+    descEl.className = 'ag-ns-row-desc';
+    descEl.textContent = '点击顶栏展开';
+    textWrap.appendChild(titleEl);
+    textWrap.appendChild(descEl);
+    const ctl = mkEl('div');
+    ctl.className = 'ag-ns-control';
+    const wrap = mkEl('div');
+    wrap.className = 'ag-ns-switch-wrap';
+    const stEl = mkEl('span');
+    stEl.id = 'ag-ns-status-radialTopbar';
+    stEl.className = 'ag-ns-switch-state';
+    stEl.setAttribute('data-ag-ns-sw-status', 'radialTopbar');
+    const sw = mkEl('button');
+    sw.id = 'ag-ns-sw-radialTopbar';
+    sw.className = 'ag-ns-switch';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', 'false');
+    sw.setAttribute('data-ag-ns-switch', 'radialTopbar');
+    wrap.appendChild(stEl);
+    wrap.appendChild(sw);
+    ctl.appendChild(wrap);
+    row.appendChild(textWrap);
+    row.appendChild(ctl);
     container.appendChild(row);
-    const root = { getElementById: (id) => (id === 'ag-ns-root' ? container : container.querySelector(`#${id}`)) };
+    const root = {
+      getElementById: (id) => (id === 'ag-ns-root' ? container : container.querySelector(`#${id}`))
+    };
 
     const changes = [];
     contextSettingsUi.initContextSettingsUI(root, { onChange: (k, v) => changes.push([k, v]) });
@@ -3154,7 +4848,11 @@ test('nav-settings-ux 运行时行为闭环：左栏上下文洞察全页与互�
       status: { radialTopbarDisabledHint: '顶栏入口已隐藏', switchFeedback: {} }
     });
     assert.equal(sw.disabled, true);
-    assert.equal(sw.getAttribute('aria-checked'), 'true', '隐藏入口不得擦除用户已保存的径向展开偏好');
+    assert.equal(
+      sw.getAttribute('aria-checked'),
+      'true',
+      '隐藏入口不得擦除用户已保存的径向展开偏好'
+    );
     assert.equal(stEl.textContent, '顶栏入口已隐藏');
     assert.match(sw.getAttribute('aria-describedby') || '', /ag-ns-status-radialTopbar/);
 
@@ -3174,17 +4872,32 @@ const otherCompactSessionId = '00000000-0000-4000-8000-000000003258';
 function pendingCompactHistory(cp, completedAtMs) {
   const taskKey = `${compactSessionId}:${cp}`;
   return {
-    cascadeId: compactSessionId, taskKey, settledTaskKey: taskKey, source: 'plugin_manual',
-    phase: 'completed', terminalConfirmedBy: 'checkpoint_evidence',
-    startedAtMs: completedAtMs - 50000, completedAtMs, updatedAtMs: completedAtMs,
-    checkpointIndexBefore: cp - 100, checkpointIndexAfter: cp, settledCheckpointIndex: cp,
-    beforeTokens: 463885, afterTokens: null, releasedTokens: null, releasedPct: null, budget: 512000
+    cascadeId: compactSessionId,
+    taskKey,
+    settledTaskKey: taskKey,
+    source: 'plugin_manual',
+    phase: 'completed',
+    terminalConfirmedBy: 'checkpoint_evidence',
+    startedAtMs: completedAtMs - 50000,
+    completedAtMs,
+    updatedAtMs: completedAtMs,
+    checkpointIndexBefore: cp - 100,
+    checkpointIndexAfter: cp,
+    settledCheckpointIndex: cp,
+    beforeTokens: 463885,
+    afterTokens: null,
+    releasedTokens: null,
+    releasedPct: null,
+    budget: 512000
   };
 }
 
 function compactGenerator(stepIndex, inputTokens, outputTokens, status = 'final') {
   return {
-    callId: `call-${stepIndex}`, stepIndices: [stepIndex], status, isStreaming: status === 'streaming',
+    callId: `call-${stepIndex}`,
+    stepIndices: [stepIndex],
+    status,
+    isStreaming: status === 'streaming',
     chatModel: { model: 'test', usage: { inputTokens, outputTokens } }
   };
 }
@@ -3193,7 +4906,10 @@ function createCompactHarness(t, history = [pendingCompactHistory(200, Date.now(
   const cid = compactSessionId;
   const h = createBatch03Harness({
     pathname: `/c/${cid}`,
-    localStorage: { ag_show_turn_footer_stats: 'true', ag_cm_compaction_history_v1: JSON.stringify({ [cid]: history }) }
+    localStorage: {
+      ag_show_turn_footer_stats: 'true',
+      ag_cm_compaction_history_v1: JSON.stringify({ [cid]: history })
+    }
   });
   t.after(() => h.dispose());
   const records = () => h.api.getCompactionHistoryForTest(cid);
@@ -3202,14 +4918,19 @@ function createCompactHarness(t, history = [pendingCompactHistory(200, Date.now(
     conversation: cid,
     session: { lastCheckpointIndex: 200, inProgressCheckpointIndex: -1 },
     latest: {
-      compacted: true, actual: null, postCompactEstimate: 5724,
-      postCompactSource: 'local_post_checkpoint_midpoint', checkpointIndex: 200, budget: 512000
+      compacted: true,
+      actual: null,
+      postCompactEstimate: 5724,
+      postCompactSource: 'local_post_checkpoint_midpoint',
+      checkpointIndex: 200,
+      budget: 512000
     }
   };
-  const poll = async rows => {
-    h.sandbox.fetch = async url => ({
+  const poll = async (rows) => {
+    h.sandbox.fetch = async (url) => ({
       ok: true,
-      json: async () => url.includes('GetCascadeTrajectoryGeneratorMetadata') ? { generatorMetadata: rows } : {}
+      json: async () =>
+        url.includes('GetCascadeTrajectoryGeneratorMetadata') ? { generatorMetadata: rows } : {}
     });
     await h.api.requestPollForTest();
     assert.equal(h.api.snapshot().requestError, '');
@@ -3218,7 +4939,15 @@ function createCompactHarness(t, history = [pendingCompactHistory(200, Date.now(
 }
 
 function compactCall(cid, stepIndex, inputTokens, outputTokens, cacheReadTokens = 0) {
-  return { cascadeId: cid, callId: `call-${stepIndex}`, status: 'final', stepIndex, inputTokens, cacheReadTokens, outputTokens };
+  return {
+    cascadeId: cid,
+    callId: `call-${stepIndex}`,
+    status: 'final',
+    stepIndex,
+    inputTokens,
+    cacheReadTokens,
+    outputTokens
+  };
 }
 
 function mountCompactFooter(h, timestamp) {
@@ -3233,7 +4962,7 @@ function mountCompactFooter(h, timestamp) {
   toolbar.appendChild(h.makeEl('div'));
   wrap.appendChild(toolbar);
   h.body.appendChild(wrap);
-  h.sandbox.document.querySelectorAll = sel => {
+  h.sandbox.document.querySelectorAll = (sel) => {
     if (sel.includes('cascade-system-message-toolbar')) return [toolbar];
     if (sel.includes('.ag-cm-turn-footer')) return wrap.querySelectorAll('.ag-cm-turn-footer');
     return [];
@@ -3253,13 +4982,27 @@ test('压缩派发: 虚高宿主估算待同步，首笔实测回填后冻结', 
   const h = createCompactHarness(t, []);
   const { api, cid, latest } = h;
   const startTs = Date.now() - 52000;
-  api.updateCompactionProgressForTest(cid, {
-    isNewTask: true, taskKey: `${cid}:${startTs}`, source: 'plugin_manual', phase: 'compacting',
-    startedAtMs: startTs, beforeTokens: 463885, budget: 512000, checkpointIndexBefore: 10614
-  }, '压缩上下文中');
+  api.updateCompactionProgressForTest(
+    cid,
+    {
+      isNewTask: true,
+      taskKey: `${cid}:${startTs}`,
+      source: 'plugin_manual',
+      phase: 'compacting',
+      startedAtMs: startTs,
+      beforeTokens: 463885,
+      budget: 512000,
+      checkpointIndexBefore: 10614
+    },
+    '压缩上下文中'
+  );
   const settled = api.reconcileCompactionCompletionForTest(cid, {
-    scannedCpIdx: 10844, inProgressCpIdx: -1, afterTokens: 495833,
-    budget: 512000, latestCompacted: true, skipRender: true
+    scannedCpIdx: 10844,
+    inProgressCpIdx: -1,
+    afterTokens: 495833,
+    budget: 512000,
+    latestCompacted: true,
+    skipRender: true
   });
   assert.equal(settled, true);
   const pending = api.buildCompactionProgressSnapshotForTest();
@@ -3276,10 +5019,15 @@ test('压缩派发: 虚高宿主估算待同步，首笔实测回填后冻结', 
   const before = compactCall(cid, 10840, 2324, 1539, 460022);
   const first = compactCall(cid, 10848, 63473, 2376, 35462);
   const later = compactCall(cid, 10854, 40869, 551, 84529);
-  const enrich = calls => api.enrichCompletedCompactionMetricsForTest(cid, { calls, budget: 512000, skipRender: true });
+  const enrich = (calls) =>
+    api.enrichCompletedCompactionMetricsForTest(cid, { calls, budget: 512000, skipRender: true });
   assert.equal(enrich([compactCall(cid, 10919, 388542, 5713)]), false, '冷加载晚轮缺少边界');
   assert.equal(latest().afterTokens, null);
-  assert.equal(enrich([compactCall(cid, null, 300000, 1), later]), false, '缺失的步号不能当作第 0 步');
+  assert.equal(
+    enrich([compactCall(cid, null, 300000, 1), later]),
+    false,
+    '缺失的步号不能当作第 0 步'
+  );
   assert.equal(enrich([before, first, later]), true);
   assert.equal(latest().afterTokens, 101311);
   assert.equal(latest().afterTokensSource, 'actual');
@@ -3292,15 +5040,24 @@ test('压缩派发: 虚高宿主估算待同步，首笔实测回填后冻结', 
 
 test('压缩派发: 旧版历史的虚高读数在得到实测前显示待同步，校准后更新尾标', (t) => {
   const completedAt = Date.now() - 3000;
-  const h = createCompactHarness(t, [{
-    ...pendingCompactHistory(10844, completedAt),
-    checkpointIndexBefore: 10614, afterTokens: 495833, releasedTokens: 0, releasedPct: 0, progressPct: 100
-  }]);
+  const h = createCompactHarness(t, [
+    {
+      ...pendingCompactHistory(10844, completedAt),
+      checkpointIndexBefore: 10614,
+      afterTokens: 495833,
+      releasedTokens: 0,
+      releasedPct: 0,
+      progressPct: 100
+    }
+  ]);
   const { api, cid, latest } = h;
   const footer = mountCompactFooter(h, completedAt);
   assert.match(footer(), /待同步|pending/i);
   const healed = api.enrichCompletedCompactionMetricsForTest(cid, {
-    calls: [compactCall(cid, 10840, 2324, 1539, 460022), compactCall(cid, 10848, 63473, 2376, 35462)],
+    calls: [
+      compactCall(cid, 10840, 2324, 1539, 460022),
+      compactCall(cid, 10848, 63473, 2376, 35462)
+    ],
     budget: 512000
   });
   assert.equal(healed, true);
@@ -3314,44 +5071,74 @@ test('压缩派发: 旧版历史的虚高读数在得到实测前显示待同步
 test('压缩派发: 刷新后按真实时间线回填连续压缩，首轮超过 32 步也可核对', (t) => {
   const now = Date.now();
   const { api, cid, records } = createCompactHarness(t, [
-    pendingCompactHistory(200, now - 100000), pendingCompactHistory(300, now - 10000)
+    pendingCompactHistory(200, now - 100000),
+    pendingCompactHistory(300, now - 10000)
   ]);
-  const timeline = core.groupSessionCallsByTurns([], [
-    compactCall(cid, 196, 462346, 1539),
-    compactCall(cid, 240, 98935, 2376),
-    compactCall(cid, 296, 462346, 1539),
-    compactCall(cid, 304, 93000, 427)
-  ], { cascadeId: cid });
-  timeline.contextChangeEvents = [{ type: 'compaction', checkpointIndex: 200 }, { type: 'compaction', checkpointIndex: 300 }];
+  const timeline = core.groupSessionCallsByTurns(
+    [],
+    [
+      compactCall(cid, 196, 462346, 1539),
+      compactCall(cid, 240, 98935, 2376),
+      compactCall(cid, 296, 462346, 1539),
+      compactCall(cid, 304, 93000, 427)
+    ],
+    { cascadeId: cid }
+  );
+  timeline.contextChangeEvents = [
+    { type: 'compaction', checkpointIndex: 200 },
+    { type: 'compaction', checkpointIndex: 300 }
+  ];
   api.setSessionTimelineForTest(timeline);
   api.enrichCompletedCompactionMetricsForTest(cid, { skipRender: true });
-  assert.deepEqual(Array.from(records(), r => [r.checkpointIndexAfter, r.afterTokens, r.completedAtMs]), [
-    [200, 101311, now - 100000], [300, 93427, now - 10000]
-  ]);
+  assert.deepEqual(
+    Array.from(records(), (r) => [r.checkpointIndexAfter, r.afterTokens, r.completedAtMs]),
+    [
+      [200, 101311, now - 100000],
+      [300, 93427, now - 10000]
+    ]
+  );
 });
 
 test('压缩派发: 旧尾标匹配时间最接近的压缩记录', (t) => {
   const then = Date.now() - 100000;
   const h = createCompactHarness(t, [
     { ...pendingCompactHistory(10844, then), afterTokensSource: 'actual', afterTokens: 101311 },
-    { ...pendingCompactHistory(10944, then + 90000), afterTokensSource: 'actual', afterTokens: 300000 }
+    {
+      ...pendingCompactHistory(10944, then + 90000),
+      afterTokensSource: 'actual',
+      afterTokens: 300000
+    }
   ]);
   const render = mountCompactFooter(h, then);
   assert.match(render(), /待同步|pending/i);
-  h.api.setSessionTimelineForTest({ cascadeId: h.cid, turns: [{
-    isCompactionTurn: true, turnIndex: 1, stepIndex: 10840, timestamp: then,
-    calls: [{ ...compactCall(h.cid, 10840, 462346, 1539), timestamp: then }]
-  }] });
+  h.api.setSessionTimelineForTest({
+    cascadeId: h.cid,
+    turns: [
+      {
+        isCompactionTurn: true,
+        turnIndex: 1,
+        stepIndex: 10840,
+        timestamp: then,
+        calls: [{ ...compactCall(h.cid, 10840, 462346, 1539), timestamp: then }]
+      }
+    ]
+  });
   assert.match(render(), /78\.2%/);
 });
 
 test('压缩派发: 扫描及时间线中的额外检查点也能阻止跨压缩借账', (t) => {
   for (const useScan of [false, true]) {
     const { api, cid, latest } = createCompactHarness(t);
-    const timeline = core.groupSessionCallsByTurns([], [
-      compactCall(cid, 196, 462346, 1539), compactCall(cid, 224, 98935, 2376)
-    ], { cascadeId: cid });
-    if (useScan) api.setComposerStateForTest({ route: cid, scan: { conversation: cid, session: { lastCheckpointIndex: 220 } } });
+    const timeline = core.groupSessionCallsByTurns(
+      [],
+      [compactCall(cid, 196, 462346, 1539), compactCall(cid, 224, 98935, 2376)],
+      { cascadeId: cid }
+    );
+    if (useScan)
+      api.setComposerStateForTest({
+        route: cid,
+        scan: { conversation: cid, session: { lastCheckpointIndex: 220 } }
+      });
     else timeline.contextChangeEvents = [{ type: 'compaction', checkpointIndex: 220 }];
     api.setSessionTimelineForTest(timeline);
     api.enrichCompletedCompactionMetricsForTest(cid, { skipRender: true });
@@ -3362,19 +5149,26 @@ test('压缩派发: 扫描及时间线中的额外检查点也能阻止跨压缩
 test('压缩派发: 同一会话后一次压缩的首轮不能借给前一条缺账记录', (t) => {
   const now = Date.now();
   const { api, cid, records } = createCompactHarness(t, [
-    pendingCompactHistory(200, now - 100000), pendingCompactHistory(300, now - 10000)
+    pendingCompactHistory(200, now - 100000),
+    pendingCompactHistory(300, now - 10000)
   ]);
-  const timeline = core.groupSessionCallsByTurns([], [
-    compactCall(cid, 196, 462346, 1539), compactCall(cid, 304, 93000, 427)
-  ], { cascadeId: cid });
+  const timeline = core.groupSessionCallsByTurns(
+    [],
+    [compactCall(cid, 196, 462346, 1539), compactCall(cid, 304, 93000, 427)],
+    { cascadeId: cid }
+  );
   api.setSessionTimelineForTest(timeline);
   api.enrichCompletedCompactionMetricsForTest(cid, { skipRender: true });
-  assert.deepEqual(Array.from(records(), r => r.afterTokens), [null, 93427]);
+  assert.deepEqual(
+    Array.from(records(), (r) => r.afterTokens),
+    [null, 93427]
+  );
 });
 
 test('压缩派发: 稀疏调用池只能使用本会话边界后的近邻账单', (t) => {
   const { api, cid, latest } = createCompactHarness(t);
-  const enrich = calls => api.enrichCompletedCompactionMetricsForTest(cid, { calls, skipRender: true });
+  const enrich = (calls) =>
+    api.enrichCompletedCompactionMetricsForTest(cid, { calls, skipRender: true });
   const before = compactCall(cid, 196, 462346, 1539);
   const near = compactCall(cid, 232, 98935, 2376);
   assert.equal(enrich([before, compactCall(cid, 233, 120000, 11)]), false);
@@ -3393,7 +5187,8 @@ test('压缩派发: 稀疏轮询已知生成器基线时不跨索引缺口，零
     const first = { ...compactCall(cid, 204, 98935, 2376), generatorIndex: baseline };
     const late = { ...compactCall(cid, 210, 130000, 1), generatorIndex: baseline + 2 };
     const before = { ...compactCall(cid, 196, 462346, 1539), generatorIndex: baseline - 1 };
-    const enrich = calls => api.enrichCompletedCompactionMetricsForTest(cid, { calls, skipRender: true });
+    const enrich = (calls) =>
+      api.enrichCompletedCompactionMetricsForTest(cid, { calls, skipRender: true });
     assert.equal(enrich([before, late]), false);
     assert.equal(enrich([first, late]), true);
     assert.equal(latest().afterTokens, 101311);
@@ -3416,9 +5211,18 @@ test('压缩派发: 真实时间线使用重试后的账单，包含读写缓存
   const retry = compactGenerator(204, 500, 30);
   retry.chatModel.retryInfos = [
     { error: 'request failed' },
-    { usage: { inputTokens: 1000, cacheCreationInputTokens: 200, cacheReadTokens: 300, outputTokens: 4 } }
+    {
+      usage: {
+        inputTokens: 1000,
+        cacheCreationInputTokens: 200,
+        cacheReadTokens: 300,
+        outputTokens: 4
+      }
+    }
   ];
-  const calls = [compactGenerator(196, 462346, 1539), retry].map(row => core.parseGeneratorCall(row, cid));
+  const calls = [compactGenerator(196, 462346, 1539), retry].map((row) =>
+    core.parseGeneratorCall(row, cid)
+  );
   api.setSessionTimelineForTest(core.groupSessionCallsByTurns([], calls, { cascadeId: cid }));
   api.enrichCompletedCompactionMetricsForTest(cid, { skipRender: true });
   assert.equal(latest().afterTokens, 1504);
@@ -3428,14 +5232,19 @@ test('压缩派发: 真实时间线使用重试后的账单，包含读写缓存
 test('压缩派发: 无基线时不显示释放率，实测未减少时显示零释放', (t) => {
   for (const beforeTokens of [null, 50]) {
     const completedAt = Date.now() - 1000;
-    const h = createCompactHarness(t, [{ ...pendingCompactHistory(10844, completedAt), beforeTokens }]);
+    const h = createCompactHarness(t, [
+      { ...pendingCompactHistory(10844, completedAt), beforeTokens }
+    ]);
     const footer = mountCompactFooter(h, completedAt);
     h.api.enrichCompletedCompactionMetricsForTest(h.cid, {
       calls: [compactCall(h.cid, 10840, 49, 1), compactCall(h.cid, 10848, 91, 2)]
     });
     assert.equal(h.latest().afterTokens, 93);
     assert.equal(h.latest().releasedPct, beforeTokens === null ? null : 0);
-    assert.match(footer(), beforeTokens === null ? /待同步|pending/i : /(?:已释放|released) 0 · 0\.0%/i);
+    assert.match(
+      footer(),
+      beforeTokens === null ? /待同步|pending/i : /(?:已释放|released) 0 · 0\.0%/i
+    );
   }
 });
 
@@ -3451,7 +5260,9 @@ test('压缩派发: 轮询首包与部分输出不能锁定实测，final 才落
     assert.notEqual(latest().afterTokensSource, 'actual');
   }
   await poll([before, compactGenerator(204, 98935, 2376)]);
-  const persisted = JSON.parse(sandbox.localStorage.getItem('ag_cm_compaction_history_v1'))[cid].at(-1);
+  const persisted = JSON.parse(sandbox.localStorage.getItem('ag_cm_compaction_history_v1'))[cid].at(
+    -1
+  );
   assert.equal(persisted.phase, 'completed');
   assert.equal(persisted.afterTokensSource, 'actual');
   assert.equal(persisted.afterTokens, 101311);
@@ -3466,8 +5277,10 @@ test('压缩派发: 时间线可补全轮询尚未结束的同一笔调用，不
   const before = compactCall(cid, 196, 462346, 1539);
   const first = compactCall(cid, 204, 98935, 2376);
   api.setSessionCallsForTest([before, { ...first, status: 'streaming', outputTokens: 0 }]);
-  const sync = call => {
-    api.setSessionTimelineForTest(core.groupSessionCallsByTurns([], [before, call], { cascadeId: cid }));
+  const sync = (call) => {
+    api.setSessionTimelineForTest(
+      core.groupSessionCallsByTurns([], [before, call], { cascadeId: cid })
+    );
     api.enrichCompletedCompactionMetricsForTest(cid, { skipRender: true });
   };
   sync({ ...first, callId: 'other', outputTokens: 501 });
@@ -3487,7 +5300,8 @@ test('压缩派发: 同批轮询只把首条成功实测入账，顶栏仍取最
     failed,
     { ...compactGenerator(203, 9000, 10), outcomeStatus: 'network' },
     { ...compactGenerator(203, 9000, 10), cascadeId: otherCompactSessionId },
-    compactGenerator(204, 98935, 2376), compactGenerator(210, 170000, 500),
+    compactGenerator(204, 98935, 2376),
+    compactGenerator(210, 170000, 500),
     { ...compactGenerator(211, 8000, 20), cascadeId: otherCompactSessionId }
   ]);
   assert.equal(api.snapshot().latest.actual, 170500);
@@ -3496,15 +5310,26 @@ test('压缩派发: 同批轮询只把首条成功实测入账，顶栏仍取最
 
 test('压缩派发: 首次压缩期间刷新，回来时首轮已结束，区分确知无检查点与未知', async (t) => {
   for (const baseline of [-1, null]) {
-    const { api, latest, sandbox, scanData, poll } = createCompactHarness(t, [{
-      ...pendingCompactHistory(200, Date.now() - 10000), phase: 'compacting',
-      checkpointIndexBefore: baseline, checkpointIndexAfter: null, settledCheckpointIndex: null,
-      completedAtMs: null, settledTaskKey: null
-    }]);
-    sandbox.window.contextMeterAPI.scan = async () => ({ ok: true, data: {
-      ...scanData, session: { ...scanData.session, lastModelStepAt: 204 },
-      latest: { actual: 101311, compacted: false }, scannedAt: Date.now() + 1000
-    } });
+    const { api, latest, sandbox, scanData, poll } = createCompactHarness(t, [
+      {
+        ...pendingCompactHistory(200, Date.now() - 10000),
+        phase: 'compacting',
+        checkpointIndexBefore: baseline,
+        checkpointIndexAfter: null,
+        settledCheckpointIndex: null,
+        completedAtMs: null,
+        settledTaskKey: null
+      }
+    ]);
+    sandbox.window.contextMeterAPI.scan = async () => ({
+      ok: true,
+      data: {
+        ...scanData,
+        session: { ...scanData.session, lastModelStepAt: 204 },
+        latest: { actual: 101311, compacted: false },
+        scannedAt: Date.now() + 1000
+      }
+    });
     await api.scanForTest();
     await poll([compactGenerator(196, 462346, 1539), compactGenerator(204, 98935, 2376)]);
     assert.equal(latest().afterTokens, baseline === -1 ? 101311 : null);
@@ -3515,16 +5340,29 @@ test('压缩派发: 压缩中刷新后沿用同一任务和压缩前基线', asy
   const active = createCompactHarness(t, []);
   const startedAtMs = Date.now() - 5000;
   active.api.updateCompactionProgressForTest(active.cid, {
-    taskKey: 'reload', phase: 'compacting', isNewTask: true, source: 'plugin_manual',
-    startedAtMs, beforeTokens: 463885, baselineGeneratorCount: 1, checkpointIndexBefore: 100
+    taskKey: 'reload',
+    phase: 'compacting',
+    isNewTask: true,
+    source: 'plugin_manual',
+    startedAtMs,
+    beforeTokens: 463885,
+    baselineGeneratorCount: 1,
+    checkpointIndexBefore: 100
   });
   const stored = JSON.parse(active.sandbox.localStorage.getItem('ag_cm_compaction_history_v1'));
-  const { api, records, latest, scanData, sandbox, poll } = createCompactHarness(t, stored[active.cid]);
+  const { api, records, latest, scanData, sandbox, poll } = createCompactHarness(
+    t,
+    stored[active.cid]
+  );
   const inProgress = {
-    conversation: active.cid, session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: 200 }
+    conversation: active.cid,
+    session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: 200 }
   };
   for (const data of [inProgress, scanData]) {
-    sandbox.window.contextMeterAPI.scan = async () => ({ ok: true, data: { ...data, scannedAt: Date.now() + 1000 } });
+    sandbox.window.contextMeterAPI.scan = async () => ({
+      ok: true,
+      data: { ...data, scannedAt: Date.now() + 1000 }
+    });
     await api.scanForTest();
     assert.equal(api.snapshot().scanError, '');
     assert.equal(records().length, 1);
@@ -3544,19 +5382,33 @@ for (const wsFirst of [false, true]) {
     const before = compactGenerator(196, 462346, 1539);
     const previous = [compactGenerator(99, 40000, 20), compactGenerator(104, 100000, 20), before];
     api.setComposerStateForTest({
-      route: cid, latest: { actual: 463885, model: 'test', budget: 512000 },
-      scan: { conversation: cid, session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 } },
-      sessionCalls: wsFirst ? previous.map(r => core.parseGeneratorCall(r, cid)) : []
+      route: cid,
+      latest: { actual: 463885, model: 'test', budget: 512000 },
+      scan: {
+        conversation: cid,
+        session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 }
+      },
+      sessionCalls: wsFirst ? previous.map((r) => core.parseGeneratorCall(r, cid)) : []
     });
     api.beginCompactingTransitionForTest();
-    const sendWs = () => api.simulateHostWsMessageForTest({
-      payload: { update: { conversationId: cid, contextWindowUsage: {
-        estimatedTokensUsed: 495833, maxContextTokens: 512000, lastStepIndex: 202, estimatedAfterCompaction: true
-      } } }
-    });
+    const sendWs = () =>
+      api.simulateHostWsMessageForTest({
+        payload: {
+          update: {
+            conversationId: cid,
+            contextWindowUsage: {
+              estimatedTokensUsed: 495833,
+              maxContextTokens: 512000,
+              lastStepIndex: 202,
+              estimatedAfterCompaction: true
+            }
+          }
+        }
+      });
     if (wsFirst) sendWs();
     sandbox.window.contextMeterAPI.scan = async () => ({
-      ok: true, data: { ...scanData, scannedAt: Date.now() + 1000 }
+      ok: true,
+      data: { ...scanData, scannedAt: Date.now() + 1000 }
     });
     await api.scanForTest();
     assert.equal(api.snapshot().scanError, '');
@@ -3594,8 +5446,9 @@ test('压缩派发: 已知生成器基线期间夹杂子代理或非本会话行
 test('压缩派发: 基线未知且 WS 先结案时，迟到的压缩前旧扫描不得把旧检查点写成新边界', async (t) => {
   const { api, cid, latest, poll, scanData, sandbox } = createCompactHarness(t, []);
   const before = compactGenerator(196, 462346, 1539);
-  const oldCalls = [compactGenerator(99, 40000, 20), compactGenerator(104, 100000, 20), before]
-    .map(r => core.parseGeneratorCall(r, cid));
+  const oldCalls = [compactGenerator(99, 40000, 20), compactGenerator(104, 100000, 20), before].map(
+    (r) => core.parseGeneratorCall(r, cid)
+  );
   api.setComposerStateForTest({
     route: cid,
     latest: { actual: 463885, model: 'test', budget: 512000 },
@@ -3606,9 +5459,17 @@ test('压缩派发: 基线未知且 WS 先结案时，迟到的压缩前旧扫�
   assert.equal(latest().checkpointIndexBefore, null);
 
   api.simulateHostWsMessageForTest({
-    payload: { update: { conversationId: cid, contextWindowUsage: {
-      estimatedTokensUsed: 495833, maxContextTokens: 512000, lastStepIndex: 202, estimatedAfterCompaction: true
-    } } }
+    payload: {
+      update: {
+        conversationId: cid,
+        contextWindowUsage: {
+          estimatedTokensUsed: 495833,
+          maxContextTokens: 512000,
+          lastStepIndex: 202,
+          estimatedAfterCompaction: true
+        }
+      }
+    }
   });
   assert.equal(latest().phase, 'completed');
   assert.equal(latest().checkpointPending, true);
@@ -3645,15 +5506,29 @@ for (const wsFirst of [false, true]) {
       api.setComposerStateForTest({
         route: cid,
         latest: { actual: 463885, model: 'test', budget: 512000 },
-        scan: { conversation: cid, session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 } }
+        scan: {
+          conversation: cid,
+          session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 }
+        }
       });
       api.beginCompactingTransitionForTest();
-      sandbox.window.contextMeterAPI.scan = async () => ({ ok: true, data: { ...scanData, scannedAt: Date.now() + 1000 } });
+      sandbox.window.contextMeterAPI.scan = async () => ({
+        ok: true,
+        data: { ...scanData, scannedAt: Date.now() + 1000 }
+      });
       await api.scanForTest();
       api.simulateHostWsMessageForTest({
-        payload: { update: { conversationId: cid, contextWindowUsage: {
-          estimatedTokensUsed: 495833, maxContextTokens: 512000, lastStepIndex: 202, estimatedAfterCompaction: true
-        } } }
+        payload: {
+          update: {
+            conversationId: cid,
+            contextWindowUsage: {
+              estimatedTokensUsed: 495833,
+              maxContextTokens: 512000,
+              lastStepIndex: 202,
+              estimatedAfterCompaction: true
+            }
+          }
+        }
       });
       assert.equal(api.snapshot().latest.hostEstimateRejected, true);
       assert.ok(api.snapshot().latest.postCompactEstimate < 463885);
@@ -3663,16 +5538,31 @@ for (const wsFirst of [false, true]) {
     api.setComposerStateForTest({
       route: cid,
       latest: { actual: 463885, model: 'test', budget: 512000 },
-      scan: { conversation: cid, session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 } }
+      scan: {
+        conversation: cid,
+        session: { lastCheckpointIndex: 100, inProgressCheckpointIndex: -1 }
+      }
     });
     api.beginCompactingTransitionForTest();
-    const sendPlausibleWs = () => api.simulateHostWsMessageForTest({
-      payload: { update: { conversationId: cid, contextWindowUsage: {
-        estimatedTokensUsed: 42570, maxContextTokens: 512000, lastStepIndex: 202, estimatedAfterCompaction: true
-      } } }
-    });
+    const sendPlausibleWs = () =>
+      api.simulateHostWsMessageForTest({
+        payload: {
+          update: {
+            conversationId: cid,
+            contextWindowUsage: {
+              estimatedTokensUsed: 42570,
+              maxContextTokens: 512000,
+              lastStepIndex: 202,
+              estimatedAfterCompaction: true
+            }
+          }
+        }
+      });
     if (wsFirst) sendPlausibleWs();
-    sandbox.window.contextMeterAPI.scan = async () => ({ ok: true, data: { ...scanData, scannedAt: Date.now() + 1000 } });
+    sandbox.window.contextMeterAPI.scan = async () => ({
+      ok: true,
+      data: { ...scanData, scannedAt: Date.now() + 1000 }
+    });
     await api.scanForTest();
     if (!wsFirst) sendPlausibleWs();
     assert.equal(latest().phase, 'completed');

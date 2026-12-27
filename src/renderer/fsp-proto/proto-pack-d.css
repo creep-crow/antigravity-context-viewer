@@ -2254,7 +2254,6 @@
   #fsp-card-agent-collab *::before,
   #fsp-card-agent-collab *::after {
     animation: none !important;
-    transition-property: opacity, background-color, color, border-color !important;
-    transition-duration: 120ms !important;
+    transition: none !important;
   }
 }
