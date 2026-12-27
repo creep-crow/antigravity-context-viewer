@@ -878,13 +878,14 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      66,
-      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、request-replay.js 应全部纳入安装清单'
+      67,
+      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、meter-prompt-library.js、request-replay.js 应全部纳入安装清单'
     );
     for (const sharedMod of [
       'runtime-utils.js',
       'meter-ledger-filter.js',
-      'meter-annotations.js'
+      'meter-annotations.js',
+      'meter-prompt-library.js'
     ]) {
       assert.ok(installAdditions.includes(sharedMod), `INSTALL_ADDITIONS 缺少 ${sharedMod}`);
       assert.ok(releaseCommon.includes(sharedMod), `COMMON_FILES 缺少 ${sharedMod}`);
@@ -989,6 +990,20 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'loadAnnotationsIndexSync',
         'submitHttpRequestScores',
         'dispatchRequestAnnotationsAction'
+      ],
+      'meter-prompt-library.js': [
+        'extractPromptVariables',
+        'substitutePromptVariables',
+        'computeLineDiff',
+        'listPrompts',
+        'getPrompt',
+        'listPromptVersions',
+        'savePromptVersion',
+        'assignPromptLabel',
+        'removePromptLabel',
+        'diffPromptVersions',
+        'deletePrompt',
+        'dispatchPromptLibraryAction'
       ],
       'meter-otlp-exporter.js': [
         'resolveEffectiveOtlpConfig',

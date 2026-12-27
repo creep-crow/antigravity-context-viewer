@@ -27350,6 +27350,7 @@
         if (!api || typeof api.abortReplayRequest !== 'function') return { ok: false };
         return api.abortReplayRequest(payload);
       },
+      promptLibrary: (payload) => invokePromptLibraryBridge(payload),
       onReplayEvent: typeof api?.onReplayEvent === 'function' ? (cb) => api.onReplayEvent(cb) : null
     });
     return requestReplayDrawerInst;
@@ -51781,6 +51782,20 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       return true;
     } catch {
       return false;
+    }
+  }
+  async function invokePromptLibraryBridge(payload = {}) {
+    try {
+      const reqBody = payload && typeof payload === 'object' ? payload : {};
+      if (typeof window?.contextMeterAPI?.promptLibrary === 'function') {
+        return await window.contextMeterAPI.promptLibrary(reqBody);
+      }
+      if (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge() && hasLiveRouteCapability('/prompt-library')) {
+        return await postLiveHttpEndpoint('/prompt-library', reqBody);
+      }
+      return { ok: false, error: 'prompt_library_api_unavailable' };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
     }
   }
   async function invokeRequestAnnotationsBridge(payload = {}) {
@@ -83783,6 +83798,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       '/session-search-query': 'querySessionSearch',
       '/session-tags-action': 'sessionTagsAction',
       '/request-annotations': 'requestAnnotations',
+      '/prompt-library': 'promptLibrary',
       '/code-snippet-open-editor': 'openCodeSnippetInEditor'
     });
     const invokePluginBackendRoute = async (route, body = {}) => {

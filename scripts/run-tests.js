@@ -507,7 +507,8 @@ const TEST_FILES = [
   'tests/check-dead-functions.test.js',
   'tests/meter-reconciler-boundary-guards.test.js',
   'tests/meter-request-annotations.test.js',
-  'tests/meter-request-replay.test.js'
+  'tests/meter-request-replay.test.js',
+  'tests/meter-prompt-library.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
