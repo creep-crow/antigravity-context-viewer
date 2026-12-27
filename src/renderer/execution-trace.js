@@ -5960,8 +5960,31 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       if (!traceRecordHydrated && typeof st.opts?.annotationsApi?.list === 'function') {
         void fetchExistingTraceRecordAnnotation();
       }
-      const broadcastTraceAnn = (summary, resolvedCallKey = '') => {
+      const parseTraceAnnStepIdx = (raw) => {
+        if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return null;
+        const iv = Math.floor(n);
+        return iv >= 0 ? iv : null;
+      };
+      const evictBoundStepAnnotations = (cascadeIdLower, stepIdx) => {
+        if (!cascadeIdLower || stepIdx === null) return;
+        for (const [ck, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
+          const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+          if (
+            anns.some(
+              (a) =>
+                String(a?.cascadeIdLower || a?.cascadeId || '').trim().toLowerCase() === cascadeIdLower &&
+                parseTraceAnnStepIdx(a?.stepIndex) === stepIdx
+            )
+          ) {
+            st.annotationsByCallKey.delete(ck);
+          }
+        }
+      };
+      const broadcastTraceAnn = (summary, resolvedCallKey = '', broadcastOpts = null) => {
         const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
+        const isClearStep = Boolean(broadcastOpts && broadcastOpts.clearStep === true);
         if (summary) {
           if (effectiveCallKey) {
             st.annotationsByCallKey.set(effectiveCallKey, summary);
@@ -5975,18 +5998,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           } else if (traceStepMapKey) {
             st.annotationsByUnboundStepKey.delete(traceStepMapKey);
             st.annotationsByStepKey.delete(traceStepMapKey);
-            const targetCascadeLower = traceCascadeId.toLowerCase();
-            for (const [ck, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
-              const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
-              if (
-                anns.some(
-                  (a) =>
-                    String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower &&
-                    Number(a?.stepIndex) === traceStepIdx
-                )
-              ) {
-                st.annotationsByCallKey.delete(ck);
-              }
+            if (isClearStep && traceStepIdx !== null) {
+              evictBoundStepAnnotations(traceCascadeId.toLowerCase(), traceStepIdx);
             }
           }
         }
@@ -5998,7 +6011,8 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
                 callKey: effectiveCallKey,
                 cascadeId: traceCascadeId,
                 stepIndex: traceStepIdx,
-                summary
+                summary,
+                ...(isClearStep ? { clearStep: true } : {})
               }
             }));
           }
@@ -6155,7 +6169,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         annNoteEl.value = '';
         syncTraceAnnBtns();
         syncTraceChips();
-        broadcastTraceAnn(null);
+        broadcastTraceAnn(null, '', { clearStep: isStepWideClear });
         annStatusEl.textContent = copy.tlAnnCleared;
       });
       frag.appendChild(annSec);
@@ -7436,9 +7450,15 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
     } else if (d && (d.callKey || d.cascadeId)) {
       const ck = String(d.callKey || '').trim();
       const cid = String(d.cascadeId || '').trim().toLowerCase();
-      const sk = (cid && d.stepIndex != null && Number.isFinite(Number(d.stepIndex)))
-        ? `${cid}#${Math.floor(Number(d.stepIndex))}`
-        : '';
+      const parseExtStepIdx = (raw) => {
+        if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return null;
+        const iv = Math.floor(n);
+        return iv >= 0 ? iv : null;
+      };
+      const stepIdx = parseExtStepIdx(d.stepIndex);
+      const sk = (cid && stepIdx !== null) ? `${cid}#${stepIdx}` : '';
       if (d.summary) {
         if (ck) {
           st.annotationsByCallKey.set(ck, d.summary);
@@ -7452,6 +7472,20 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
         } else if (sk) {
           st.annotationsByUnboundStepKey.delete(sk);
           st.annotationsByStepKey.delete(sk);
+          if (d.clearStep === true && cid && stepIdx !== null) {
+            for (const [cachedCk, cachedSummary] of Array.from(st.annotationsByCallKey.entries())) {
+              const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
+              if (
+                anns.some(
+                  (a) =>
+                    String(a?.cascadeIdLower || a?.cascadeId || '').trim().toLowerCase() === cid &&
+                    parseExtStepIdx(a?.stepIndex) === stepIdx
+                )
+              ) {
+                st.annotationsByCallKey.delete(cachedCk);
+              }
+            }
+          }
         }
       }
     }

@@ -2924,3 +2924,478 @@ test('16. exportSqliteLedgerToJsonSync streams annotationConfigs and requestAnno
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('17. Cross-view clearStep contract: unbound null update preserves bound cache, explicit clearStep clears requests-table badges without matching null/empty stepIndex to step 0', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-clearstep-17-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const ts = Date.UTC(2026, 9, 12, 10, 0, 0);
+    const records = [
+      {
+        callKey: 'call-step0-bound',
+        callId: 'call-step0-bound',
+        cascadeId: 'Cascade-Step0-Test',
+        stepIndex: 0,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 800,
+        outputTokens: 200,
+        totalTokens: 1000,
+        durationSec: 1.0,
+        outcomeStatus: 'final',
+        timestamp: ts
+      },
+      {
+        callKey: 'call-null-step',
+        callId: 'call-null-step',
+        cascadeId: 'Cascade-Step0-Test',
+        stepIndex: null,
+        model: 'claude-sonnet-4-5',
+        inputTokens: 600,
+        outputTokens: 150,
+        totalTokens: 750,
+        durationSec: 0.9,
+        outcomeStatus: 'final',
+        timestamp: ts - 1000
+      },
+      {
+        callKey: 'call-empty-step',
+        callId: 'call-empty-step',
+        cascadeId: 'Cascade-Step0-Test',
+        stepIndex: '',
+        model: 'claude-sonnet-4-5',
+        inputTokens: 500,
+        outputTokens: 100,
+        totalTokens: 600,
+        durationSec: 0.8,
+        outcomeStatus: 'final',
+        timestamp: ts - 2000
+      }
+    ];
+    seedSqliteLedger(ledgerJsonPath, [records[0]]);
+
+    const initialAnnotations = {
+      ok: true,
+      byCallKey: {
+        'call-step0-bound': {
+          count: 1,
+          booleanValue: true,
+          numericValue: 5,
+          labels: ['helpful'],
+          note: 'Bound step 0 note',
+          sentiment: 'positive',
+          updatedAtMs: ts,
+          annotations: [
+            {
+              annotationId: 'ann-step0-bound',
+              callKey: 'call-step0-bound',
+              cascadeIdLower: 'cascade-step0-test',
+              stepIndex: 0,
+              booleanValue: true,
+              numericValue: 5,
+              labels: ['helpful'],
+              note: 'Bound step 0 note'
+            }
+          ]
+        },
+        'call-null-step': {
+          count: 1,
+          booleanValue: true,
+          numericValue: 4,
+          labels: ['accurate'],
+          note: 'Null stepIndex annotation',
+          sentiment: 'positive',
+          updatedAtMs: ts,
+          annotations: [
+            {
+              annotationId: 'ann-null-step',
+              callKey: 'call-null-step',
+              cascadeIdLower: 'cascade-step0-test',
+              stepIndex: null,
+              booleanValue: true,
+              numericValue: 4,
+              labels: ['accurate'],
+              note: 'Null stepIndex annotation'
+            }
+          ]
+        },
+        'call-empty-step': {
+          count: 1,
+          booleanValue: false,
+          numericValue: 2,
+          labels: ['slow'],
+          note: 'Empty stepIndex annotation',
+          sentiment: 'negative',
+          updatedAtMs: ts,
+          annotations: [
+            {
+              annotationId: 'ann-empty-step',
+              callKey: 'call-empty-step',
+              cascadeIdLower: 'cascade-step0-test',
+              stepIndex: '',
+              booleanValue: false,
+              numericValue: 2,
+              labels: ['slow'],
+              note: 'Empty stepIndex annotation'
+            }
+          ]
+        }
+      },
+      byUnboundCascadeStep: {
+        'cascade-step0-test#0': {
+          count: 1,
+          booleanValue: true,
+          numericValue: 4,
+          labels: ['helpful'],
+          note: 'Unbound step 0 note',
+          sentiment: 'positive',
+          updatedAtMs: ts,
+          annotations: [
+            {
+              annotationId: 'ann-step0-unbound',
+              callKey: '',
+              cascadeIdLower: 'cascade-step0-test',
+              stepIndex: 0,
+              booleanValue: true,
+              numericValue: 4,
+              labels: ['helpful'],
+              note: 'Unbound step 0 note'
+            }
+          ]
+        }
+      },
+      byCascadeStep: {
+        'cascade-step0-test#0': {
+          count: 2,
+          booleanValue: true,
+          numericValue: 5,
+          labels: ['helpful'],
+          note: 'Step 0 summary',
+          sentiment: 'positive',
+          updatedAtMs: ts,
+          annotations: []
+        }
+      }
+    };
+
+    const { doc, win } = createMockDom();
+    const tableMount = doc.createElement('div');
+    doc.body.appendChild(tableMount);
+    const tableCtrl = requestsTable.createRequestsTable(tableMount, {
+      document: doc,
+      window: win,
+      initialWidth: 1200,
+      getRecords: () => records,
+      resolveUnifiedSpeed: (rec, opts) => core.computeUnifiedDisplaySpeed(rec, opts),
+      initialAnnotations
+    });
+    const tableRoot = tableCtrl.shadow;
+    assert.equal(tableRoot.querySelectorAll('.rt-ann-badge').length, 3);
+
+    const traceSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'renderer', 'execution-trace.js'),
+      'utf8'
+    );
+    const sandbox = {
+      window: win,
+      document: doc,
+      CustomEvent: win.CustomEvent,
+      console,
+      Math,
+      Date,
+      JSON,
+      Map,
+      Set,
+      Array,
+      Object,
+      Number,
+      String,
+      Promise,
+      setTimeout,
+      clearTimeout
+    };
+    vm.runInNewContext(traceSrc, sandbox);
+
+    const observedEvents = [];
+    win.addEventListener('ag:annotations-updated', (ev) => {
+      if (ev?.detail) observedEvents.push(ev.detail);
+    });
+
+    const traceMount = doc.createElement('div');
+    doc.body.appendChild(traceMount);
+    const traceCtrl = sandbox.window.renderExecutionTraceInto(
+      traceMount,
+      {
+        cascadeId: 'Cascade-Step0-Test',
+        executionTrace: {
+          totalSpanSec: 2,
+          nodes: [
+            {
+              id: 'node-unbound-0',
+              callId: '',
+              cascadeId: 'Cascade-Step0-Test',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: ts,
+              endMs: ts + 1000,
+              durationSec: 1.0,
+              inputTokens: 800,
+              outputTokens: 200,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 0
+            },
+            {
+              id: 'node-bound-0',
+              callId: 'call-step0-bound',
+              cascadeId: 'Cascade-Step0-Test',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: ts,
+              endMs: ts + 1000,
+              durationSec: 1.0,
+              inputTokens: 800,
+              outputTokens: 200,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: 0
+            },
+            {
+              id: 'node-null-step',
+              callId: 'call-null-step',
+              cascadeId: 'Cascade-Step0-Test',
+              lane: 'model',
+              category: 'assistant',
+              label: 'claude-sonnet-4-5',
+              startMs: ts - 1000,
+              endMs: ts - 100,
+              durationSec: 0.9,
+              inputTokens: 600,
+              outputTokens: 150,
+              status: 'ok',
+              turnIndex: 1,
+              stepIndex: null
+            }
+          ]
+        }
+      },
+      {
+        lang: 'en',
+        active: true,
+        initialAnnotations,
+        onDeleteAnnotation: async () => ({ ok: true, deleted: 2 })
+      }
+    );
+
+    // 1) Simulate non-clearStep null update for unbound step 0 (e.g. toggling off last rating in #89):
+    //    must NOT evict bound call-step0-bound cache in requests-table or execution-trace.
+    win.dispatchEvent(
+      new win.CustomEvent('ag:annotations-updated', {
+        detail: {
+          sourceId: 'external-test',
+          callKey: '',
+          cascadeId: 'Cascade-Step0-Test',
+          stepIndex: 0,
+          summary: null
+        }
+      })
+    );
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-ann-badge').length,
+      3,
+      'non-clearStep unbound null update must preserve bound call badges in requests-table'
+    );
+    traceCtrl.openEventDrawer('node-bound-0');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note')?.value,
+      'Bound step 0 note',
+      'non-clearStep unbound null update must preserve bound call cache in execution-trace'
+    );
+
+    // 2) Explicit step-wide clear from execution-trace on unbound step 0:
+    //    must dispatch clearStep: true, clear call-step0-bound in both views,
+    //    and NOT falsely match stepIndex: null or stepIndex: '' to step 0.
+    traceCtrl.openEventDrawer('node-unbound-0');
+    const clearBtn = traceMount.querySelector('[data-om-tl-ann-delete="true"]');
+    assert.ok(clearBtn);
+    clearBtn.click();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const lastEvt = observedEvents[observedEvents.length - 1];
+    assert.equal(lastEvt?.clearStep, true, 'step-wide clear must propagate clearStep: true');
+    assert.equal(
+      tableRoot.querySelectorAll('.rt-ann-badge').length,
+      2,
+      'requests-table must remove stale step-0 bound badge while preserving null/empty stepIndex badges'
+    );
+
+    traceCtrl.openEventDrawer('node-bound-0');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note')?.value,
+      '',
+      'bound step-0 annotation must be evicted in execution-trace after clearStep'
+    );
+    traceCtrl.openEventDrawer('node-null-step');
+    assert.equal(
+      traceMount.querySelector('.om-tl-ann-note')?.value,
+      'Null stepIndex annotation',
+      'null stepIndex annotation must NOT be evicted when clearing step 0'
+    );
+
+    tableCtrl.destroy();
+    traceCtrl.destroy();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('18. Extended JSON backup restore validates/sanitizes columns and skips unchanged rows on file touch', () => {
+  const { ensureSqliteLedgerMigratedSync } = require('../lib/meter-storage');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-restore-validate-18-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const ts = Date.UTC(2026, 9, 13, 12, 0, 0);
+    const longNote = `${'A'.repeat(4500)}\0tail`;
+    const backupPayload = {
+      version: '1.0.0',
+      updatedAt: new Date(ts).toISOString(),
+      calls: {
+        'valid-call-1': {
+          callId: 'valid-call-1',
+          cascadeId: 'Cascade-Val-18',
+          stepIndex: 1,
+          model: 'claude-sonnet-4-5',
+          inputTokens: 100,
+          outputTokens: 50,
+          timestamp: ts
+        }
+      },
+      annotationConfigs: [
+        {
+          configKey: 'clean_rubric',
+          name: 'Clean\0Name',
+          kind: 'invalid_kind',
+          description: `${'D'.repeat(600)}\0extra`,
+          specJson: '{broken-json',
+          isBuiltin: false,
+          createdAtMs: ts,
+          updatedAtMs: ts
+        },
+        {
+          configKey: { bad: true },
+          name: 'Should skip'
+        }
+      ],
+      requestAnnotations: [
+        {
+          annotationId: 'ann-bad-callkey-obj',
+          callKey: { bad: true },
+          cascadeIdLower: 'cascade-val-18',
+          stepIndex: 1,
+          note: 'Must be rejected',
+          createdAtMs: ts,
+          updatedAtMs: ts
+        },
+        {
+          annotationId: 'ann-bad-callkey-len',
+          callKey: 'k'.repeat(600),
+          cascadeIdLower: 'cascade-val-18',
+          stepIndex: 1,
+          note: 'Too long callKey must be rejected',
+          createdAtMs: ts,
+          updatedAtMs: ts
+        },
+        {
+          annotationId: 'ann-sanitized-1',
+          callKey: 'valid-call-1\0',
+          cascadeIdLower: 'Cascade-Val-18',
+          stepIndex: 1,
+          configKey: 'clean_rubric',
+          scoreName: 'clean_rubric',
+          scoreType: 'not_a_type',
+          labelsJson: 'not-valid-json',
+          note: longNote,
+          source: 'ui\0',
+          createdAtMs: ts,
+          updatedAtMs: ts
+        },
+        {
+          annotationId: 'ann-sanitized-labels',
+          callKey: '',
+          cascadeIdLower: 'cascade-val-18',
+          stepIndex: 2,
+          labels: ['good\0lbl', { bad: 1 }, 'GOODlbl', 'b'.repeat(100)],
+          note: 'Has\0null',
+          createdAtMs: ts,
+          updatedAtMs: ts
+        }
+      ]
+    };
+    fs.writeFileSync(ledgerJsonPath, JSON.stringify(backupPayload), 'utf8');
+
+    const migRes = ensureSqliteLedgerMigratedSync(ledgerJsonPath, { force: true, minBytes: 0 });
+    assert.equal(migRes.ok, true);
+    assert.equal(migRes.migrated, true);
+    assert.equal(migRes.restoredAnnotationConfigs, 1);
+    assert.equal(migRes.restoredRequestAnnotations, 2);
+
+    const cfgList = listAnnotationConfigs({ ledgerJsonPath });
+    const cleanCfg = cfgList.configs.find((c) => c.configKey === 'clean_rubric');
+    assert.ok(cleanCfg);
+    assert.equal(cleanCfg.name, 'CleanName');
+    assert.equal(cleanCfg.kind, 'composite');
+    assert.equal(cleanCfg.description.length, 500);
+    assert.ok(!cleanCfg.description.includes('\0'));
+    assert.deepEqual(cleanCfg.spec, {});
+
+    const annList = listRequestAnnotations({}, { ledgerJsonPath });
+    assert.equal(annList.count, 2);
+    assert.equal(
+      annList.annotations.some((a) => a.annotationId === 'ann-bad-callkey-obj'),
+      false,
+      'non-string object callKey must be rejected'
+    );
+    assert.equal(
+      annList.annotations.some((a) => a.annotationId === 'ann-bad-callkey-len'),
+      false,
+      'overly long callKey must be rejected'
+    );
+    const san1 = annList.annotations.find((a) => a.annotationId === 'ann-sanitized-1');
+    assert.ok(san1);
+    assert.equal(san1.callKey, 'valid-call-1');
+    assert.equal(san1.scoreType, 'categorical');
+    assert.deepEqual(san1.labels, []);
+    assert.equal(san1.note.length, 4000);
+    assert.ok(!san1.note.includes('\0'));
+    assert.equal(san1.source, 'ui');
+
+    const san2 = annList.annotations.find((a) => a.annotationId === 'ann-sanitized-labels');
+    assert.ok(san2);
+    assert.equal(san2.note, 'Hasnull');
+    assert.deepEqual(san2.labels, ['goodlbl', 'b'.repeat(64)]);
+
+    // Touch JSON file mtime without changing updatedAtMs -> must NOT rewrite identical rows
+    const futureSec = Math.floor(Date.now() / 1000) + 60;
+    fs.utimesSync(ledgerJsonPath, futureSec, futureSec);
+    const touchRes = ensureSqliteLedgerMigratedSync(ledgerJsonPath, { minBytes: 0 });
+    assert.equal(touchRes.ok, true);
+    assert.equal(touchRes.syncedExternalJson, true);
+    assert.equal(touchRes.mergedAnnotationConfigs, 0);
+    assert.equal(touchRes.mergedRequestAnnotations, 0);
+
+    // Bump updatedAtMs by +1 -> MUST update the changed annotation row
+    backupPayload.requestAnnotations[2].updatedAtMs = ts + 1;
+    backupPayload.requestAnnotations[2].note = 'Updated note';
+    fs.writeFileSync(ledgerJsonPath, JSON.stringify(backupPayload), 'utf8');
+    fs.utimesSync(ledgerJsonPath, futureSec + 10, futureSec + 10);
+    const updateRes = ensureSqliteLedgerMigratedSync(ledgerJsonPath, { minBytes: 0 });
+    assert.equal(updateRes.ok, true);
+    assert.equal(updateRes.syncedExternalJson, true);
+    assert.equal(updateRes.mergedRequestAnnotations, 1);
+    const afterUpdate = listRequestAnnotations({ callKey: 'valid-call-1' }, { ledgerJsonPath });
+    assert.equal(afterUpdate.annotations[0].note, 'Updated note');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
