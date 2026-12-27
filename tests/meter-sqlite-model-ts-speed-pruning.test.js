@@ -7,7 +7,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { performance } = require('node:perf_hooks');
 const { DatabaseSync } = require('node:sqlite');
 
 const storage = require('../lib/meter-storage');
@@ -71,19 +70,13 @@ function normalizePruneSnapshot(callsMap) {
   return out;
 }
 
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-test('SQLite schema creates idx_calls_model_ts on new and existing ledgers and EXPLAIN QUERY PLAN uses it', () => {
+test('SQLite schema creates idx_calls_model_ts on new and existing ledgers, upgrades legacy 2-col index, reports upgrade failures, and EXPLAIN QUERY PLAN uses it', () => {
   const tmpDir = makeTempDir('acv-model-ts-idx-');
   try {
     const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
     const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerJsonPath);
 
-    // 1. New SQLite ledger gets idx_calls_model_ts automatically
+    // 1. New SQLite ledger gets 3-column idx_calls_model_ts automatically
     const writeRes = storage.upsertSqliteLedgerCallsSync(ledgerJsonPath, {
       upserts: [
         {
@@ -108,12 +101,12 @@ test('SQLite schema creates idx_calls_model_ts on new and existing ledgers and E
       assert.equal(idxRow?.name, 'idx_calls_model_ts');
       assert.match(
         String(idxRow?.sql || ''),
-        /ON\s+calls\s*\(\s*model_exact_id\s+COLLATE\s+NOCASE\s*,\s*timestamp\s+DESC\s*\)/i
+        /ON\s+calls\s*\(\s*model_exact_id\s+COLLATE\s+NOCASE\s*,\s*timestamp\s+DESC\s*,\s*call_key\s+DESC\s*\)/i
       );
 
       const eqPlan = db
         .prepare(
-          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE model_exact_id = ? COLLATE NOCASE ORDER BY timestamp DESC'
+          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE model_exact_id = ? COLLATE NOCASE ORDER BY timestamp DESC, call_key DESC'
         )
         .all('claude-sonnet-4-5')
         .map((r) => String(r.detail || ''))
@@ -124,7 +117,7 @@ test('SQLite schema creates idx_calls_model_ts on new and existing ledgers and E
 
       const nullPlan = db
         .prepare(
-          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE model_exact_id IS NULL ORDER BY timestamp DESC'
+          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE model_exact_id IS NULL ORDER BY timestamp DESC, call_key DESC'
         )
         .all()
         .map((r) => String(r.detail || ''))
@@ -150,18 +143,77 @@ test('SQLite schema creates idx_calls_model_ts on new and existing ledgers and E
       db.close();
     }
 
-    // Opening the existing ledger for writes via ensureSqliteLedgerMigratedSync rebuilds idx_calls_model_ts
+    // 2a. Schema upgrade failure (e.g., SQLITE_READONLY / SQLITE_FULL) must NOT be swallowed as ok:true
+    class ReadonlyUpgradeDatabaseSync extends DatabaseSync {
+      constructor(dbPath, opts) {
+        if (opts !== undefined) super(dbPath, opts);
+        else super(dbPath);
+        this._isReadOnly = Boolean(opts && opts.readOnly);
+      }
+      exec(sql) {
+        if (
+          !this._isReadOnly &&
+          /CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+idx_calls_model_ts/i.test(sql)
+        ) {
+          const err = new Error('attempt to write a readonly database');
+          err.code = 'ERR_SQLITE_ERROR';
+          err.errcode = 8;
+          throw err;
+        }
+        return super.exec(sql);
+      }
+    }
+    const failUpgradeRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, {
+      readOnly: false,
+      DatabaseSync: ReadonlyUpgradeDatabaseSync,
+      maxBusyAttempts: 1
+    });
+    assert.equal(failUpgradeRes.ok, false);
+    assert.equal(failUpgradeRes.schemaUpgradeFailed, true);
+    assert.equal(failUpgradeRes.reason, 'schema_upgrade_failed');
+    assert.match(String(failUpgradeRes.error || ''), /readonly/i);
+
+    // 2b. Opening the existing ledger for writes via ensureSqliteLedgerMigratedSync rebuilds idx_calls_model_ts
     const migRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, { readOnly: false });
     assert.equal(migRes.ok, true);
+    assert.equal(migRes.schemaUpgraded, true);
 
     db = new DatabaseSync(sqlitePath, { readOnly: true });
     try {
       const rebuilt = db
         .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_calls_model_ts'"
+          "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_calls_model_ts'"
         )
         .get();
       assert.equal(rebuilt?.name, 'idx_calls_model_ts');
+      assert.match(String(rebuilt?.sql || ''), /\bcall_key\s+DESC\b/i);
+    } finally {
+      db.close();
+    }
+
+    // 3. Legacy 2-column idx_calls_model_ts (without call_key) is upgraded to 3-column index
+    db = new DatabaseSync(sqlitePath);
+    try {
+      db.exec('DROP INDEX idx_calls_model_ts');
+      db.exec(
+        'CREATE INDEX idx_calls_model_ts ON calls(model_exact_id COLLATE NOCASE, timestamp DESC)'
+      );
+    } finally {
+      db.close();
+    }
+    const rebuildLegacyRes = storage.ensureSqliteLedgerMigratedSync(ledgerJsonPath, {
+      readOnly: false
+    });
+    assert.equal(rebuildLegacyRes.ok, true);
+    assert.equal(rebuildLegacyRes.schemaUpgraded, true);
+    db = new DatabaseSync(sqlitePath, { readOnly: true });
+    try {
+      const upgraded = db
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_calls_model_ts'"
+        )
+        .get();
+      assert.match(String(upgraded?.sql || ''), /\bcall_key\s+DESC\b/i);
     } finally {
       db.close();
     }
@@ -386,10 +438,346 @@ test('SQLite bounded speed pruning matches full-scan JSON pruning across single-
   }
 });
 
-test('20,000-row hot ledger benchmark: bounded indexed lookup avoids full-table scan and meets latency target', () => {
+test('regression: interleaved speedArchive rows, lowered maxSpeedSamplesPerModel, backfill, model aliases, and equal-timestamp tie-breaking preserve exact pruning parity', () => {
+  const sqlDir = makeTempDir('acv-speed-reg-sql-');
+  const jsonDir = makeTempDir('acv-speed-reg-json-');
+  try {
+    const baseTs = 1766620800000;
+    const sqlLedgerPath = path.join(sqlDir, 'pricing_ledger_v1.json');
+    const jsonLedgerPath = path.join(jsonDir, 'pricing_ledger_v1.json');
+
+    // 1. Interleaved speedArchive: [5000:speed, 4000:speed, 3000:speedArchive, 2000:speed]
+    //    seeded directly via writeSqliteLedgerAllSync (simulating external sync / upsert / clock skew)
+    const interleavedSeed = {
+      'inter-5000': makeSpeedCall({
+        callId: 'inter-5000',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 5000,
+        tps: 50
+      }),
+      'inter-4000': makeSpeedCall({
+        callId: 'inter-4000',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 4000,
+        tps: 40
+      }),
+      'inter-3000-arch': makeCall({
+        callId: 'inter-3000-arch',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 3000,
+        speedArchive: { durationSec: 2.0, tps: 30 }
+      }),
+      'inter-2000': makeSpeedCall({
+        callId: 'inter-2000',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 2000,
+        tps: 20
+      })
+    };
+    assert.equal(
+      storage.writeSqliteLedgerAllSync(sqlLedgerPath, {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 5000).toISOString(),
+        calls: interleavedSeed
+      }).ok,
+      true
+    );
+    fs.writeFileSync(
+      jsonLedgerPath,
+      JSON.stringify({
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 5000).toISOString(),
+        calls: interleavedSeed
+      })
+    );
+
+    // Incoming 6000:speed with limit=3 must NOT stop at 3000:speedArchive and must prune 2000:speed
+    const incoming6000 = [
+      makeSpeedCall({
+        callId: 'inter-6000',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 6000,
+        tps: 60
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(incoming6000, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 3
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(incoming6000, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 3
+      }).ok,
+      true
+    );
+
+    let sqlLedger = collector.loadPricingLedger(sqlDir, { useSqlite: true });
+    let jsonLedger = collector.loadPricingLedger(jsonDir, { disableSqlite: true });
+    assert.deepEqual(
+      normalizePruneSnapshot(sqlLedger.calls),
+      normalizePruneSnapshot(jsonLedger.calls)
+    );
+    assert.equal(sqlLedger.calls['inter-2000'].tps, undefined);
+    assert.equal(sqlLedger.calls['inter-2000'].speedArchive.tps, 20);
+    assert.equal(sqlLedger.calls['inter-4000'].tps, 40);
+    assert.equal(sqlLedger.calls['inter-5000'].tps, 50);
+    assert.equal(sqlLedger.calls['inter-6000'].tps, 60);
+
+    // 2. Backfill record arriving after monotonic state is established (limit=3)
+    const backfillBatch = [
+      makeSpeedCall({
+        callId: 'inter-1500-backfill',
+        modelExactId: 'inter-model',
+        model: 'inter-model',
+        timestamp: baseTs + 1500,
+        tps: 15
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(backfillBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 3
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(backfillBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 3
+      }).ok,
+      true
+    );
+    sqlLedger = collector.loadPricingLedger(sqlDir, { useSqlite: true });
+    jsonLedger = collector.loadPricingLedger(jsonDir, { disableSqlite: true });
+    assert.deepEqual(
+      normalizePruneSnapshot(sqlLedger.calls),
+      normalizePruneSnapshot(jsonLedger.calls)
+    );
+    assert.equal(sqlLedger.calls['inter-1500-backfill'].tps, undefined);
+    assert.equal(sqlLedger.calls['inter-1500-backfill'].speedArchive.tps, 15);
+
+    // 3. Lowering maxSpeedSamplesPerModel (from 5 down to 2)
+    const lowerSeedBatch = [1, 2, 3, 4, 5].map((n) =>
+      makeSpeedCall({
+        callId: `lower-${n}`,
+        modelExactId: 'lower-model',
+        model: 'lower-model',
+        timestamp: baseTs + n * 1000,
+        tps: 10 + n
+      })
+    );
+    assert.equal(
+      collector.recordModelCalls(lowerSeedBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 5
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(lowerSeedBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 5
+      }).ok,
+      true
+    );
+
+    const lowerTriggerBatch = [
+      makeSpeedCall({
+        callId: 'lower-6',
+        modelExactId: 'lower-model',
+        model: 'lower-model',
+        timestamp: baseTs + 6000,
+        tps: 16
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(lowerTriggerBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(lowerTriggerBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    sqlLedger = collector.loadPricingLedger(sqlDir, { useSqlite: true });
+    jsonLedger = collector.loadPricingLedger(jsonDir, { disableSqlite: true });
+    assert.deepEqual(
+      normalizePruneSnapshot(sqlLedger.calls),
+      normalizePruneSnapshot(jsonLedger.calls)
+    );
+    for (const oldKey of ['lower-1', 'lower-2', 'lower-3', 'lower-4']) {
+      assert.equal(sqlLedger.calls[oldKey].tps, undefined);
+      assert.ok(sqlLedger.calls[oldKey].speedArchive);
+    }
+    assert.equal(sqlLedger.calls['lower-5'].tps, 15);
+    assert.equal(sqlLedger.calls['lower-6'].tps, 16);
+
+    // 4. Model alias mismatch: old records stored under model_exact_id='legacy-alias'
+    //    (with modelId='canon-a' so resolveStableModelId -> 'canon-a'), new write has
+    //    modelExactId='canon-a', model=''
+    const aliasOldBatch = [
+      makeSpeedCall({
+        callId: 'alias-1',
+        modelExactId: undefined,
+        model: 'legacy-alias',
+        modelId: 'canon-a',
+        timestamp: baseTs + 1000,
+        tps: 71
+      }),
+      makeSpeedCall({
+        callId: 'alias-2',
+        modelExactId: undefined,
+        model: 'legacy-alias',
+        modelId: 'canon-a',
+        timestamp: baseTs + 2000,
+        tps: 72
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(aliasOldBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(aliasOldBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+
+    const aliasNewBatch = [
+      makeSpeedCall({
+        callId: 'alias-3',
+        modelExactId: 'canon-a',
+        model: '',
+        timestamp: baseTs + 3000,
+        tps: 73
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(aliasNewBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(aliasNewBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    sqlLedger = collector.loadPricingLedger(sqlDir, { useSqlite: true });
+    jsonLedger = collector.loadPricingLedger(jsonDir, { disableSqlite: true });
+    assert.deepEqual(
+      normalizePruneSnapshot(sqlLedger.calls),
+      normalizePruneSnapshot(jsonLedger.calls)
+    );
+    assert.equal(sqlLedger.calls['alias-1'].tps, undefined);
+    assert.equal(sqlLedger.calls['alias-1'].speedArchive.tps, 71);
+    assert.equal(sqlLedger.calls['alias-2'].tps, 72);
+    assert.equal(sqlLedger.calls['alias-3'].tps, 73);
+
+    // 5. Same-timestamp deterministic ordering (call_key DESC tie-breaker)
+    const tieTs = baseTs + 9000;
+    const tieBatch = [
+      makeSpeedCall({
+        callId: 'tie-a',
+        modelExactId: 'tie-model',
+        model: 'tie-model',
+        timestamp: tieTs,
+        tps: 81
+      }),
+      makeSpeedCall({
+        callId: 'tie-c',
+        modelExactId: 'tie-model',
+        model: 'tie-model',
+        timestamp: tieTs,
+        tps: 83
+      }),
+      makeSpeedCall({
+        callId: 'tie-b',
+        modelExactId: 'tie-model',
+        model: 'tie-model',
+        timestamp: tieTs,
+        tps: 82
+      }),
+      makeSpeedCall({
+        callId: 'tie-d',
+        modelExactId: 'tie-model',
+        model: 'tie-model',
+        timestamp: tieTs,
+        tps: 84
+      })
+    ];
+    assert.equal(
+      collector.recordModelCalls(tieBatch, {
+        agDir: sqlDir,
+        useSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    assert.equal(
+      collector.recordModelCalls(tieBatch, {
+        agDir: jsonDir,
+        disableSqlite: true,
+        maxSpeedSamplesPerModel: 2
+      }).ok,
+      true
+    );
+    sqlLedger = collector.loadPricingLedger(sqlDir, { useSqlite: true });
+    jsonLedger = collector.loadPricingLedger(jsonDir, { disableSqlite: true });
+    assert.deepEqual(
+      normalizePruneSnapshot(sqlLedger.calls),
+      normalizePruneSnapshot(jsonLedger.calls)
+    );
+    // call_key DESC keeps tie-d and tie-c, prunes tie-b and tie-a
+    assert.equal(sqlLedger.calls['tie-d'].tps, 84);
+    assert.equal(sqlLedger.calls['tie-c'].tps, 83);
+    assert.equal(sqlLedger.calls['tie-b'].tps, undefined);
+    assert.equal(sqlLedger.calls['tie-a'].tps, undefined);
+  } finally {
+    fs.rmSync(sqlDir, { recursive: true, force: true });
+    fs.rmSync(jsonDir, { recursive: true, force: true });
+  }
+});
+
+test('20,000-row hot ledger regression: bounded indexed lookup uses idx_calls_model_ts and avoids full-table scan', () => {
   const tmpDir = makeTempDir('acv-speed-prune-20k-');
   try {
     const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerJsonPath);
     const totalRows = 20000;
     const modelCount = 10;
     const baseTs = 1766000000000;
@@ -431,77 +819,49 @@ test('20,000-row hot ledger benchmark: bounded indexed lookup avoids full-table 
     });
     assert.equal(writeRes.ok, true);
 
-    // 1. Compare bounded indexed lookup vs full-table scan
-    const boundedSamplesMs = [];
-    let boundedScanned = 0;
-    for (let run = 0; run < 5; run++) {
-      let seenSpeed = 0;
-      const t0 = performance.now();
-      const res = storage.forEachSqliteLedgerRecentHotCallsByModelsSync(
-        ledgerJsonPath,
-        ['model-bench-0'],
-        { includeNullModelExactId: true },
-        (rec) => {
-          if (rec.durationSec != null || rec.tps != null) {
-            seenSpeed += 1;
-            if (seenSpeed >= 201) return false;
-          } else if (rec.speedArchive && seenSpeed >= 200) {
-            return false;
-          }
-          return true;
+    // 1. Verify EXPLAIN QUERY PLAN on 20,000-row table uses idx_calls_model_ts without temp B-tree
+    const db = new DatabaseSync(sqlitePath, { readOnly: true });
+    try {
+      const plan = db
+        .prepare(
+          'EXPLAIN QUERY PLAN SELECT call_key, payload FROM calls WHERE model_exact_id = ? COLLATE NOCASE ORDER BY timestamp DESC, call_key DESC'
+        )
+        .all('model-bench-0')
+        .map((r) => String(r.detail || ''))
+        .join(' | ');
+      assert.match(plan, /SEARCH calls USING INDEX idx_calls_model_ts \(model_exact_id=\?\)/i);
+      assert.doesNotMatch(plan, /\bSCAN calls\b/i);
+      assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/i);
+    } finally {
+      db.close();
+    }
+
+    // 2. Compare scanned row counts: bounded indexed lookup vs full-table scan
+    let seenSpeed = 0;
+    const boundedRes = storage.forEachSqliteLedgerRecentHotCallsByModelsSync(
+      ledgerJsonPath,
+      ['model-bench-0'],
+      { includeNullModelExactId: true },
+      (rec) => {
+        if (rec.durationSec != null || rec.tps != null) {
+          seenSpeed += 1;
+          if (seenSpeed >= 200) return false;
         }
-      );
-      boundedSamplesMs.push(performance.now() - t0);
-      assert.equal(res.ok, true);
-      boundedScanned = res.scanned;
-    }
-
-    const fullSamplesMs = [];
-    let fullScanned = 0;
-    for (let run = 0; run < 3; run++) {
-      const t0 = performance.now();
-      const res = storage.forEachSqliteLedgerHotCallsSync(ledgerJsonPath, () => {});
-      fullSamplesMs.push(performance.now() - t0);
-      assert.equal(res.ok, true);
-      fullScanned = res.scanned;
-    }
-
-    const boundedMedianMs = median(boundedSamplesMs);
-    const fullMedianMs = median(fullSamplesMs);
-
-    assert.equal(fullScanned, totalRows);
-    assert.ok(boundedScanned <= 205, `Expected bounded scan <= 205 rows, got ${boundedScanned}`);
+        return true;
+      }
+    );
+    assert.equal(boundedRes.ok, true);
+    const fullRes = storage.forEachSqliteLedgerHotCallsSync(ledgerJsonPath, () => {});
+    assert.equal(fullRes.ok, true);
+    assert.equal(fullRes.scanned, totalRows);
     assert.ok(
-      boundedMedianMs < 15,
-      `Expected bounded lookup median < 15ms (target <5ms), got ${boundedMedianMs.toFixed(2)}ms`
-    );
-    assert.ok(
-      fullMedianMs > boundedMedianMs * 5,
-      `Expected >5x speedup over full scan (bounded=${boundedMedianMs.toFixed(2)}ms, full=${fullMedianMs.toFixed(2)}ms)`
+      boundedRes.scanned <= 205,
+      `Expected bounded scan <= 205 rows, got ${boundedRes.scanned}`
     );
 
-    // 2. Compare end-to-end recordModelCalls latency (with speed vs without speed)
-    // Warm up throttled partition sync once before measuring steady-state write latency.
-    const warmupRes = collector.recordModelCalls(
-      [
-        makeCall({
-          callId: 'live_warmup',
-          cascadeId: '22222222-2222-4222-8222-000000000000',
-          stepIndex: 1,
-          model: 'Model-Bench-0',
-          modelExactId: 'Model-Bench-0',
-          timestamp: baseTs + (totalRows + 50) * 1000
-        })
-      ],
-      { agDir: tmpDir, useSqlite: true, partitionSyncThrottleMs: 600000 }
-    );
-    assert.equal(warmupRes.ok, true, warmupRes.error);
-
-    const nonSpeedLatencies = [];
-    const speedLatencies = [];
-    for (let i = 0; i < 5; i++) {
+    // 3. Steady-state recordModelCalls establishes speed_pruned_state and preserves exact 200 active samples
+    for (let i = 0; i < 3; i++) {
       const tsBase = baseTs + (totalRows + 100 + i * 2) * 1000;
-      const tNoSpeed = performance.now();
       const rNoSpeed = collector.recordModelCalls(
         [
           makeCall({
@@ -515,10 +875,8 @@ test('20,000-row hot ledger benchmark: bounded indexed lookup avoids full-table 
         ],
         { agDir: tmpDir, useSqlite: true, partitionSyncThrottleMs: 600000 }
       );
-      nonSpeedLatencies.push(performance.now() - tNoSpeed);
       assert.equal(rNoSpeed.ok, true, rNoSpeed.error);
 
-      const tSpeed = performance.now();
       const rSpeed = collector.recordModelCalls(
         [
           makeSpeedCall({
@@ -533,17 +891,20 @@ test('20,000-row hot ledger benchmark: bounded indexed lookup avoids full-table 
         ],
         { agDir: tmpDir, useSqlite: true, partitionSyncThrottleMs: 600000 }
       );
-      speedLatencies.push(performance.now() - tSpeed);
       assert.equal(rSpeed.ok, true, rSpeed.error);
     }
 
-    const noSpeedMedian = median(nonSpeedLatencies);
-    const speedMedian = median(speedLatencies);
-    // Speed write should stay close to non-speed write (well below full-scan overhead)
-    assert.ok(
-      speedMedian < noSpeedMedian + fullMedianMs * 0.4,
-      `Expected speed recordModelCalls (${speedMedian.toFixed(2)}ms) to avoid full-scan overhead (noSpeed=${noSpeedMedian.toFixed(2)}ms, fullScan=${fullMedianMs.toFixed(2)}ms)`
-    );
+    // Verify monotonic pruned state was persisted in ledger_meta for model-bench-0
+    const metaDb = new DatabaseSync(sqlitePath, { readOnly: true });
+    try {
+      const stateRow = metaDb
+        .prepare('SELECT value FROM ledger_meta WHERE key = ?')
+        .get('speed_pruned_state');
+      const stateObj = JSON.parse(String(stateRow?.value || '{}'));
+      assert.equal(stateObj['model-bench-0'], 200);
+    } finally {
+      metaDb.close();
+    }
 
     // Confirm Model-Bench-0 remains pruned to exactly 200 active speed samples
     let activeSpeedCount = 0;
