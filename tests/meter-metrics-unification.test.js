@@ -887,3 +887,206 @@ test('9. VS Code 打包子集自包含：meter-metrics-spec.js 位于共享清�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('10. Canonical token normalization parity across resolveNormalizedLedgerTokens, normalizeCacheTokenRecord, computeTurnCacheHitRate, computeEstimatedCostUsd, and parseTranscriptTailSummary', () => {
+  const cliMonitor = require('../lib/meter-cli-monitor.js');
+
+  // Repro 6: cacheCreationTokensIncluded must not double-count cacheWrite in normalizeCacheTokenRecord or computeTurnCacheHitRate
+  const repro6Rec = {
+    inputTokens: 6000,
+    cacheCreationInputTokens: 4000,
+    cacheCreationTokensIncluded: true,
+    cacheReadTokens: 2000,
+    outputTokens: 300
+  };
+  const repro6Ledger = metricsSpec.resolveNormalizedLedgerTokens(repro6Rec);
+  const repro6Cache = metricsSpec.normalizeCacheTokenRecord(repro6Rec);
+  const repro6Turn = metricsSpec.computeTurnCacheHitRate(repro6Rec);
+  assert.equal(repro6Ledger.netUncachedInput, 2000);
+  assert.equal(repro6Ledger.cacheWrite, 4000);
+  assert.equal(repro6Ledger.cacheRead, 2000);
+  assert.equal(repro6Ledger.totalInput, 8000);
+  assert.equal(repro6Ledger.totalTokens, 8300);
+  assert.equal(repro6Cache.hasFields, true);
+  assert.equal(repro6Cache.freshInputTokens, 2000);
+  assert.equal(repro6Cache.cacheWriteTokens, 4000);
+  assert.equal(repro6Cache.uncachedInputTokens, 6000);
+  assert.equal(repro6Cache.cacheReadTokens, 2000);
+  assert.equal(repro6Cache.totalInputTokens, 8000);
+  assert.equal(repro6Turn.hitPct, 25);
+  assert.equal(repro6Turn.formattedPct, '25%');
+  // Cost estimate uses normalized fresh=2000, write=4000, read=2000, out=300
+  assert.equal(
+    metricsSpec.computeEstimatedCostUsd(repro6Rec, {
+      input: 3,
+      cache: 0.3,
+      write: 3.75,
+      output: 15
+    }),
+    0.0261
+  );
+
+  // Idempotent re-normalization of normalizeCacheTokenRecord output
+  const reNorm = metricsSpec.normalizeCacheTokenRecord(repro6Cache);
+  assert.deepEqual(reNorm, repro6Cache);
+
+  // hasInputCacheFields: false guard preserved
+  const missingGuard = metricsSpec.normalizeCacheTokenRecord({
+    ...repro6Rec,
+    hasInputCacheFields: false
+  });
+  assert.equal(missingGuard.hasFields, false);
+  assert.equal(missingGuard.totalInputTokens, null);
+  assert.equal(
+    metricsSpec.computeTurnCacheHitRate({ ...repro6Rec, hasInputCacheFields: false }).status,
+    'missing'
+  );
+
+  // Lower-bound conservation when inclusive input < cacheRead + cacheWrite
+  const underReported = {
+    inputTokens: 3000,
+    cacheCreationInputTokens: 2000,
+    cacheReadTokens: 8000,
+    outputTokens: 500,
+    inputIncludesCache: true
+  };
+  const underLedger = metricsSpec.resolveNormalizedLedgerTokens(underReported);
+  const underCache = metricsSpec.normalizeCacheTokenRecord(underReported);
+  assert.equal(underLedger.netUncachedInput, 0);
+  assert.equal(underLedger.totalInput, 10000);
+  assert.equal(underCache.freshInputTokens, 0);
+  assert.equal(underCache.uncachedInputTokens, 2000);
+  assert.equal(underCache.totalInputTokens, 10000);
+
+  // Cross-provider parity fixtures (Claude, OpenAI, Gemini) across all normalizers + parseTranscriptTailSummary
+  const providerFixtures = [
+    {
+      name: 'claude_object_cache_creation_with_freshInputIncludesCacheWrite',
+      rec: {
+        input_tokens: 7000,
+        cache_creation: { ephemeral_5m_input_tokens: 3000, ephemeral_1h_input_tokens: 1000 },
+        freshInputIncludesCacheWrite: true,
+        cache_read_input_tokens: 2000,
+        output_tokens: 400
+      },
+      expected: { fresh: 3000, write: 4000, read: 2000, totalInput: 9000, out: 400, hitPct: 22.2 }
+    },
+    {
+      name: 'claude_explicit_uncachedInputTokens',
+      rec: {
+        inputTokens: 15000,
+        uncachedInputTokens: 2000,
+        cacheCreationInputTokens: 4000,
+        cacheReadTokens: 6000,
+        outputTokens: 500,
+        inputIncludesCache: true
+      },
+      expected: { fresh: 2000, write: 4000, read: 6000, totalInput: 12000, out: 500, hitPct: 50 }
+    },
+    {
+      name: 'claude_inputIncludesCache_with_separate_cacheWrite',
+      rec: {
+        inputTokens: 10000,
+        cacheReadTokens: 4000,
+        cacheWriteTokens: 2000,
+        outputTokens: 500,
+        inputIncludesCache: true,
+        cacheCreationTokensIncluded: false
+      },
+      expected: { fresh: 6000, write: 2000, read: 4000, totalInput: 12000, out: 500, hitPct: 33.3 }
+    },
+    {
+      name: 'openai_prompt_tokens_details_and_cache_write',
+      rec: {
+        prompt_tokens: 10000,
+        completion_tokens: 500,
+        prompt_tokens_details: { cached_tokens: 7000, cache_creation_tokens: 1000 }
+      },
+      expected: { fresh: 2000, write: 1000, read: 7000, totalInput: 10000, out: 500, hitPct: 70 }
+    },
+    {
+      name: 'openai_input_tokens_details_inclusive',
+      rec: {
+        input_tokens: 10000,
+        output_tokens: 500,
+        inputIncludesCache: true,
+        input_tokens_details: { cached_tokens: 8000 }
+      },
+      expected: { fresh: 2000, write: 0, read: 8000, totalInput: 10000, out: 500, hitPct: 80 }
+    },
+    {
+      name: 'gemini_native_promptTokenCount_cachedContentTokenCount',
+      rec: {
+        promptTokenCount: 20000,
+        cachedContentTokenCount: 15000,
+        candidatesTokenCount: 1000
+      },
+      expected: { fresh: 5000, write: 0, read: 15000, totalInput: 20000, out: 1000, hitPct: 75 }
+    }
+  ];
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-canonical-parity-'));
+  try {
+    for (const fx of providerFixtures) {
+      const ledger = metricsSpec.resolveNormalizedLedgerTokens(fx.rec);
+      const cache = metricsSpec.normalizeCacheTokenRecord(fx.rec);
+      const turn = metricsSpec.computeTurnCacheHitRate(fx.rec);
+
+      assert.equal(
+        ledger.netUncachedInput,
+        fx.expected.fresh,
+        `${fx.name}: ledger netUncachedInput`
+      );
+      assert.equal(ledger.cacheWrite, fx.expected.write, `${fx.name}: ledger cacheWrite`);
+      assert.equal(ledger.cacheRead, fx.expected.read, `${fx.name}: ledger cacheRead`);
+      assert.equal(ledger.totalInput, fx.expected.totalInput, `${fx.name}: ledger totalInput`);
+      assert.equal(ledger.outputTokens, fx.expected.out, `${fx.name}: ledger outputTokens`);
+
+      assert.equal(cache.hasFields, true, `${fx.name}: cache hasFields`);
+      assert.equal(cache.freshInputTokens, fx.expected.fresh, `${fx.name}: cache freshInputTokens`);
+      assert.equal(cache.cacheWriteTokens, fx.expected.write, `${fx.name}: cache cacheWriteTokens`);
+      assert.equal(cache.cacheReadTokens, fx.expected.read, `${fx.name}: cache cacheReadTokens`);
+      assert.equal(
+        cache.totalInputTokens,
+        fx.expected.totalInput,
+        `${fx.name}: cache totalInputTokens`
+      );
+      assert.equal(turn.hitPct, fx.expected.hitPct, `${fx.name}: turn hitPct`);
+
+      const tPath = path.join(tmpDir, `${fx.name}.jsonl`);
+      fs.writeFileSync(
+        tPath,
+        JSON.stringify({
+          step_index: 1,
+          created_at: '2026-12-27T10:00:00Z',
+          model: 'test-model',
+          usage: fx.rec
+        }) + '\n',
+        'utf8'
+      );
+      const tail = cliMonitor.parseTranscriptTailSummary(tPath, { full: true, bypassCache: true });
+      assert.ok(tail.lastUsage, `${fx.name}: tail.lastUsage must be populated`);
+      assert.equal(tail.lastUsage.inputTokens, fx.expected.fresh, `${fx.name}: tail inputTokens`);
+      assert.equal(
+        tail.lastUsage.cacheCreationTokens,
+        fx.expected.write,
+        `${fx.name}: tail cacheCreationTokens`
+      );
+      assert.equal(tail.lastUsage.cacheTokens, fx.expected.read, `${fx.name}: tail cacheTokens`);
+      assert.equal(tail.lastUsage.outputTokens, fx.expected.out, `${fx.name}: tail outputTokens`);
+      assert.equal(
+        tail.lastUsage.totalTokens,
+        fx.expected.totalInput + fx.expected.out,
+        `${fx.name}: tail totalTokens`
+      );
+      assert.equal(
+        cliMonitor.computeCacheHitRate(tail.lastUsage),
+        fx.expected.hitPct,
+        `${fx.name}: tail computeCacheHitRate`
+      );
+    }
+  } finally {
+    cliMonitor.clearCliMonitorScanCacheForTest();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
