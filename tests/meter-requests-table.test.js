@@ -1326,3 +1326,108 @@ test('update() scope changes discard stale out-of-order remote responses and pre
   assert.equal(scrollWrap.scrollTop, 123);
   localTable.destroy();
 });
+
+test('update({ accountScope, lang }) refreshes rendered language immediately while remote query is in flight', async () => {
+  const { doc, win } = createMockDom();
+  const box = doc.createElement('div');
+  doc.body.appendChild(box);
+
+  const now = Date.now();
+  const resolvers = [];
+  const t = requestsTable.createRequestsTable(box, {
+    document: doc,
+    window: win,
+    sortDropdownMod: reqSortDropdown,
+    initialWidth: 1200,
+    lang: 'en',
+    accountScope: 'alice@example.com',
+    onQueryLedger: () =>
+      new Promise((resolve) => {
+        resolvers.push(resolve);
+      })
+  });
+
+  // Resolve initial mount query in English
+  resolvers[0]({
+    ok: true,
+    records: [
+      {
+        callId: 'alice-lang-1',
+        cascadeId: 'sess-alice-lang',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'alice@example.com',
+        inputTokens: 1000,
+        cacheReadTokens: 0,
+        outputTokens: 200,
+        durationSec: 1,
+        status: 'final'
+      }
+    ],
+    totalCount: 1,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 1,
+      totalTokens: 1200,
+      totalInputAll: 1000,
+      totalCacheReadAll: 0,
+      totalCostUsd: 0.12
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const summaryEl = t.shadow.querySelector('[data-rt-summary="true"]');
+  assert.match(summaryEl.textContent, /1 requests/);
+
+  // Update both accountScope and lang together while the second query is still pending
+  t.update({ accountScope: 'bob@example.com', lang: 'zh-CN' });
+  assert.equal(resolvers.length, 2);
+  assert.doesNotMatch(
+    summaryEl.textContent,
+    /1 requests/,
+    'rendered summary should switch out of English immediately before remote query resolves'
+  );
+  assert.match(summaryEl.textContent, /1 条请求/);
+
+  // Resolve second query -> rows & summary update to bob@example.com in zh-CN
+  resolvers[1]({
+    ok: true,
+    records: [
+      {
+        callId: 'bob-lang-1',
+        cascadeId: 'sess-bob-lang',
+        timestamp: now,
+        source: 'desktop',
+        modelKey: 'gemini-4-neon',
+        accountScopeKey: 'bob@example.com',
+        inputTokens: 4000,
+        cacheReadTokens: 0,
+        outputTokens: 1000,
+        durationSec: 2,
+        status: 'final'
+      }
+    ],
+    totalCount: 1,
+    offset: 0,
+    limit: 50,
+    hasMore: false,
+    summary: {
+      count: 1,
+      totalTokens: 5000,
+      totalInputAll: 4000,
+      totalCacheReadAll: 0,
+      totalCostUsd: 0.5
+    }
+  });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const rows = t.shadow.querySelectorAll('tr.rt-row');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].getAttribute('data-rt-row-key'), 'bob-lang-1');
+  assert.match(summaryEl.textContent, /5\.0K/);
+  assert.match(summaryEl.textContent, /1 条请求/);
+  t.destroy();
+});
