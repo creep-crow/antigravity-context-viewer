@@ -1530,7 +1530,7 @@ test('buildIdeStatusSummary: 透传配额新鲜度与账号不匹配标记，降
   assert.equal(freshSummary.quotaSummary, '64%');
 });
 
-test('isCacheableIdeStatusSummary rejects transient error, stale, mismatch, and disconnected summaries', () => {
+test('isCacheableIdeStatusSummary rejects transient error, stale, mismatch, non-live cached, and disconnected summaries', () => {
   assert.equal(isCacheableIdeStatusSummary(null), false);
   assert.equal(isCacheableIdeStatusSummary(undefined), false);
   assert.equal(
@@ -1541,50 +1541,62 @@ test('isCacheableIdeStatusSummary rejects transient error, stale, mismatch, and 
     isCacheableIdeStatusSummary({ ok: true, connected: false, syncState: 'fresh' }),
     false
   );
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'error' }),
-    false
-  );
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'stale' }),
-    false
-  );
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'mismatch' }),
-    false
-  );
-  assert.equal(
-    isCacheableIdeStatusSummary({
-      ok: true,
-      connected: true,
-      syncState: 'unknown',
-      dataFreshness: 'error_fallback'
-    }),
-    false
-  );
-  assert.equal(
-    isCacheableIdeStatusSummary({
-      ok: true,
-      connected: true,
-      syncState: 'unknown',
-      dataFreshness: 'stale_discarded'
-    }),
-    false
-  );
+  for (const syncState of ['error', 'stale', 'mismatch', 'account_mismatch', 'cached']) {
+    assert.equal(
+      isCacheableIdeStatusSummary({ ok: true, connected: true, syncState }),
+      false,
+      `syncState=${syncState} should not be cacheable`
+    );
+  }
+  for (const dataFreshness of [
+    'error_fallback',
+    'stale_discarded',
+    'backoff_cached',
+    'collector_ttl_cache',
+    'auto_quota_gated_cache',
+    'host_cache_fallback',
+    'account_mismatch',
+    'unverified_identity'
+  ]) {
+    assert.equal(
+      isCacheableIdeStatusSummary({
+        ok: true,
+        connected: true,
+        syncState: 'unknown',
+        dataFreshness
+      }),
+      false,
+      `dataFreshness=${dataFreshness} should not be cacheable`
+    );
+  }
 
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'fresh' }),
-    true
-  );
-  assert.equal(isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'live' }), true);
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'unknown' }),
-    true
-  );
-  assert.equal(
-    isCacheableIdeStatusSummary({ ok: true, connected: true, syncState: 'cached' }),
-    true
-  );
+  for (const syncState of ['fresh', 'live', 'ok', 'unknown']) {
+    assert.equal(
+      isCacheableIdeStatusSummary({ ok: true, connected: true, syncState }),
+      true,
+      `syncState=${syncState} should be cacheable`
+    );
+    assert.equal(
+      isCacheableIdeStatusSummary({
+        ok: true,
+        connected: true,
+        syncState,
+        dataFreshness: null
+      }),
+      true,
+      `syncState=${syncState} with null dataFreshness should be cacheable`
+    );
+    assert.equal(
+      isCacheableIdeStatusSummary({
+        ok: true,
+        connected: true,
+        syncState,
+        dataFreshness: 'live'
+      }),
+      true,
+      `syncState=${syncState} with live dataFreshness should be cacheable`
+    );
+  }
 });
 
 test('/ide-status-summary skips caching transient quota errors and recovers on next force:false poll', async (t) => {
@@ -1855,4 +1867,121 @@ test('/ide-status-summary keeps caching healthy summaries with fresh, live, and 
     );
     assert.equal(bridge.getSnapshotCacheStats().hits, 1);
   }
+});
+
+test('/ide-status-summary does not pin backoff_cached summaries and fetches live quota on next poll', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-ide-bridge-backoff-cache-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const stateFile = path.join(tmpDir, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ rev: 1 }), 'utf8');
+
+  const sessId = 'sess-backoff-recovery';
+  let quotaMode = 'backoff_cached';
+  let quotaCalls = 0;
+
+  const bridge = createIdeBridge({
+    workspacePath: tmpDir,
+    snapshotFiles: [stateFile],
+    discoverLiveDaemonHubs: () => [{ origin: 'http://127.0.0.1:41904', hostKind: 'vscode' }],
+    connect: async () => ({
+      call: async () => ({
+        trajectorySummaries: {
+          [sessId]: {
+            summary: 'Backoff Cache Session',
+            workspacePath: tmpDir,
+            lastModifiedTime: Date.now()
+          }
+        }
+      })
+    }),
+    collect: async () => ({
+      workspacePath: tmpDir,
+      latest: { actual: 30000, budget: 200000, model: 'gemini-3-pro' }
+    }),
+    fetchQuotaSnapshotFromHost: async () => {
+      quotaCalls += 1;
+      if (quotaMode === 'backoff_cached') {
+        return {
+          ok: true,
+          backoffActive: true,
+          dataFreshness: 'backoff_cached',
+          snapshot: {
+            activeStatus: 'available',
+            badgeText: '40%',
+            syncState: 'cached',
+            activePool: { remainingFraction: 0.4 },
+            pools: [
+              {
+                poolKey: 'shared_gemini_main',
+                title: 'Gemini',
+                remainingFraction: 0.4,
+                percentText: '40%',
+                status: 'available'
+              }
+            ]
+          }
+        };
+      }
+      return {
+        ok: true,
+        snapshot: {
+          activeStatus: 'available',
+          badgeText: '95%',
+          syncState: 'live',
+          activePool: { remainingFraction: 0.95 },
+          pools: [
+            {
+              poolKey: 'shared_gemini_main',
+              title: 'Gemini',
+              remainingFraction: 0.95,
+              percentText: '95%',
+              status: 'available'
+            }
+          ]
+        }
+      };
+    },
+    getPluginSettings: () => ({})
+  });
+  t.after(() => bridge.dispose());
+
+  // 1. First poll returns a backoff_cached summary; it must not be pinned in statusSnapshotCache.
+  const poll1 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll1.ok, true);
+  assert.equal(poll1.connected, true);
+  assert.equal(poll1.syncState, 'cached');
+  assert.equal(poll1.dataFreshness, 'backoff_cached');
+  assert.equal(poll1.quotaSummary, '40%');
+  assert.equal(quotaCalls, 1);
+
+  // 2. Backoff expires while watched file stays unchanged; next force:false poll must fetch live data.
+  quotaMode = 'live';
+  const poll2 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll2.ok, true);
+  assert.equal(poll2.syncState, 'live');
+  assert.equal(poll2.dataFreshness, null);
+  assert.equal(poll2.quotaSummary, '95%');
+  assert.equal(quotaCalls, 2, 'poll 2 should fetch live quota instead of reusing backoff_cached');
+
+  // 3. Healthy live summary should now be cached on subsequent force:false poll.
+  const poll3 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll3.syncState, 'live');
+  assert.equal(poll3.quotaSummary, '95%');
+  assert.equal(quotaCalls, 2, 'live summary should hit statusSnapshotCache');
+  assert.equal(bridge.getSnapshotCacheStats().hits, 1);
+
+  // 4. A force:true poll returning backoff_cached must evict the previously cached live entry.
+  quotaMode = 'backoff_cached';
+  const poll4 = await bridge.dispatch('/ide-status-summary', { force: true });
+  assert.equal(poll4.syncState, 'cached');
+  assert.equal(poll4.dataFreshness, 'backoff_cached');
+  assert.equal(poll4.quotaSummary, '40%');
+  assert.equal(quotaCalls, 3);
+
+  // 5. Next force:false poll must fetch again rather than serving the evicted live entry.
+  quotaMode = 'live';
+  const poll5 = await bridge.dispatch('/ide-status-summary', { force: false });
+  assert.equal(poll5.syncState, 'live');
+  assert.equal(poll5.quotaSummary, '95%');
+  assert.equal(quotaCalls, 4, 'evicted entry should trigger fresh fetch on next poll');
 });

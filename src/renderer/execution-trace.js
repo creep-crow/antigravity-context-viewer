@@ -5985,12 +5985,21 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       const broadcastTraceAnn = (summary, resolvedCallKey = '', broadcastOpts = null) => {
         const effectiveCallKey = traceCallKey || String(resolvedCallKey || '').trim();
         const isClearStep = Boolean(broadcastOpts && broadcastOpts.clearStep === true);
-        if (summary) {
+        const hasSummaryContent = Boolean(
+          summary &&
+            (summary.count > 0 ||
+              summary.booleanValue !== null ||
+              summary.numericValue !== null ||
+              (Array.isArray(summary.labels) && summary.labels.length > 0) ||
+              summary.note)
+        );
+        const effectiveSummary = hasSummaryContent ? summary : null;
+        if (effectiveSummary) {
           if (effectiveCallKey) {
-            st.annotationsByCallKey.set(effectiveCallKey, summary);
+            st.annotationsByCallKey.set(effectiveCallKey, effectiveSummary);
           } else if (traceStepMapKey) {
-            st.annotationsByUnboundStepKey.set(traceStepMapKey, summary);
-            st.annotationsByStepKey.set(traceStepMapKey, summary);
+            st.annotationsByUnboundStepKey.set(traceStepMapKey, effectiveSummary);
+            st.annotationsByStepKey.set(traceStepMapKey, effectiveSummary);
           }
         } else {
           if (effectiveCallKey) {
@@ -6011,7 +6020,7 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
                 callKey: effectiveCallKey,
                 cascadeId: traceCascadeId,
                 stepIndex: traceStepIdx,
-                summary,
+                summary: effectiveSummary,
                 ...(isClearStep ? { clearStep: true } : {})
               }
             }));
@@ -6056,15 +6065,20 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           } else if (typeof st.opts?.annotationsApi?.upsert === 'function') {
             res = await st.opts.annotationsApi.upsert(payload);
           } else {
+            const hasLocalContent =
+              annDraft.booleanValue !== null ||
+              annDraft.numericValue !== null ||
+              annDraft.labels.length > 0 ||
+              Boolean(annDraft.note);
             res = {
               ok: true,
               summary: {
-                count: 1,
+                count: hasLocalContent ? 1 : 0,
                 booleanValue: annDraft.booleanValue,
                 numericValue: annDraft.numericValue,
                 labels: annDraft.labels.slice(),
                 note: annDraft.note,
-                updatedAtMs: Date.now()
+                updatedAtMs: hasLocalContent ? Date.now() : 0
               }
             };
           }
@@ -6076,13 +6090,18 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
           traceRecordHydrated = true;
           if (traceCallKey) st.hydratedAnnCallKeys.add(traceCallKey);
           if (traceStepMapKey) st.hydratedAnnStepKeys.add(traceStepMapKey);
+          const hasDraftContent =
+            annDraft.booleanValue !== null ||
+            annDraft.numericValue !== null ||
+            annDraft.labels.length > 0 ||
+            Boolean(annDraft.note);
           const summary = res.summary || {
-            count: 1,
+            count: hasDraftContent ? 1 : 0,
             booleanValue: annDraft.booleanValue,
             numericValue: annDraft.numericValue,
             labels: annDraft.labels.slice(),
             note: annDraft.note,
-            updatedAtMs: Date.now()
+            updatedAtMs: hasDraftContent ? Date.now() : 0
           };
           broadcastTraceAnn(summary, res?.annotation?.callKey || '');
           annStatusEl.textContent = copy.tlAnnSaved;
@@ -7459,7 +7478,15 @@ renderExecutionTraceInto = function renderExecutionTraceInto(containerEl, data, 
       };
       const stepIdx = parseExtStepIdx(d.stepIndex);
       const sk = (cid && stepIdx !== null) ? `${cid}#${stepIdx}` : '';
-      if (d.summary) {
+      const hasSummaryContent = Boolean(
+        d.summary &&
+          (d.summary.count > 0 ||
+            d.summary.booleanValue !== null ||
+            d.summary.numericValue !== null ||
+            (Array.isArray(d.summary.labels) && d.summary.labels.length > 0) ||
+            d.summary.note)
+      );
+      if (hasSummaryContent) {
         if (ck) {
           st.annotationsByCallKey.set(ck, d.summary);
         } else if (sk) {

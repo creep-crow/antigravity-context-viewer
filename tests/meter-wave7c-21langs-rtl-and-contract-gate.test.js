@@ -878,11 +878,12 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
   test('5.1 安装器依赖模块在 install/release/live/native-plugin/restore/vscode 清单 100% 对齐且磁盘存在', () => {
     assert.equal(
       installAdditions.length,
-      66,
-      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、request-replay.js 应全部纳入安装清单'
+      67,
+      '上游 59 个依赖及下游 runtime-manifest.js、runtime-utils.js、meter-redaction.js、meter-outbound-http.js、meter-otlp-exporter.js、meter-ledger-filter.js、meter-annotations.js、request-replay.js 应全部纳入安装清单'
     );
     for (const sharedMod of [
       'runtime-utils.js',
+      'meter-outbound-http.js',
       'meter-ledger-filter.js',
       'meter-annotations.js'
     ]) {
@@ -965,7 +966,9 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'isTestRuntimeEnv',
         'sleepSyncMs',
         'sleepSyncBrief',
-        'isLoopbackHost'
+        'isLoopbackHost',
+        'previewConfigBundleNonBlocking',
+        'resolveRecordCallsAttributionOptions'
       ],
       'request-replay.js': [
         'hydrateReplayContext',
@@ -989,6 +992,15 @@ test.describe('Group 5: 全仓安装器依赖模块导出契约与纯加载无�
         'loadAnnotationsIndexSync',
         'submitHttpRequestScores',
         'dispatchRequestAnnotationsAction'
+      ],
+      'meter-outbound-http.js': [
+        'parseIpv6AddressBytes',
+        'isBlockedMetadataHostname',
+        'isBlockedSsrfIpAddress',
+        'precheckOutboundDnsSsrf',
+        'destroySocketSafe',
+        'resolveOutboundProxyRoute',
+        'postOutboundJson'
       ],
       'meter-otlp-exporter.js': [
         'resolveEffectiveOtlpConfig',
