@@ -1,7 +1,50 @@
 (function initProtoPackD(rootScope) {
   'use strict';
   const __AGFspPlaceFixedTip = rootScope.__AGFspPlaceFixedTip;
-  const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || { capture: () => null, restore: () => {} };
+  const __AGFspScrollGuard = rootScope.__AGFspScrollGuard || {
+    capture: () => null,
+    restore: () => {}
+  };
+
+  function attachResizeObserver(el, onResize) {
+    if (typeof ResizeObserver === 'undefined' || !el) return null;
+    let lastW = 0,
+      lastH = 0,
+      raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const e = entries && entries[0];
+      if (!e) return;
+      const w = Math.round(e.contentRect.width),
+        h = Math.round(e.contentRect.height);
+      if (!(w > 0 && h > 0)) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        lastW = 0;
+        lastH = 0;
+        return;
+      }
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        onResize(w, h);
+      });
+    });
+    ro.observe(el);
+    return {
+      disconnect() {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        ro.disconnect();
+      }
+    };
+  }
 
   const PROTO_D_I18N = Object.freeze({
     'zh-CN': {
@@ -368,13 +411,17 @@
 
   function createTranslator(txFn, langHint) {
     const rawLang = String(
-      langHint
-      || (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang)
-      || 'zh-CN'
+      langHint ||
+        (typeof document !== 'undefined' &&
+          document.documentElement &&
+          document.documentElement.lang) ||
+        'zh-CN'
     );
     const normLang = /^zh-(tw|hk|mo|hant)/i.test(rawLang)
       ? 'zh-TW'
-      : (/^en/i.test(rawLang) ? 'en' : 'zh-CN');
+      : /^en/i.test(rawLang)
+        ? 'en'
+        : 'zh-CN';
     const dict = PROTO_D_I18N[normLang] || PROTO_D_I18N['zh-CN'];
     const zhDict = PROTO_D_I18N['zh-CN'];
     return function t(key, vars, fallback) {
@@ -384,12 +431,12 @@
         try {
           const r = txFn(key, fb);
           if (r && r !== key) out = String(r);
-        } catch (_) {  }
+        } catch (_) {}
       }
       if (vars && typeof vars === 'object') {
-        out = out.replace(/\{(\w+)\}/g, (_, k) => (
+        out = out.replace(/\{(\w+)\}/g, (_, k) =>
           vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''
-        ));
+        );
       }
       return out;
     };
@@ -399,13 +446,17 @@
   const sum = (a) => a.reduce((x, y) => x + y, 0);
 
   function escHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      '\'': '&#39;'
-    }[c]));
+    return String(s == null ? '' : s).replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[c]
+    );
   }
 
   function fmtTok(n) {
@@ -483,15 +534,19 @@
       const pt = root.host.getAttribute('data-panel-tone');
       if (pt === 'light' || (dt === 'light' && pt !== 'dark')) return 'light';
     }
-    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('th-light')) {
+    if (
+      typeof document !== 'undefined' &&
+      document.body &&
+      document.body.classList.contains('th-light')
+    ) {
       return 'light';
     }
     return 'dark';
   }
 
   function readPalette(el, themeHint, sharedCss) {
-    const cs = (!sharedCss && typeof getComputedStyle === 'function') ? getComputedStyle(el) : null;
-    const g = (k) => (sharedCss ? sharedCss.get(k) : (cs ? cs.getPropertyValue(k).trim() : ''));
+    const cs = !sharedCss && typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+    const g = (k) => (sharedCss ? sharedCss.get(k) : cs ? cs.getPropertyValue(k).trim() : '');
     const isLight = detectTheme(el, themeHint) === 'light';
     return {
       isLight,
@@ -515,17 +570,22 @@
         '--ag-alt': g('--ag-alt') || (isLight ? '#2889AD' : '#38A3C7'),
         '--ag-unp': g('--ag-unp') || (isLight ? '#B87D22' : '#C9973F')
       },
-      font: g('--ff') || '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif'
+      font:
+        g('--ff') ||
+        '"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif'
     };
   }
 
   function ensureTipEl(anchorEl) {
     if (typeof document === 'undefined') return null;
     const root = anchorEl && anchorEl.getRootNode ? anchorEl.getRootNode() : document;
-    const parent = (root && root !== document && root.appendChild) ? root : document.body;
-    let tip = (root && root.getElementById ? root.getElementById('fsp-pd-tip') : null)
-      || (root && root.querySelector ? root.querySelector('#fsp-pd-tip') : null)
-      || document.getElementById('fsp-pd-tip');
+    const parent = root && root !== document && root.appendChild ? root : document.body;
+    let tip =
+      (root && root.getElementById ? root.getElementById('fsp-pd-tip') : null) ||
+      (root && root.querySelector ? root.querySelector('#fsp-pd-tip') : null) ||
+      (typeof document.getElementById === 'function'
+        ? document.getElementById('fsp-pd-tip')
+        : null);
     if (!tip && parent) {
       tip = document.createElement('div');
       tip.id = 'fsp-pd-tip';
@@ -538,9 +598,12 @@
     return tip;
   }
 
-  const SVG_REFRESH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.45-3.72"/><path d="M13.5 2.8v2.7h-2.7"/></svg>';
-  const SVG_EXPAND = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.8 2.8h3.4v3.4M6.2 13.2H2.8V9.8M13.2 2.8 9.2 6.8M2.8 13.2l4-4"/></svg>';
-  const SVG_SHRINK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 6.2H9.8V2.8M2.8 9.8h3.4v3.4M9.8 6.2l3.4-3.4M6.2 9.8l-3.4 3.4"/></svg>';
+  const SVG_REFRESH =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.45-3.72"/><path d="M13.5 2.8v2.7h-2.7"/></svg>';
+  const SVG_EXPAND =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.8 2.8h3.4v3.4M6.2 13.2H2.8V9.8M13.2 2.8 9.2 6.8M2.8 13.2l4-4"/></svg>';
+  const SVG_SHRINK =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 6.2H9.8V2.8M2.8 9.8h3.4v3.4M9.8 6.2l3.4-3.4M6.2 9.8l-3.4 3.4"/></svg>';
 
   function botSVG(roleType, state, accentVar, size, opts) {
     const sz = size == null ? 28 : size;
@@ -548,7 +611,7 @@
     const st = state || 'done';
     const role = roleType || 'worker';
     const col = accentVar ? `var(${accentVar})` : 'var(--ag-main)';
-    const tipCol = st === 'blocked' ? 'var(--bad)' : (st === 'waiting' ? 'var(--warn)' : col);
+    const tipCol = st === 'blocked' ? 'var(--bad)' : st === 'waiting' ? 'var(--warn)' : col;
     const showOrbit = st === 'working' && sz >= 24 && !o.noOrbit;
     const showDoneBadge = st === 'done' && sz >= 22 && !o.noBadge;
     const showWarnBadge = st === 'blocked' && sz >= 22 && !o.noBadge;
@@ -610,8 +673,18 @@
   function inferRoleType(name, roleStr, isMain) {
     if (isMain) return 'coordinator';
     const s = `${name || ''} ${roleStr || ''}`.toLowerCase();
-    if (/\u63a2\u7d22|\u5ba1\u8ba1|\u7814\u7a76|\u89c6\u89c9|\u5b89\u5168|\u5ba1\u67e5|explore|research|audit|review|inspect/.test(s)) return 'research';
-    if (/\u538b\u6d4b|\u5355\u6d4b|\u8f7b\u9a91|\u52a9\u624b|\u5feb\u901f|helper|fast|flash|bench|test/.test(s)) return 'helper';
+    if (
+      /\u63a2\u7d22|\u5ba1\u8ba1|\u7814\u7a76|\u89c6\u89c9|\u5b89\u5168|\u5ba1\u67e5|explore|research|audit|review|inspect/.test(
+        s
+      )
+    )
+      return 'research';
+    if (
+      /\u538b\u6d4b|\u5355\u6d4b|\u8f7b\u9a91|\u52a9\u624b|\u5feb\u901f|helper|fast|flash|bench|test/.test(
+        s
+      )
+    )
+      return 'helper';
     return 'worker';
   }
 
@@ -645,7 +718,7 @@
 
     if (Array.isArray(ld.agentOrder) && ld.hubByAgent && Array.isArray(ld.requests)) {
       const reqs = ld.requests.map((r, i) => ({
-        n: Number(r.n != null ? r.n : (i + 1)),
+        n: Number(r.n != null ? r.n : i + 1),
         agentName: String(r.agentName || 'main'),
         isMain: Boolean(r.isMain || r.agentName === 'main'),
         model: String(r.model || r.modelShort || '—'),
@@ -656,12 +729,23 @@
         cacheWriteTokens: Math.max(0, Number(r.cacheWriteTokens ?? 0)),
         cacheReadTokens: Math.max(0, Number(r.cacheReadTokens ?? 0)),
         outputTokens: Math.max(0, Number(r.outputTokens ?? 0)),
-        totalTokens: Math.max(0, Number(
-          r.totalTokens
-          ?? ((r.freshInputTokens || 0) + (r.cacheWriteTokens || 0) + (r.cacheReadTokens || 0) + (r.outputTokens || 0))
-        )),
+        totalTokens: Math.max(
+          0,
+          Number(
+            r.totalTokens ??
+              (r.freshInputTokens || 0) +
+                (r.cacheWriteTokens || 0) +
+                (r.cacheReadTokens || 0) +
+                (r.outputTokens || 0)
+          )
+        ),
         costUSD: r.costUSD != null && Number.isFinite(Number(r.costUSD)) ? Number(r.costUSD) : null,
-        priced: r.priced !== undefined ? Boolean(r.priced) : (r.isPriced !== undefined ? Boolean(r.isPriced) : (r.costUSD != null)),
+        priced:
+          r.priced !== undefined
+            ? Boolean(r.priced)
+            : r.isPriced !== undefined
+              ? Boolean(r.isPriced)
+              : r.costUSD != null,
         isStreaming: Boolean(r.isStreaming)
       }));
       const hubCopy = {};
@@ -669,27 +753,35 @@
         const h = ld.hubByAgent[nm] || {};
         const isMain = Boolean(h.isMain || nm === 'main');
         const unp = h.colorVar === '--ag-unp';
-        hubCopy[nm] = Object.assign({
-          name: nm,
-          label: h.label || nm,
-          role: h.role || tr(`c11.role.${h.roleType || (isMain ? 'coordinator' : 'worker')}`),
-          roleType: h.roleType || inferRoleType(nm, h.role, isMain),
-          isMain,
-          model: h.model || h.modelShort || '—',
-          modelShort: h.modelShort || compactModelName(h.model),
-          tierTag: h.tierTag || extractTierTag(h.model, !unp),
-          baseStatus: h.baseStatus || h.status || 'completed',
-          colorVar: h.colorVar || agentColorVar(idx, isMain, unp),
-          tokPerSec: Number(h.tokPerSec || 84),
-          toolCalls: Number(h.toolCalls || 0),
-          progressPct: h.progressPct != null ? Number(h.progressPct) : (h.baseStatus === 'completed' ? 100 : 72),
-          dispatchStep: h.dispatchStep || `S${String(idx + 1).padStart(2, '0')}`,
-          liveBubble: h.liveBubble || h.taskTitle || '',
-          span: Array.isArray(h.span) ? h.span : [-200, -2],
-          taskTitle: h.taskTitle || '',
-          taskStatus: h.taskStatus || h.baseStatus || 'completed',
-          receipt: h.receipt || ''
-        }, h);
+        hubCopy[nm] = Object.assign(
+          {
+            name: nm,
+            label: h.label || nm,
+            role: h.role || tr(`c11.role.${h.roleType || (isMain ? 'coordinator' : 'worker')}`),
+            roleType: h.roleType || inferRoleType(nm, h.role, isMain),
+            isMain,
+            model: h.model || h.modelShort || '—',
+            modelShort: h.modelShort || compactModelName(h.model),
+            tierTag: h.tierTag || extractTierTag(h.model, !unp),
+            baseStatus: h.baseStatus || h.status || 'completed',
+            colorVar: h.colorVar || agentColorVar(idx, isMain, unp),
+            tokPerSec: Number(h.tokPerSec || 84),
+            toolCalls: Number(h.toolCalls || 0),
+            progressPct:
+              h.progressPct != null
+                ? Number(h.progressPct)
+                : h.baseStatus === 'completed'
+                  ? 100
+                  : 72,
+            dispatchStep: h.dispatchStep || `S${String(idx + 1).padStart(2, '0')}`,
+            liveBubble: h.liveBubble || h.taskTitle || '',
+            span: Array.isArray(h.span) ? h.span : [-200, -2],
+            taskTitle: h.taskTitle || '',
+            taskStatus: h.taskStatus || h.baseStatus || 'completed',
+            receipt: h.receipt || ''
+          },
+          h
+        );
       });
       return {
         winSec: Math.max(30, Number(ld.winSec || ld.timelineWindowSec || 240)),
@@ -700,19 +792,26 @@
       };
     }
 
-    const rawReqsSrc = Array.isArray(ld.asc) && ld.asc.length
-      ? ld.asc
-      : (Array.isArray(ld.requests) && ld.requests.length
-        ? [...ld.requests].sort((a, b) => (a.n || 0) - (b.n || 0))
-        : (Array.isArray(ld.calls) ? ld.calls : []));
+    const rawReqsSrc =
+      Array.isArray(ld.asc) && ld.asc.length
+        ? ld.asc
+        : Array.isArray(ld.requests) && ld.requests.length
+          ? [...ld.requests].sort((a, b) => (a.n || 0) - (b.n || 0))
+          : Array.isArray(ld.calls)
+            ? ld.calls
+            : [];
     const rawSteps = Array.isArray(ld.steps) ? ld.steps : [];
     const rawAgents = Array.isArray(ld.agents) ? ld.agents : [];
     const fleetSubs = Array.isArray(ld.agentFleetSummary && ld.agentFleetSummary.subagents)
       ? ld.agentFleetSummary.subagents
       : [];
-    const delegatedTasks = Array.isArray(ld.agentFleetSummary && ld.agentFleetSummary.delegatedTasks)
+    const delegatedTasks = Array.isArray(
+      ld.agentFleetSummary && ld.agentFleetSummary.delegatedTasks
+    )
       ? ld.agentFleetSummary.delegatedTasks
-      : (Array.isArray(ld.taskList) ? ld.taskList : []);
+      : Array.isArray(ld.taskList)
+        ? ld.taskList
+        : [];
 
     let maxTsMs = 0;
     let minRelSec = 0;
@@ -727,19 +826,28 @@
 
     let minComputedRel = minRelSec;
     const rawReqs = rawReqsSrc.map((r, idx) => {
-      const isMain = r.isMain !== undefined
-        ? Boolean(r.isMain)
-        : (r.agentRole ? r.agentRole !== 'subagent' : (!r.agentName || r.agentName === 'main'));
+      const isMain =
+        r.isMain !== undefined
+          ? Boolean(r.isMain)
+          : r.agentRole
+            ? r.agentRole !== 'subagent'
+            : !r.agentName || r.agentName === 'main';
       const agentName = String(r.agentName || (isMain ? 'main' : `subagent-${idx + 1}`));
       const cw = Math.max(0, Number(r.cacheWriteTokens ?? r.cacheCreationInputTokens ?? 0));
       const rawFresh = Math.max(0, Number(r.freshInputTokens ?? r.inputTokens ?? 0));
-      const freshIn = r.uncachedFreshTokens != null
-        ? Math.max(0, Number(r.uncachedFreshTokens))
-        : (r.freshInputIncludesCacheWrite ? Math.max(0, rawFresh - cw) : rawFresh);
+      const freshIn =
+        r.uncachedFreshTokens != null
+          ? Math.max(0, Number(r.uncachedFreshTokens))
+          : r.freshInputIncludesCacheWrite
+            ? Math.max(0, rawFresh - cw)
+            : rawFresh;
       const cacheRead = Math.max(0, Number(r.cacheReadTokens ?? r.cacheTokens ?? 0));
       const output = Math.max(0, Number(r.outputTokens ?? 0));
-      const totalTokens = Math.max(0, Number(r.totalTokens ?? (freshIn + cw + cacheRead + output)));
-      const dur = Math.max(0.2, Number(r.totalDurationSec ?? r.modelDurationSec ?? r.durationSec ?? 1.4));
+      const totalTokens = Math.max(0, Number(r.totalTokens ?? freshIn + cw + cacheRead + output));
+      const dur = Math.max(
+        0.2,
+        Number(r.totalDurationSec ?? r.modelDurationSec ?? r.durationSec ?? 1.4)
+      );
       let relSec;
       if (r.relSec != null && Number.isFinite(Number(r.relSec))) {
         relSec = Number(r.relSec);
@@ -749,16 +857,20 @@
         relSec = -(rawReqsSrc.length - idx) * 8;
       }
       if (relSec - dur < minComputedRel) minComputedRel = relSec - dur;
-      const priced = r.isPriced !== undefined
-        ? Boolean(r.isPriced)
-        : (r.priced !== undefined ? Boolean(r.priced) : (r.costUSD != null && Number.isFinite(Number(r.costUSD))));
-      const costUSD = priced && r.costUSD != null && Number.isFinite(Number(r.costUSD))
-        ? Number(r.costUSD)
-        : null;
+      const priced =
+        r.isPriced !== undefined
+          ? Boolean(r.isPriced)
+          : r.priced !== undefined
+            ? Boolean(r.priced)
+            : r.costUSD != null && Number.isFinite(Number(r.costUSD));
+      const costUSD =
+        priced && r.costUSD != null && Number.isFinite(Number(r.costUSD))
+          ? Number(r.costUSD)
+          : null;
       const model = String(r.model || r.modelShort || '—');
       const modelShort = String(r.modelShort || compactModelName(model));
       return {
-        n: Number(r.n != null ? r.n : (idx + 1)),
+        n: Number(r.n != null ? r.n : idx + 1),
         agentName,
         isMain,
         model,
@@ -781,7 +893,9 @@
 
     const winSec = Math.max(
       60,
-      Number(ld.winSec || ld.timelineWindowSec || Math.ceil(Math.abs(minComputedRel) / 30) * 30 || 240)
+      Number(
+        ld.winSec || ld.timelineWindowSec || Math.ceil(Math.abs(minComputedRel) / 30) * 30 || 240
+      )
     );
 
     const orderSet = new Set();
@@ -809,7 +923,8 @@
     const hubByAgent = {};
     agentOrder.forEach((nm, idx) => {
       const meta = agentMetaMap.get(nm) || {};
-      const fleetMeta = fleetSubs.find((s) => s && (s.name === nm || s.agentId === nm || s.role === nm)) || {};
+      const fleetMeta =
+        fleetSubs.find((s) => s && (s.name === nm || s.agentId === nm || s.role === nm)) || {};
       const subReqs = rawReqs.filter((r) => r.agentName === nm);
       const reqNums = new Set(subReqs.map((r) => r.n));
       const isMain = Boolean(meta.isMain || nm === 'main');
@@ -818,63 +933,92 @@
       if (!toolCalls && rawSteps.length) {
         for (let si = 0; si < rawSteps.length; si++) {
           const st = rawSteps[si];
-          if (st.lane !== 'model' && st.lane !== 'subagent' && ((st.reqNum != null && reqNums.has(st.reqNum)) || (isMain && agentOrder.length === 1))) {
+          if (
+            st.lane !== 'model' &&
+            st.lane !== 'subagent' &&
+            ((st.reqNum != null && reqNums.has(st.reqNum)) || (isMain && agentOrder.length === 1))
+          ) {
             toolCalls++;
           }
         }
       }
 
       const lastReq = subReqs[subReqs.length - 1] || null;
-      const model = String(meta.model || fleetMeta.model || (lastReq && lastReq.model) || meta.modelShort || '—');
-      const modelShort = String(meta.modelShort || (lastReq && lastReq.modelShort) || compactModelName(model));
+      const model = String(
+        meta.model || fleetMeta.model || (lastReq && lastReq.model) || meta.modelShort || '—'
+      );
+      const modelShort = String(
+        meta.modelShort || (lastReq && lastReq.modelShort) || compactModelName(model)
+      );
       const hasPriced = subReqs.some((r) => r.priced && r.costUSD != null);
       const isUnpricedOnly = subReqs.length > 0 && !hasPriced;
-      const hasFail = subReqs.some((r) => r.isFailed) || String(meta.status || '').toLowerCase() === 'blocked';
-      const isRunning = subReqs.some((r) => r.isStreaming)
-        || String(meta.status || '').toLowerCase() === 'running'
-        || String(meta.status || '').toLowerCase() === 'working'
-        || (isMain && Boolean(ld.isLiveStreaming));
+      const hasFail =
+        subReqs.some((r) => r.isFailed) || String(meta.status || '').toLowerCase() === 'blocked';
+      const isRunning =
+        subReqs.some((r) => r.isStreaming) ||
+        String(meta.status || '').toLowerCase() === 'running' ||
+        String(meta.status || '').toLowerCase() === 'working' ||
+        (isMain && Boolean(ld.isLiveStreaming));
       const isWaiting = String(meta.status || '').toLowerCase() === 'waiting';
-      const baseStatus = hasFail ? 'blocked' : (isRunning ? 'running' : (isWaiting ? 'waiting' : (subReqs.length > 0 ? 'completed' : 'waiting')));
+      const baseStatus = hasFail
+        ? 'blocked'
+        : isRunning
+          ? 'running'
+          : isWaiting
+            ? 'waiting'
+            : subReqs.length > 0
+              ? 'completed'
+              : 'waiting';
 
       const tpsArr = subReqs.map((r) => r.tps).filter((v) => v != null && v > 0);
       const totOut = sum(subReqs.map((r) => r.outputTokens));
       const totDur = sum(subReqs.map((r) => r.totalDurationSec));
-      const tokPerSec = Number(meta.tokPerSec || fleetMeta.tokPerSec || (
-        tpsArr.length
-          ? Math.round(sum(tpsArr) / tpsArr.length)
-          : (totDur > 0 && totOut > 0 ? Math.round(totOut / Math.max(0.4, totDur * 0.55)) : 0)
-      ));
+      const tokPerSec = Number(
+        meta.tokPerSec ||
+          fleetMeta.tokPerSec ||
+          (tpsArr.length
+            ? Math.round(sum(tpsArr) / tpsArr.length)
+            : totDur > 0 && totOut > 0
+              ? Math.round(totOut / Math.max(0.4, totDur * 0.55))
+              : 0)
+      );
 
-      const minSpan = subReqs.length ? Math.min(...subReqs.map((r) => r.relSec - r.totalDurationSec)) : -winSec * 0.6;
+      const minSpan = subReqs.length
+        ? Math.min(...subReqs.map((r) => r.relSec - r.totalDurationSec))
+        : -winSec * 0.6;
       const maxSpan = subReqs.length ? Math.max(...subReqs.map((r) => r.relSec)) : -4;
-      const roleType = meta.roleType || fleetMeta.roleType || inferRoleType(nm, meta.role || fleetMeta.role, isMain);
+      const roleType =
+        meta.roleType ||
+        fleetMeta.roleType ||
+        inferRoleType(nm, meta.role || fleetMeta.role, isMain);
       const role = meta.role || fleetMeta.role || tr(`c11.role.${roleType}`);
-      const firstStep = subReqs.length && subReqs[0].stepIndex != null
-        ? `S${String(subReqs[0].stepIndex).padStart(2, '0')}`
-        : `S${String(idx + 1).padStart(2, '0')}`;
-      const matchedTask = delegatedTasks.find((tk) => tk && (tk.agentName === nm || tk.owner === nm))
-        || (isMain ? delegatedTasks[0] : delegatedTasks[idx])
-        || null;
+      const firstStep =
+        subReqs.length && subReqs[0].stepIndex != null
+          ? `S${String(subReqs[0].stepIndex).padStart(2, '0')}`
+          : `S${String(idx + 1).padStart(2, '0')}`;
+      const matchedTask =
+        delegatedTasks.find((tk) => tk && (tk.agentName === nm || tk.owner === nm)) ||
+        (isMain ? delegatedTasks[0] : delegatedTasks[idx]) ||
+        null;
       const taskTitle = String(
-        meta.taskTitle
-        || fleetMeta.taskTitle
-        || (matchedTask && (matchedTask.title || matchedTask.summary))
-        || (isMain ? tr('c11.fallback.mainTask') : tr('c11.fallback.subTask'))
+        meta.taskTitle ||
+          fleetMeta.taskTitle ||
+          (matchedTask && (matchedTask.title || matchedTask.summary)) ||
+          (isMain ? tr('c11.fallback.mainTask') : tr('c11.fallback.subTask'))
       );
       const receipt = String(
-        meta.receipt
-        || fleetMeta.receipt
-        || tr('c11.fallback.receipt', {
-          reqs: subReqs.length,
-          tok: fmtTok(sum(subReqs.map((r) => r.totalTokens))),
-          tools: toolCalls
-        })
+        meta.receipt ||
+          fleetMeta.receipt ||
+          tr('c11.fallback.receipt', {
+            reqs: subReqs.length,
+            tok: fmtTok(sum(subReqs.map((r) => r.totalTokens))),
+            tools: toolCalls
+          })
       );
       const liveBubble = String(
-        meta.liveBubble
-        || fleetMeta.liveBubble
-        || (subReqs.length > 0 ? taskTitle : tr('c11.fallback.waitBubble'))
+        meta.liveBubble ||
+          fleetMeta.liveBubble ||
+          (subReqs.length > 0 ? taskTitle : tr('c11.fallback.waitBubble'))
       );
 
       hubByAgent[nm] = {
@@ -890,12 +1034,21 @@
         colorVar: meta.colorVar || agentColorVar(idx, isMain, isUnpricedOnly),
         tokPerSec,
         toolCalls,
-        progressPct: meta.progressPct != null
-          ? clamp(Number(meta.progressPct), 0, 100)
-          : (baseStatus === 'completed' ? 100 : (baseStatus === 'running' ? 72 : (baseStatus === 'blocked' ? 48 : 30))),
+        progressPct:
+          meta.progressPct != null
+            ? clamp(Number(meta.progressPct), 0, 100)
+            : baseStatus === 'completed'
+              ? 100
+              : baseStatus === 'running'
+                ? 72
+                : baseStatus === 'blocked'
+                  ? 48
+                  : 30,
         dispatchStep: String(meta.dispatchStep || firstStep),
         liveBubble,
-        span: Array.isArray(meta.span) ? meta.span : [clamp(minSpan, -winSec, -2), clamp(maxSpan, -winSec + 2, -0.5)],
+        span: Array.isArray(meta.span)
+          ? meta.span
+          : [clamp(minSpan, -winSec, -2), clamp(maxSpan, -winSec + 2, -0.5)],
         taskTitle,
         taskStatus: meta.taskStatus || (baseStatus === 'running' ? 'in_progress' : baseStatus),
         receipt
@@ -903,7 +1056,9 @@
     });
 
     rawReqs.sort((a, b) => a.relSec - b.relSec);
-    rawReqs.forEach((r, i) => { if (!r.n) r.n = i + 1; });
+    rawReqs.forEach((r, i) => {
+      if (!r.n) r.n = i + 1;
+    });
 
     return {
       winSec,
@@ -918,10 +1073,10 @@
     const tr = filter && filter.trange ? filter.trange : null;
     const matchedReqs = tr
       ? D.requests.filter((r) => {
-        const rEnd = r.relSec;
-        const rStart = rEnd - Math.max(0.5, r.totalDurationSec);
-        return rEnd >= tr[0] && rStart <= tr[1];
-      })
+          const rEnd = r.relSec;
+          const rStart = rEnd - Math.max(0.5, r.totalDurationSec);
+          return rEnd >= tr[0] && rStart <= tr[1];
+        })
       : D.requests;
 
     const byName = new Map();
@@ -977,8 +1132,10 @@
         aOut += r.outputTokens;
         aTot += r.totalTokens;
         aDur += r.totalDurationSec;
-        if (r.priced && r.costUSD != null) { aCost += r.costUSD; aPriced++; }
-        else aUnpriced++;
+        if (r.priced && r.costUSD != null) {
+          aCost += r.costUSD;
+          aPriced++;
+        } else aUnpriced++;
         if (maxReqNum == null || r.n > maxReqNum) maxReqNum = r.n;
       });
       const denom = aIn + aCw + aCa;
@@ -987,11 +1144,28 @@
       const isBlocked = !tr && hub.baseStatus === 'blocked';
       const isWaiting = !tr && hub.baseStatus === 'waiting';
       const isUnpricedOnly = reqCount > 0 && aPriced === 0;
-      const botState = isBlocked ? 'blocked' : (isRunning ? 'working' : (isWaiting ? 'waiting' : (reqCount === 0 ? 'waiting' : 'done')));
-      const statusKey = isBlocked ? 'blocked' : (isRunning ? 'running' : (isWaiting ? 'waiting' : (reqCount === 0 ? 'idle' : 'completed')));
+      const botState = isBlocked
+        ? 'blocked'
+        : isRunning
+          ? 'working'
+          : isWaiting
+            ? 'waiting'
+            : reqCount === 0
+              ? 'waiting'
+              : 'done';
+      const statusKey = isBlocked
+        ? 'blocked'
+        : isRunning
+          ? 'running'
+          : isWaiting
+            ? 'waiting'
+            : reqCount === 0
+              ? 'idle'
+              : 'completed';
       const fullCount = D.requests.filter((r) => r.agentName === nm).length;
       const scaleRatio = fullCount > 0 ? reqCount / fullCount : 0;
-      const toolCallsScaled = reqCount > 0 ? Math.max(1, Math.round((hub.toolCalls || 0) * scaleRatio)) : 0;
+      const toolCallsScaled =
+        reqCount > 0 ? Math.max(1, Math.round((hub.toolCalls || 0) * scaleRatio)) : 0;
 
       let sharePct = 0;
       let shareBasis = 'cost';
@@ -1001,10 +1175,11 @@
         sharePct = (aCost / totalCostUSD) * 100;
         shareBasis = 'cost';
       } else {
-        sharePct = isUnpricedOnly || totalCostUSD <= 0
-          ? (aTot / Math.max(1, totalTokens)) * 100
-          : (aCost / totalCostUSD) * 100;
-        shareBasis = (isUnpricedOnly || totalCostUSD <= 0) ? 'token' : 'cost';
+        sharePct =
+          isUnpricedOnly || totalCostUSD <= 0
+            ? (aTot / Math.max(1, totalTokens)) * 100
+            : (aCost / totalCostUSD) * 100;
+        shareBasis = isUnpricedOnly || totalCostUSD <= 0 ? 'token' : 'cost';
       }
 
       const fullReqs = D.requests.filter((r) => r.agentName === nm);
@@ -1093,20 +1268,26 @@
     let t = createTranslator(opts.tx, opts.lang);
     const tipEl = ensureTipEl(cardEl);
 
-    const initFilter = opts.filter && typeof opts.filter === 'object'
-      ? {
-        agent: opts.filter.agent || null,
-        agents: Array.isArray(opts.filter.agents) ? [...opts.filter.agents] : null,
-        trange: Array.isArray(opts.filter.trange) && opts.filter.trange.length === 2 ? [...opts.filter.trange] : null
-      }
-      : { agent: null, agents: null, trange: null };
+    const initFilter =
+      opts.filter && typeof opts.filter === 'object'
+        ? {
+            agent: opts.filter.agent || null,
+            agents: Array.isArray(opts.filter.agents) ? [...opts.filter.agents] : null,
+            trange:
+              Array.isArray(opts.filter.trange) && opts.filter.trange.length === 2
+                ? [...opts.filter.trange]
+                : null
+          }
+        : { agent: null, agents: null, trange: null };
 
     const st = {
       hostEl: cardEl,
       cardEl: null,
       opts,
       theme: detectTheme(cardEl, opts.theme),
-      viz: VALID_VIZ.includes(opts.cardView || opts.viz || opts.initialView) ? (opts.cardView || opts.viz || opts.initialView) : 'squad',
+      viz: VALID_VIZ.includes(opts.cardView || opts.viz || opts.initialView)
+        ? opts.cardView || opts.viz || opts.initialView
+        : 'squad',
       animOn: opts.anim !== undefined ? Boolean(opts.anim) : true,
       freeze: Boolean(opts.freeze),
       isFullscreen: Boolean(opts.isFullscreen || opts.forceTier === 'FS' || opts.tier === 'FS'),
@@ -1123,7 +1304,15 @@
       pal: null,
       agCanvas: null,
       drawLanesOverlay: null,
-      agAnim: { hoverLane: -1, drag: null, locked: null, snap: null, fade: null, rafId: 0, lastPaintMs: 0 },
+      agAnim: {
+        hoverLane: -1,
+        drag: null,
+        locked: null,
+        snap: null,
+        fade: null,
+        rafId: 0,
+        lastPaintMs: 0
+      },
       lastDragPerf: null,
       destroyed: false
     };
@@ -1131,11 +1320,8 @@
     const q = (sel, root) => (root || st.cardEl || cardEl).querySelector(sel);
     const qa = (sel, root) => Array.from((root || st.cardEl || cardEl).querySelectorAll(sel));
 
-    const hasAnyFilter = () => Boolean(
-      st.filter.agent
-      || (st.filter.agents && st.filter.agents.length)
-      || st.filter.trange
-    );
+    const hasAnyFilter = () =>
+      Boolean(st.filter.agent || (st.filter.agents && st.filter.agents.length) || st.filter.trange);
 
     const isAgentActive = (agName) => {
       if (st.filter.agent) return agName === st.filter.agent;
@@ -1162,14 +1348,22 @@
     };
 
     const measureHost = () => {
-      const r = cardEl.getBoundingClientRect ? cardEl.getBoundingClientRect() : { width: 0, height: 0 };
-      const w = Math.max(200, Math.round(Number(st.opts.width || st.opts.w || r.width || cardEl.clientWidth || 980)));
-      const h = Math.max(32, Math.round(Number(st.opts.height || st.opts.h || r.height || cardEl.clientHeight || 560)));
+      const r = cardEl.getBoundingClientRect
+        ? cardEl.getBoundingClientRect()
+        : { width: 0, height: 0 };
+      const w = Math.max(
+        200,
+        Math.round(Number(st.opts.width || st.opts.w || r.width || cardEl.clientWidth || 980))
+      );
+      const h = Math.max(
+        32,
+        Math.round(Number(st.opts.height || st.opts.h || r.height || cardEl.clientHeight || 560))
+      );
       st.w = w;
       st.h = h;
       st.iw = Math.max(200, w - 2);
       const forced = st.opts.forceTier || st.opts.tier;
-      st.tier = (forced === 'FS' || forced === 'XS') ? forced : tierOf(w, h);
+      st.tier = forced === 'FS' || forced === 'XS' ? forced : tierOf(w, h);
       st.isFullscreen = st.tier === 'FS' || Boolean(st.opts.isFullscreen);
     };
 
@@ -1180,9 +1374,12 @@
         { id: 'lanes', name: t('c11.viz.lanes'), full: t('c11.viz.lanesFull') },
         { id: 'board', name: t('c11.viz.board'), full: t('c11.viz.boardFull') }
       ];
-      const btns = modes.map((m) => (
-        `<button type="button" data-card-viz="${m.id}" data-fsp-vsw="agent-collab:${m.id}" aria-pressed="${m.id === activeViz ? 'true' : 'false'}" title="${escHtml(m.full)}">${escHtml(m.name)}</button>`
-      )).join('');
+      const btns = modes
+        .map(
+          (m) =>
+            `<button type="button" data-card-viz="${m.id}" data-fsp-vsw="agent-collab:${m.id}" aria-pressed="${m.id === activeViz ? 'true' : 'false'}" title="${escHtml(m.full)}">${escHtml(m.name)}</button>`
+        )
+        .join('');
       const animBtn = compact
         ? ''
         : `<button type="button" class="anim-btn" data-act="toggle-anim" aria-pressed="${animOn ? 'true' : 'false'}" title="${escHtml(t('c11.anim.tip'))}"><i></i><span>${escHtml(animOn ? t('c11.anim.on') : t('c11.anim.off'))}</span></button>`;
@@ -1192,12 +1389,15 @@
     function buildDetailDockHtml(ag) {
       if (!ag) return '';
       const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
-      const stCls = ag.botState === 'working' ? 'ru' : (ag.botState === 'blocked' ? 'wa' : 'ok');
-      const stLbl = ag.botState === 'working'
-        ? t('c11.st.dock.working')
-        : (ag.botState === 'waiting'
-          ? t('c11.st.dock.waiting')
-          : (ag.botState === 'blocked' ? t('c11.st.dock.blocked') : t('c11.st.dock.done')));
+      const stCls = ag.botState === 'working' ? 'ru' : ag.botState === 'blocked' ? 'wa' : 'ok';
+      const stLbl =
+        ag.botState === 'working'
+          ? t('c11.st.dock.working')
+          : ag.botState === 'waiting'
+            ? t('c11.st.dock.waiting')
+            : ag.botState === 'blocked'
+              ? t('c11.st.dock.blocked')
+              : t('c11.st.dock.done');
       return `<div class="detail-dock" data-focus-ag="${escHtml(ag.name)}">
     <div class="dd-row1">
       <span class="dd-who">${botSVG(ag.roleType, ag.botState, ag.colorVar, 20, { noOrbit: true, noBadge: true })}<span>${escHtml(ag.label)}</span></span>
@@ -1228,18 +1428,20 @@
     function buildSquadDeckHtml(ledger, tier, iw) {
       const filterActive = hasAnyFilter();
       const ags = ledger.agents;
-      const maxCols = iw >= 860 ? 5 : (iw >= 560 ? 3 : 2);
+      const maxCols = iw >= 860 ? 5 : iw >= 560 ? 3 : 2;
       const cols = Math.min(maxCols, Math.max(1, ags.length));
       const isMultiRow = ags.length > maxCols;
       const deckCls = isMultiRow ? 'sq-deck sq-multi-row' : 'sq-deck';
 
-      const items = ags.map((ag) => {
-        const active = isAgentActive(ag.name);
-        const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
-        const cls = ['sq-pod', filterActive && !active ? 'dim' : ''].filter(Boolean).join(' ');
-        const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
-        const botSz = isMultiRow ? 22 : 26;
-        return `<button type="button" class="${cls}" style="--c:var(${ag.colorVar})" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">
+      const items = ags
+        .map((ag) => {
+          const active = isAgentActive(ag.name);
+          const isSel =
+            st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+          const cls = ['sq-pod', filterActive && !active ? 'dim' : ''].filter(Boolean).join(' ');
+          const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
+          const botSz = isMultiRow ? 22 : 26;
+          return `<button type="button" class="${cls}" style="--c:var(${ag.colorVar})" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">
       <div class="sq-head">
         <span class="sq-av">${botSVG(ag.roleType, ag.botState, ag.colorVar, botSz)}</span>
         <div class="sq-id">
@@ -1251,7 +1453,8 @@
       <div class="sq-prog"><i style="width:${ag.progressPct}%"></i></div>
       <div class="sq-bub" title="${escHtml(ag.liveBubble)}">${escHtml(ag.liveBubble)}</div>
     </button>`;
-      }).join('');
+        })
+        .join('');
       return `<div class="${deckCls}" style="--sq-cols:${cols}">${items}</div>`;
     }
 
@@ -1281,19 +1484,25 @@
           const sx = 412;
           const x1 = mx + 74;
           const d = `M ${x1} ${my} C ${x1 + 78} ${my}, ${sx - 106} ${sy}, ${sx} ${sy}`;
-          const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+          const isSel =
+            st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
           const isDim = filterActive && !isAgentActive(ag.name);
           const isAct = ag.botState === 'working';
-          const eCls = ['topo-edge', isAct ? 'active' : '', isSel ? 'sel' : '', isDim ? 'dim' : ''].filter(Boolean).join(' ');
+          const eCls = ['topo-edge', isAct ? 'active' : '', isSel ? 'sel' : '', isDim ? 'dim' : '']
+            .filter(Boolean)
+            .join(' ');
           const tMid = i % 2 === 0 ? 0.56 : 0.44;
           const midX = Math.round(x1 + (sx - x1) * tMid);
           const midY = Math.round(my + (sy - my) * (i % 2 === 0 ? 0.78 : 0.62));
           const pillTxt = `${ag.dispatchStep} · ${fmtTok(ag.totalTokens)} · ${fmtDur(ag.durationSec)}`;
           const ptColor = `var(${ag.colorVar})`;
-          const particles = (isAct || ag.botState === 'waiting') ? `
+          const particles =
+            isAct || ag.botState === 'waiting'
+              ? `
         <circle class="topo-pt fwd" r="3.1" fill="${ptColor}" style="offset-path:path('${d}');animation-delay:${-(0.65 + i * 0.45).toFixed(2)}s"/>
         <circle class="topo-pt fwd" r="1.9" fill="${ptColor}" fill-opacity=".48" style="offset-path:path('${d}');animation-delay:${-(0.52 + i * 0.45).toFixed(2)}s"/>
-        <circle class="topo-pt rev" r="2.5" fill="var(--ok)" style="offset-path:path('${d}');animation-delay:${-(1.15 + i * 0.55).toFixed(2)}s"/>` : '';
+        <circle class="topo-pt rev" r="2.5" fill="var(--ok)" style="offset-path:path('${d}');animation-delay:${-(1.15 + i * 0.55).toFixed(2)}s"/>`
+              : '';
           edgesSvg += `<g>
         <path class="${eCls}" style="--c:${ptColor}" d="${d}"/>
         ${particles}
@@ -1301,7 +1510,9 @@
         <text class="topo-pill-tx" x="${midX}" y="${midY + 3}" text-anchor="middle">${escHtml(pillTxt)}</text>
       </g>`;
 
-          const nCls = ['topo-node', isSel ? 'sel' : '', isDim ? 'dim' : ''].filter(Boolean).join(' ');
+          const nCls = ['topo-node', isSel ? 'sel' : '', isDim ? 'dim' : '']
+            .filter(Boolean)
+            .join(' ');
           nodesSvg += `<g class="${nCls}" data-ag="${escHtml(ag.name)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" aria-label="${escHtml(t('c11.topo.selSubAria', { label: ag.label }))}">
         <rect class="topo-node-bg" x="${sx}" y="${sy - 17}" width="160" height="34" rx="8"/>
         <g transform="translate(${sx + 5},${sy - 13})">${botSVG(ag.roleType, ag.botState, ag.colorVar, 26)}</g>
@@ -1326,7 +1537,8 @@
       const pOut = ((fa.outputTokens / fTot) * 100).toFixed(1);
       const showInsp = tier === 'FS' || tier === 'XL';
 
-      const inspHtml = showInsp ? `<div class="topo-insp">
+      const inspHtml = showInsp
+        ? `<div class="topo-insp">
     <div class="ti-hd">
       <span class="sq-av" style="--c:var(${fa.colorVar})">${botSVG(fa.roleType, fa.botState, fa.colorVar, 26)}</span>
       <div class="ti-meta">
@@ -1347,7 +1559,8 @@
       <div title="${escHtml(fa.taskTitle)}"><span>${escHtml(t('c11.topo.briefTag'))}</span>${escHtml(fa.taskTitle)}</div>
       <div title="${escHtml(fa.receipt)}"><span>${escHtml(t('c11.topo.receiptTag'))}</span>${escHtml(fa.receipt)}</div>
     </div>
-  </div>` : '';
+  </div>`
+        : '';
 
       return `<div class="topo-wrap">
     <div class="topo-graph"><svg class="topo-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${edgesSvg}${mainNodeSvg}${nodesSvg}</svg></div>
@@ -1359,18 +1572,23 @@
       const filterActive = hasAnyFilter();
       const visAgs = ledger.agents;
       const winSec = D.winSec;
-      const rowsHtml = visAgs.map((ag) => {
-        const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
-        const isDim = filterActive && !isAgentActive(ag.name);
-        const cls = ['lane-row', isSel ? 'sel' : '', isDim ? 'dim' : ''].filter(Boolean).join(' ');
-        const sp = ag.span || [-winSec * 0.8, -4];
-        const leftPct = clamp(((sp[0] + winSec) / winSec) * 100, 1.5, 80);
-        const rightPct = clamp(((sp[1] + winSec) / winSec) * 100, leftPct + 12, 92.5);
-        const widthPct = Math.max(12, rightPct - leftPct);
-        const pilotHtml = ag.botState === 'working'
-          ? `<span class="lane-pilot moving" style="left:${rightPct.toFixed(1)}%;--c:var(${ag.colorVar})">${botSVG(ag.roleType, 'working', ag.colorVar, 20, { noOrbit: true })}</span>`
-          : '';
-        return `<div class="${cls}" data-ag="${escHtml(ag.name)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}">
+      const rowsHtml = visAgs
+        .map((ag) => {
+          const isSel =
+            st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+          const isDim = filterActive && !isAgentActive(ag.name);
+          const cls = ['lane-row', isSel ? 'sel' : '', isDim ? 'dim' : '']
+            .filter(Boolean)
+            .join(' ');
+          const sp = ag.span || [-winSec * 0.8, -4];
+          const leftPct = clamp(((sp[0] + winSec) / winSec) * 100, 1.5, 80);
+          const rightPct = clamp(((sp[1] + winSec) / winSec) * 100, leftPct + 12, 92.5);
+          const widthPct = Math.max(12, rightPct - leftPct);
+          const pilotHtml =
+            ag.botState === 'working'
+              ? `<span class="lane-pilot moving" style="left:${rightPct.toFixed(1)}%;--c:var(${ag.colorVar})">${botSVG(ag.roleType, 'working', ag.colorVar, 20, { noOrbit: true })}</span>`
+              : '';
+          return `<div class="${cls}" data-ag="${escHtml(ag.name)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}">
       <div class="lane-hd">
         ${botSVG(ag.roleType, ag.botState, ag.colorVar, 24, { noOrbit: true })}
         <div class="lane-hd-tx">
@@ -1385,11 +1603,12 @@
         ${pilotHtml}
       </div>
     </div>`;
-      }).join('');
+        })
+        .join('');
 
-      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => (
-        `<span>${f === 1 ? '0s' : fmtRelSec(-winSec * (1 - f))}</span>`
-      )).join('');
+      const ticks = [0, 0.25, 0.5, 0.75, 1]
+        .map((f) => `<span>${f === 1 ? '0s' : fmtRelSec(-winSec * (1 - f))}</span>`)
+        .join('');
       return `<div class="lanes-wrap">
     <div class="lanes-body">
       ${rowsHtml}
@@ -1402,11 +1621,16 @@
     function buildBoardHtml(ledger, tier) {
       const filterActive = hasAnyFilter();
       const coords = ledger.agents.filter((a) => a.isMain);
-      const working = ledger.agents.filter((a) => !a.isMain && (a.botState === 'working' || a.botState === 'waiting' || a.botState === 'blocked'));
+      const working = ledger.agents.filter(
+        (a) =>
+          !a.isMain &&
+          (a.botState === 'working' || a.botState === 'waiting' || a.botState === 'blocked')
+      );
       const done = ledger.agents.filter((a) => !a.isMain && a.botState === 'done');
 
       const renderChip = (ag) => {
-        const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+        const isSel =
+          st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
         const isDim = filterActive && !isAgentActive(ag.name);
         const cls = ['b-chip', isDim ? 'dim' : ''].filter(Boolean).join(' ');
         return `<button type="button" class="${cls}" aria-pressed="${isSel ? 'true' : 'false'}" data-ag="${escHtml(ag.name)}">
@@ -1425,13 +1649,15 @@
 
       const maxTok = Math.max(1, ...ledger.agents.map((a) => a.totalTokens));
       const maxSpd = Math.max(1, ...ledger.agents.map((a) => a.tokPerSec));
-      const wingsHtml = ledger.agents.map((ag) => {
-        const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
-        const isDim = filterActive && !isAgentActive(ag.name);
-        const tokW = clamp((ag.totalTokens / maxTok) * 100, 6, 100).toFixed(1);
-        const spdW = clamp((ag.tokPerSec / maxSpd) * 100, 8, 100).toFixed(1);
-        const cls = ['bw-row', isSel ? 'sel' : '', isDim ? 'dim' : ''].filter(Boolean).join(' ');
-        return `<div class="${cls}" data-ag="${escHtml(ag.name)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}">
+      const wingsHtml = ledger.agents
+        .map((ag) => {
+          const isSel =
+            st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+          const isDim = filterActive && !isAgentActive(ag.name);
+          const tokW = clamp((ag.totalTokens / maxTok) * 100, 6, 100).toFixed(1);
+          const spdW = clamp((ag.tokPerSec / maxSpd) * 100, 8, 100).toFixed(1);
+          const cls = ['bw-row', isSel ? 'sel' : '', isDim ? 'dim' : ''].filter(Boolean).join(' ');
+          return `<div class="${cls}" data-ag="${escHtml(ag.name)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}">
       <div class="bw-top">
         <span class="bw-nm"><i style="--c:var(${ag.colorVar})"></i>${escHtml(ag.label)}</span>
         <span class="bw-val">${fmtTok(ag.totalTokens)}<small>· ${ag.tokPerSec} tok/s · ${ag.toolCalls} ${escHtml(t('c11.toolUnit'))}</small></span>
@@ -1441,7 +1667,8 @@
         <div class="bw-trk spd" title="${escHtml(t('c11.board.spdTip'))}"><i style="width:${spdW}%;--c:var(${ag.colorVar})"></i></div>
       </div>
     </div>`;
-      }).join('');
+        })
+        .join('');
 
       const showWings = tier === 'FS' || tier === 'XL' || tier === 'M';
       return `<div class="board-wrap">
@@ -1450,10 +1677,14 @@
       ${colHtml(t('c11.board.colWorking'), 'var(--live)', working)}
       ${colHtml(t('c11.board.colDone'), 'var(--ok)', done)}
     </div>
-    ${showWings ? `<div class="board-wings">
+    ${
+      showWings
+        ? `<div class="board-wings">
       <div class="bw-hd"><b>${escHtml(t('c11.board.wingsTitle'))}</b><span>${escHtml(t('c11.board.wingsLegend'))}</span></div>
       <div class="bw-list">${wingsHtml}</div>
-    </div>` : ''}
+    </div>`
+        : ''
+    }
   </div>`;
     }
 
@@ -1463,7 +1694,9 @@
       let colorVar = '--ink';
       if (st.filter.agent && !st.filter.trange) {
         const ag = ledger.agents.find((a) => a.name === st.filter.agent);
-        label = ag ? t('c11.filter.agentReqs', { label: ag.label, n: ag.reqCount }) : st.filter.agent;
+        label = ag
+          ? t('c11.filter.agentReqs', { label: ag.label, n: ag.reqCount })
+          : st.filter.agent;
         if (ag) colorVar = ag.colorVar;
       } else if (st.filter.trange) {
         const tStr = `${fmtRelSec(st.filter.trange[0])} ~ ${fmtRelSec(st.filter.trange[1])}`;
@@ -1492,10 +1725,14 @@
         subCostStr = compact ? t('c11.meta.subUnpricedShort') : t('c11.meta.subUnpriced');
       } else if (ledger.subagentUnpriced > 0) {
         const cost = ledger.subagentCostUSD.toFixed(2);
-        subCostStr = compact ? t('c11.meta.subMixedShort', { cost }) : t('c11.meta.subMixed', { cost });
+        subCostStr = compact
+          ? t('c11.meta.subMixedShort', { cost })
+          : t('c11.meta.subMixed', { cost });
       } else {
         const cost = ledger.subagentCostUSD.toFixed(2);
-        subCostStr = compact ? t('c11.meta.subCostShort', { cost }) : t('c11.meta.subCost', { cost });
+        subCostStr = compact
+          ? t('c11.meta.subCostShort', { cost })
+          : t('c11.meta.subCost', { cost });
       }
       return `<b>${nAg}</b> ${escHtml(t('c11.agentUnit'))} <span class="mu">·</span> <span>${escHtml(subCostStr)}</span>`;
     }
@@ -1504,7 +1741,7 @@
       const isNarrow = iw < 470;
       const showShare = !isNarrow && iw >= 560;
       const showSpeed = !isNarrow && iw >= 840;
-      const sparkW = isNarrow ? (tier === 'C' ? 42 : 50) : (iw >= 860 ? 58 : 44);
+      const sparkW = isNarrow ? (tier === 'C' ? 42 : 50) : iw >= 860 ? 58 : 44;
       const tblCls = isNarrow ? 'fsp-tbl fsp-ag-narrow' : 'fsp-tbl fsp-ag';
 
       let colgroup = '';
@@ -1524,48 +1761,69 @@
       }
 
       const filterActive = hasAnyFilter();
-      const rows = ledger.agents.map((ag, idx) => {
-        const active = isAgentActive(ag.name);
-        const isSel = st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
-        const trCls = [isSel ? 'sel' : '', filterActive && !active ? 'dim' : ''].filter(Boolean).join(' ');
-        const stCls = ag.status === 'running' ? 'ru' : (ag.status === 'blocked' || ag.status === 'waiting' ? 'wa' : (ag.status === 'idle' ? 'id' : 'ok'));
-        const stTxt = ag.status === 'running'
-          ? t('c11.st.tbl.running')
-          : (ag.status === 'waiting'
-            ? t('c11.st.tbl.waiting')
-            : (ag.status === 'blocked'
-              ? t('c11.st.tbl.blocked')
-              : (ag.status === 'idle' ? t('c11.st.tbl.idle') : t('c11.st.tbl.completed'))));
-        const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
-        const costCls = ag.isUnpricedOnly ? 'c-unp' : (ag.reqCount === 0 ? 'c-mu' : 'c-num');
-        const hitTxt = ag.cacheHitPct != null ? `${ag.cacheHitPct}%` : '—';
-        const durTxt = ag.reqCount > 0 ? fmtDur(ag.durationSec) : '—';
-        const tokTxt = ag.reqCount > 0 ? fmtTok(ag.totalTokens) : '—';
-        const mainTag = ag.isMain ? `<span class="ag-main-tag">${escHtml(t('c11.mainTag'))}</span>` : '';
-        const botMini = botSVG(ag.roleType, ag.botState, ag.colorVar, 18, { noOrbit: true, noBadge: true });
-        const agCell = `<td class="l" title="${escHtml(t('c11.tbl.agTitle', { label: ag.label, role: ag.role, tools: ag.toolCalls }))}"><div class="ag-nm">${botMini}<span class="ag-tx">${escHtml(ag.label)}</span>${mainTag}</div></td>`;
-        const stCell = `<td class="l"><span class="st-pill ${stCls}"><i></i>${escHtml(stTxt)}</span></td>`;
-        const spCell = `<td class="sp-cell"><canvas class="fsp-ags" data-fsp-v="ag${idx}" data-ag-name="${escHtml(ag.name)}" width="${sparkW}" height="14" style="width:${sparkW}px;height:14px"></canvas></td>`;
+      const rows = ledger.agents
+        .map((ag, idx) => {
+          const active = isAgentActive(ag.name);
+          const isSel =
+            st.filter.agent === ag.name || (st.filter.agents && st.filter.agents.includes(ag.name));
+          const trCls = [isSel ? 'sel' : '', filterActive && !active ? 'dim' : '']
+            .filter(Boolean)
+            .join(' ');
+          const stCls =
+            ag.status === 'running'
+              ? 'ru'
+              : ag.status === 'blocked' || ag.status === 'waiting'
+                ? 'wa'
+                : ag.status === 'idle'
+                  ? 'id'
+                  : 'ok';
+          const stTxt =
+            ag.status === 'running'
+              ? t('c11.st.tbl.running')
+              : ag.status === 'waiting'
+                ? t('c11.st.tbl.waiting')
+                : ag.status === 'blocked'
+                  ? t('c11.st.tbl.blocked')
+                  : ag.status === 'idle'
+                    ? t('c11.st.tbl.idle')
+                    : t('c11.st.tbl.completed');
+          const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
+          const costCls = ag.isUnpricedOnly ? 'c-unp' : ag.reqCount === 0 ? 'c-mu' : 'c-num';
+          const hitTxt = ag.cacheHitPct != null ? `${ag.cacheHitPct}%` : '—';
+          const durTxt = ag.reqCount > 0 ? fmtDur(ag.durationSec) : '—';
+          const tokTxt = ag.reqCount > 0 ? fmtTok(ag.totalTokens) : '—';
+          const mainTag = ag.isMain
+            ? `<span class="ag-main-tag">${escHtml(t('c11.mainTag'))}</span>`
+            : '';
+          const botMini = botSVG(ag.roleType, ag.botState, ag.colorVar, 18, {
+            noOrbit: true,
+            noBadge: true
+          });
+          const agCell = `<td class="l" title="${escHtml(t('c11.tbl.agTitle', { label: ag.label, role: ag.role, tools: ag.toolCalls }))}"><div class="ag-nm">${botMini}<span class="ag-tx">${escHtml(ag.label)}</span>${mainTag}</div></td>`;
+          const stCell = `<td class="l"><span class="st-pill ${stCls}"><i></i>${escHtml(stTxt)}</span></td>`;
+          const spCell = `<td class="sp-cell"><canvas class="fsp-ags" data-fsp-v="ag${idx}" data-ag-name="${escHtml(ag.name)}" width="${sparkW}" height="14" style="width:${sparkW}px;height:14px"></canvas></td>`;
 
-        if (isNarrow) {
-          return `<tr class="${trCls}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">${agCell}${stCell}<td>${tokTxt}</td><td class="${costCls}" data-col="cost">${escHtml(costTxt)}</td>${spCell}</tr>`;
-        }
-        const shareTitle = ag.shareBasis === 'token'
-          ? t('c11.share.tokenTip', { pct: ag.shareRawPct })
-          : t('c11.share.costTip', { pct: ag.shareRawPct });
-        const sharePctHtml = iw >= 840 ? `<span class="sh-pct">${ag.shareRawPct}%</span>` : '';
-        const shareCell = showShare
-          ? `<td title="${escHtml(shareTitle)}"><div class="sh-wrap"><span class="sh-trk"><i style="width:${ag.sharePct.toFixed(1)}%;--c:var(${ag.colorVar})"></i></span>${sharePctHtml}</div></td>`
-          : '';
-        const spdCell = showSpeed ? `<td>${ag.tokPerSec}t/s</td>` : '';
-        const toolCell = (showShare && showSpeed) ? `<td>${ag.toolCalls}</td>` : '';
-        const tokTitle = t('c11.tbl.tokTitle', {
-          inTok: fmtTok(ag.freshInputTokens),
-          caTok: fmtTok(ag.cacheReadTokens),
-          outTok: fmtTok(ag.outputTokens)
-        });
-        return `<tr class="${trCls}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">${agCell}${stCell}<td class="l" title="${escHtml(ag.model)}">${escHtml(ag.modelShort)}</td><td class="c-num">${ag.reqCount}</td>${toolCell}<td title="${escHtml(tokTitle)}">${tokTxt}</td><td>${hitTxt}</td>${spdCell}<td>${durTxt}</td><td class="${costCls}" data-col="cost">${escHtml(costTxt)}</td>${shareCell}${spCell}</tr>`;
-      }).join('');
+          if (isNarrow) {
+            return `<tr class="${trCls}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">${agCell}${stCell}<td>${tokTxt}</td><td class="${costCls}" data-col="cost">${escHtml(costTxt)}</td>${spCell}</tr>`;
+          }
+          const shareTitle =
+            ag.shareBasis === 'token'
+              ? t('c11.share.tokenTip', { pct: ag.shareRawPct })
+              : t('c11.share.costTip', { pct: ag.shareRawPct });
+          const sharePctHtml = iw >= 840 ? `<span class="sh-pct">${ag.shareRawPct}%</span>` : '';
+          const shareCell = showShare
+            ? `<td title="${escHtml(shareTitle)}"><div class="sh-wrap"><span class="sh-trk"><i style="width:${ag.sharePct.toFixed(1)}%;--c:var(${ag.colorVar})"></i></span>${sharePctHtml}</div></td>`
+            : '';
+          const spdCell = showSpeed ? `<td>${ag.tokPerSec}t/s</td>` : '';
+          const toolCell = showShare && showSpeed ? `<td>${ag.toolCalls}</td>` : '';
+          const tokTitle = t('c11.tbl.tokTitle', {
+            inTok: fmtTok(ag.freshInputTokens),
+            caTok: fmtTok(ag.cacheReadTokens),
+            outTok: fmtTok(ag.outputTokens)
+          });
+          return `<tr class="${trCls}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" data-fsp-f="agent:${escHtml(ag.name)}" data-ag="${escHtml(ag.name)}">${agCell}${stCell}<td class="l" title="${escHtml(ag.model)}">${escHtml(ag.modelShort)}</td><td class="c-num">${ag.reqCount}</td>${toolCell}<td title="${escHtml(tokTitle)}">${tokTxt}</td><td>${hitTxt}</td>${spdCell}<td>${durTxt}</td><td class="${costCls}" data-col="cost">${escHtml(costTxt)}</td>${shareCell}${spCell}</tr>`;
+        })
+        .join('');
 
       return `<table class="${tblCls}" data-table-id="agent">${colgroup}${thead}<tbody>${rows}</tbody></table>`;
     }
@@ -1574,7 +1832,7 @@
       const focusAg = getFocusAgent(st.ledger);
       if (st.viz === 'squad') {
         const showMulti = st.tier === 'FS' || st.tier === 'XL';
-        const isMultiRow = st.ledger.agents.length > (st.iw >= 860 ? 5 : (st.iw >= 560 ? 3 : 2));
+        const isMultiRow = st.ledger.agents.length > (st.iw >= 860 ? 5 : st.iw >= 560 ? 3 : 2);
         const multiH = st.tier === 'FS' ? (isMultiRow ? 98 : 114) : 88;
         st.multiH = multiH - 1;
         const deckHtml = buildSquadDeckHtml(st.ledger, st.tier, st.iw);
@@ -1636,10 +1894,13 @@
       const ag = ln.ag;
       const hitTxt = ag.cacheHitPct != null ? `${ag.cacheHitPct}%` : '—';
       const costTxt = fmtCost(ag.costUSD, ag.pricedCount, ag.reqCount, t);
-      const stTxt = ag.status === 'running'
-        ? t('c11.st.tip.running')
-        : (ag.status === 'idle' ? t('c11.st.tip.idle') : t('c11.st.tip.completed'));
-      const stCls = ag.status === 'running' ? 'ru' : (ag.isUnpricedOnly ? 'wa' : 'ok');
+      const stTxt =
+        ag.status === 'running'
+          ? t('c11.st.tip.running')
+          : ag.status === 'idle'
+            ? t('c11.st.tip.idle')
+            : t('c11.st.tip.completed');
+      const stCls = ag.status === 'running' ? 'ru' : ag.isUnpricedOnly ? 'wa' : 'ok';
 
       tipEl.className = `fsp-pd-tip ${st.theme === 'light' ? 'th-light' : 'th-dark'} show`;
       tipEl.hidden = false;
@@ -1699,11 +1960,19 @@
         const ag = st.ledger.agents.find((a) => a.name === agName) || st.ledger.agents[0];
         let cssW, cssH;
         if (st.sharedCss && cv._fspCssW > 0 && cv._fspCssH > 0) {
-          cssW = cv._fspCssW; cssH = cv._fspCssH;
+          cssW = cv._fspCssW;
+          cssH = cv._fspCssH;
         } else {
-          cssW = parseFloat(cv.style.width) || (cv.getBoundingClientRect ? cv.getBoundingClientRect().width : 0) || 52;
-          cssH = parseFloat(cv.style.height) || (cv.getBoundingClientRect ? cv.getBoundingClientRect().height : 0) || 14;
-          cv._fspCssW = cssW; cv._fspCssH = cssH;
+          cssW =
+            parseFloat(cv.style.width) ||
+            (cv.getBoundingClientRect ? cv.getBoundingClientRect().width : 0) ||
+            52;
+          cssH =
+            parseFloat(cv.style.height) ||
+            (cv.getBoundingClientRect ? cv.getBoundingClientRect().height : 0) ||
+            14;
+          cv._fspCssW = cssW;
+          cv._fspCssH = cssH;
         }
         const bw = Math.max(1, Math.round(cssW * dpr));
         const bh = Math.max(1, Math.round(cssH * dpr));
@@ -1718,7 +1987,7 @@
 
         const wave = ag ? ag.wave : [];
         const maxV = Math.max(1, ...wave);
-        const col = ag ? (pal.colors[ag.colorVar] || pal.t2) : pal.t3;
+        const col = ag ? pal.colors[ag.colorVar] || pal.t2 : pal.t3;
         const padX = 2;
         const padY = 2;
         const uw = Math.max(4, cssW - padX * 2);
@@ -1840,7 +2109,9 @@
           return;
         }
         e.preventDefault();
-        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        try {
+          cv.setPointerCapture(e.pointerId);
+        } catch (_) {}
         drag = { id: e.pointerId, r, x0: lx, y0: ly, x1: lx, y1: ly, active: false };
       });
 
@@ -1849,7 +2120,9 @@
         if (expectedPid != null && drag.id !== expectedPid) return;
         const pid = drag.id;
         drag = null;
-        try { cv.releasePointerCapture(pid); } catch (_) {}
+        try {
+          cv.releasePointerCapture(pid);
+        } catch (_) {}
         drawBox(null);
       };
       st._cancelLanesDrag = () => cancelDrag(null);
@@ -1880,7 +2153,9 @@
         if (!drag || drag.id !== e.pointerId) return;
         const d = drag;
         drag = null;
-        try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+        try {
+          cv.releasePointerCapture(e.pointerId);
+        } catch (_) {}
         const g = cv._geo;
         if (!d.active) {
           const rows = qa('.lane-row', st.cardEl);
@@ -2012,9 +2287,10 @@
 
       const lanes = visAgs.map((ag, li) => {
         const y0 = Math.round(startY + li * rawLh);
-        const nextY = li === visCount - 1
-          ? Math.round(startY + visCount * rawLh)
-          : Math.round(startY + (li + 1) * rawLh);
+        const nextY =
+          li === visCount - 1
+            ? Math.round(startY + visCount * rawLh)
+            : Math.round(startY + (li + 1) * rawLh);
         const h = Math.max(minLaneH, nextY - y0);
         const botY = y0 + h;
         const wave = ag.wave;
@@ -2116,7 +2392,7 @@
         const sec = -winSec * (1 - frac);
         const lbl = i === tickCount ? '0s' : fmtRelSec(sec);
         bctx.fillStyle = pal.t3;
-        bctx.textAlign = i === 0 ? 'left' : (i === tickCount ? 'right' : 'center');
+        bctx.textAlign = i === 0 ? 'left' : i === tickCount ? 'right' : 'center';
         if (overflowCount > 0 && i === tickCount) continue;
         bctx.fillText(lbl, tx, H - 2);
       }
@@ -2284,9 +2560,9 @@
 
       const trX = st.filter.trange
         ? [
-          geo.x0 + ((st.filter.trange[0] + geo.winSec) / geo.winSec) * geo.pw,
-          geo.x0 + ((st.filter.trange[1] + geo.winSec) / geo.winSec) * geo.pw
-        ]
+            geo.x0 + ((st.filter.trange[0] + geo.winSec) / geo.winSec) * geo.pw,
+            geo.x0 + ((st.filter.trange[1] + geo.winSec) / geo.winSec) * geo.pw
+          ]
         : null;
 
       const hasFilter = hasAnyFilter();
@@ -2295,7 +2571,9 @@
       geo.lanes.forEach((ln, li) => {
         const isHitByDrag = dragHitNames ? dragHitNames.has(ln.name) : true;
         const isHitByFilter = hasFilter ? isAgentActive(ln.name) : true;
-        const laneDim = (dragHitNames && dragHitNames.size > 0 && !isHitByDrag) || (!dragHitNames && hasFilter && !isHitByFilter);
+        const laneDim =
+          (dragHitNames && dragHitNames.size > 0 && !isHitByDrag) ||
+          (!dragHitNames && hasFilter && !isHitByFilter);
         const alphaScale = laneDim ? 0.24 : 1;
 
         const pts = ln.pts;
@@ -2342,7 +2620,7 @@
         if (st.animOn && !st.freeze && (ln.ag.status === 'running' || li === 0)) {
           const pulseVal = clamp(Number(st.livePulse || 0), 0, 1);
           ctx.save();
-          ctx.globalAlpha = alphaScale * (0.10 + pulseVal * 0.26);
+          ctx.globalAlpha = alphaScale * (0.1 + pulseVal * 0.26);
           ctx.fillStyle = epCol;
           ctx.beginPath();
           ctx.arc(ep.x, ep.y, baseR + 1.1 + pulseVal * 2.4, 0, Math.PI * 2);
@@ -2354,7 +2632,10 @@
         ctx.arc(ep.x, ep.y, baseR, 0, Math.PI * 2);
         ctx.fill();
 
-        if (st.filter.agent === ln.name || (st.filter.agents && st.filter.agents.includes(ln.name))) {
+        if (
+          st.filter.agent === ln.name ||
+          (st.filter.agents && st.filter.agents.includes(ln.name))
+        ) {
           ctx.globalAlpha = 1;
           ctx.fillStyle = pal.ink;
           ctx.fillRect(0, ln.y0 + 1, 2, ln.h - 2);
@@ -2408,7 +2689,11 @@
           const tA = -geo.winSec + ((box.x - geo.x0) / geo.pw) * geo.winSec;
           const tB = -geo.winSec + ((box.x + box.w - geo.x0) / geo.pw) * geo.winSec;
           const hitCnt = activeDragHit ? activeDragHit.count : 0;
-          const rd = t('c11.multi.dragReadout', { n: hitCnt, tA: fmtRelSec(tA), tB: fmtRelSec(tB) });
+          const rd = t('c11.multi.dragReadout', {
+            n: hitCnt,
+            tA: fmtRelSec(tA),
+            tB: fmtRelSec(tB)
+          });
           ctx.font = `450 9.5px ${pal.font}`;
           if (st._rdText !== rd) {
             st._rdText = rd;
@@ -2470,9 +2755,12 @@
         e.preventDefault();
         const rect = cv.getBoundingClientRect();
         const p = getLocal(e, rect);
-        const inPlot = p.x >= geo.x0 && p.x <= geo.x0 + geo.pw && p.y >= geo.topPad && p.y <= geo.plotBot;
+        const inPlot =
+          p.x >= geo.x0 && p.x <= geo.x0 + geo.pw && p.y >= geo.topPad && p.y <= geo.plotBot;
 
-        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        try {
+          cv.setPointerCapture(e.pointerId);
+        } catch (_) {}
         hideTip();
 
         anim.drag = {
@@ -2519,7 +2807,8 @@
 
         const p = getLocal(e);
         const li = laneAtY(p.y);
-        const inPlot = p.x >= geo.x0 && p.x <= geo.x0 + geo.pw && p.y >= geo.topPad && p.y <= geo.plotBot;
+        const inPlot =
+          p.x >= geo.x0 && p.x <= geo.x0 + geo.pw && p.y >= geo.topPad && p.y <= geo.plotBot;
         if (li >= 0) {
           cv.style.cursor = 'pointer';
           cv._hit = 'agent:' + geo.lanes[li].name;
@@ -2544,7 +2833,9 @@
         const d = anim.drag;
         anim.drag = null;
         cv.style.cursor = 'grab';
-        try { cv.releasePointerCapture(e.pointerId); } catch (_) {}
+        try {
+          cv.releasePointerCapture(e.pointerId);
+        } catch (_) {}
 
         const geo = cv._geo;
         if (!geo || cancelled) {
@@ -2582,7 +2873,7 @@
           maxMs: d.frameTimes.length ? +Math.max(...d.frameTimes).toFixed(4) : 0
         };
 
-        if (hit.count >= 1 && hit.targetBox && (hit.t1 - hit.t0) >= 0.5) {
+        if (hit.count >= 1 && hit.targetBox && hit.t1 - hit.t0 >= 0.5) {
           const geoRange = {
             n: hit.count,
             agentNames: hit.agentNames,
@@ -2622,12 +2913,16 @@
         hideTip();
       });
 
-      cv.addEventListener('wheel', (e) => {
-        const geo = cv._geo;
-        if (!geo || geo.totalCount <= geo.visCount) return;
-        e.preventDefault();
-        shiftLaneOffset(e.deltaY > 0 ? 1 : -1);
-      }, { passive: false });
+      cv.addEventListener(
+        'wheel',
+        (e) => {
+          const geo = cv._geo;
+          if (!geo || geo.totalCount <= geo.visCount) return;
+          e.preventDefault();
+          shiftLaneOffset(e.deltaY > 0 ? 1 : -1);
+        },
+        { passive: false }
+      );
 
       cv.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -2652,7 +2947,11 @@
         st.agAnim.drag = null;
         if (st.agCanvas) {
           st.agCanvas.style.cursor = 'grab';
-          if (pid != null) { try { st.agCanvas.releasePointerCapture(pid); } catch (_) {} }
+          if (pid != null) {
+            try {
+              st.agCanvas.releasePointerCapture(pid);
+            } catch (_) {}
+          }
           paintAgMulti(st.agCanvas);
         }
       }
@@ -2722,11 +3021,12 @@
       if (st.tier === 'XS') {
         const m = q('.xs-m', st.cardEl);
         if (m) {
-          const subTxt = st.ledger.subagentCount === 0
-            ? t('c11.meta.subZero')
-            : (st.ledger.subagentPriced > 0
-              ? t('c11.meta.subCost', { cost: st.ledger.subagentCostUSD.toFixed(2) })
-              : t('c11.meta.subHasUnpriced'));
+          const subTxt =
+            st.ledger.subagentCount === 0
+              ? t('c11.meta.subZero')
+              : st.ledger.subagentPriced > 0
+                ? t('c11.meta.subCost', { cost: st.ledger.subagentCostUSD.toFixed(2) })
+                : t('c11.meta.subHasUnpriced');
           m.innerHTML = `<b>${st.ledger.agents.length} ${escHtml(t('c11.agentUnit'))}</b><span>·</span><b>${st.ledger.matchedReqCount} ${escHtml(t('c11.reqUnit'))}</b><span>·</span><span class="xs-sub">${escHtml(subTxt)}</span>`;
         }
         drawAllRowSparks();
@@ -2808,13 +3108,14 @@
       const sc11Render = __AGFspScrollGuard.capture(cardEl, { includeRoot: false });
 
       if (st.tier === 'XS') {
-        const dotCls = st.ledger.hasRunning ? 'live' : (st.ledger.subagentUnpriced > 0 ? 'warn' : '');
+        const dotCls = st.ledger.hasRunning ? 'live' : st.ledger.subagentUnpriced > 0 ? 'warn' : '';
         const mainAg = st.ledger.agents[0];
-        const subTxt = st.ledger.subagentCount === 0
-          ? t('c11.meta.subZero')
-          : (st.ledger.subagentPriced > 0
-            ? t('c11.meta.subCost', { cost: st.ledger.subagentCostUSD.toFixed(2) })
-            : t('c11.meta.subHasUnpriced'));
+        const subTxt =
+          st.ledger.subagentCount === 0
+            ? t('c11.meta.subZero')
+            : st.ledger.subagentPriced > 0
+              ? t('c11.meta.subCost', { cost: st.ledger.subagentCostUSD.toFixed(2) })
+              : t('c11.meta.subHasUnpriced');
         cardEl.innerHTML = `<section class="card t-XS${pausedCls}${frozenCls}" data-tier="XS" data-viz="${st.viz}">
       <div class="st"><i class="dot ${dotCls}"></i>${botSVG('coordinator', (mainAg && mainAg.botState) || 'working', '--ag-main', 18, { noOrbit: true, noBadge: true })}<span>${escHtml(t('c11.title'))}</span></div>
       <span class="xs-mini-w"><canvas class="fsp-ags fsp-mini" data-fsp-v="ag0" data-ag-name="${escHtml((mainAg && mainAg.name) || 'main')}" width="54" height="16" style="width:54px;height:16px"></canvas></span>
@@ -2827,7 +3128,7 @@
         return;
       }
 
-      const dotCls = st.ledger.hasRunning ? 'live' : (st.ledger.subagentUnpriced > 0 ? 'warn' : '');
+      const dotCls = st.ledger.hasRunning ? 'live' : st.ledger.subagentUnpriced > 0 ? 'warn' : '';
       const hdHasSwitcher = st.iw >= 580;
       const showSubbar = !hdHasSwitcher;
       const showDetailDock = st.tier === 'FS' || st.tier === 'XL';
@@ -2907,7 +3208,8 @@
         const nextFs = !st.isFullscreen;
         st.isFullscreen = nextFs;
         if (typeof st.opts.onFullscreen === 'function') st.opts.onFullscreen(nextFs);
-        else if (typeof st.opts.onToggleFullscreen === 'function') st.opts.onToggleFullscreen(nextFs);
+        else if (typeof st.opts.onToggleFullscreen === 'function')
+          st.opts.onToggleFullscreen(nextFs);
         else if (typeof st.opts.onMaximize === 'function') st.opts.onMaximize(nextFs);
         else render();
         return;
@@ -2933,8 +3235,15 @@
         return;
       }
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const tag = String(e.target && e.target.tagName || '').toUpperCase();
-      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'A') return;
+      const tag = String((e.target && e.target.tagName) || '').toUpperCase();
+      if (
+        tag === 'BUTTON' ||
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'A'
+      )
+        return;
       const el = e.target.closest('[data-ag]');
       if (el && String(el.tagName || '').toUpperCase() !== 'BUTTON') {
         e.preventDefault();
@@ -2948,17 +3257,13 @@
     cardEl.addEventListener('keydown', onCardKeyDown);
 
     let ro = null;
-    if (!st.opts.disableResizeObserver && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
+    if (!st.opts.disableResizeObserver) {
+      ro = attachResizeObserver(cardEl, (nw, nh) => {
         if (st.opts.width || st.opts.w) return;
-        const r = cardEl.getBoundingClientRect();
-        const nw = Math.round(r.width);
-        const nh = Math.round(r.height);
-        if (nw >= 200 && nh >= 40 && (Math.abs(nw - st.w) >= 2 || Math.abs(nh - st.h) >= 2)) {
+        if (nw >= 200 && nh >= 40 && (nw !== st.w || nh !== st.h)) {
           render();
         }
       });
-      ro.observe(cardEl);
     }
 
     render();
@@ -2971,13 +3276,17 @@
           if (nextUiState.tx || nextUiState.lang) {
             t = createTranslator(st.opts.tx, st.opts.lang);
           }
-          if ((nextUiState.cardView || nextUiState.viz) && VALID_VIZ.includes(nextUiState.cardView || nextUiState.viz)) {
+          if (
+            (nextUiState.cardView || nextUiState.viz) &&
+            VALID_VIZ.includes(nextUiState.cardView || nextUiState.viz)
+          ) {
             st.viz = nextUiState.cardView || nextUiState.viz;
           }
           if (nextUiState.theme) st.theme = detectTheme(cardEl, nextUiState.theme);
           if (nextUiState.anim !== undefined) st.animOn = Boolean(nextUiState.anim);
           if (nextUiState.freeze !== undefined) st.freeze = Boolean(nextUiState.freeze);
-          if (nextUiState.isFullscreen !== undefined) st.isFullscreen = Boolean(nextUiState.isFullscreen);
+          if (nextUiState.isFullscreen !== undefined)
+            st.isFullscreen = Boolean(nextUiState.isFullscreen);
         }
         if (nextLiveData !== undefined) {
           st.D = normalizeLiveData11(nextLiveData, t);
@@ -3041,7 +3350,10 @@
         st.filter = {
           agent: (nextFilter && nextFilter.agent) || null,
           agents: nextFilter && Array.isArray(nextFilter.agents) ? [...nextFilter.agents] : null,
-          trange: nextFilter && Array.isArray(nextFilter.trange) && nextFilter.trange.length === 2 ? [...nextFilter.trange] : null
+          trange:
+            nextFilter && Array.isArray(nextFilter.trange) && nextFilter.trange.length === 2
+              ? [...nextFilter.trange]
+              : null
         };
         syncCard(false);
       },
@@ -3070,7 +3382,13 @@
           visCount: g.visCount,
           totalCount: g.totalCount,
           minLaneH: g.minLaneHActual,
-          lanes: g.lanes.map((l) => ({ name: l.name, y0: l.y0, h: l.h, botY: l.botY, reqCount: l.ag.reqCount })),
+          lanes: g.lanes.map((l) => ({
+            name: l.name,
+            y0: l.y0,
+            h: l.h,
+            botY: l.botY,
+            reqCount: l.ag.reqCount
+          })),
           range: g.range || null,
           lastPaintMs: +st.agAnim.lastPaintMs.toFixed(4),
           lastDragPerf: st.lastDragPerf || null
@@ -3086,9 +3404,15 @@
         const wideTbl = q('table.fsp-ag', card);
         if (wideTbl) {
           const rows = qa('tbody tr', wideTbl);
-          const col3Sum = rows.reduce((acc, tr) => acc + (parseInt((tr.children[3] && tr.children[3].textContent) || '0', 10) || 0), 0);
+          const col3Sum = rows.reduce(
+            (acc, tr) =>
+              acc + (parseInt((tr.children[3] && tr.children[3].textContent) || '0', 10) || 0),
+            0
+          );
           if (col3Sum !== st.ledger.matchedReqCount) {
-            issues.push(`table.fsp-ag children[3] sum=${col3Sum} !== matchedReqCount=${st.ledger.matchedReqCount}`);
+            issues.push(
+              `table.fsp-ag children[3] sum=${col3Sum} !== matchedReqCount=${st.ledger.matchedReqCount}`
+            );
           }
         }
         qa('canvas.fsp-ags', card).forEach((sp, si) => {
@@ -3111,7 +3435,10 @@
         if (st.agAnim.rafId && typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(st.agAnim.rafId);
         }
-        if (ro) { ro.disconnect(); ro = null; }
+        if (ro) {
+          ro.disconnect();
+          ro = null;
+        }
         cardEl.removeEventListener('click', onCardClick);
         cardEl.removeEventListener('keydown', onCardKeyDown);
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
@@ -3145,4 +3472,4 @@
   if (typeof window !== 'undefined') window.__AGProtoPackD = ProtoPackD;
   if (rootScope && typeof rootScope === 'object') rootScope.__AGProtoPackD = ProtoPackD;
   if (typeof module !== 'undefined' && module.exports) module.exports = ProtoPackD;
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
