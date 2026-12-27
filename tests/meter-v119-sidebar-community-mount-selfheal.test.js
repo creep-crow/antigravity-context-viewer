@@ -647,6 +647,9 @@ test('3. 真浏览器集成验证：完整 lib/meter-renderer.js 在精简模式
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
     assert.equal(body, 'PASS', `完整 bundle 精简模式自愈集成测试失败: ${body}`);
   } finally {
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1023,6 +1026,9 @@ test('4. 跨隔离世界双实例并发挂载零乒乓互删验证：兼容未�
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
     assert.equal(body, 'PASS', `跨隔离世界双实例并发挂载零乒乓互删 E2E 失败: ${body}`);
   } finally {
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1282,6 +1288,9 @@ test('6. 真浏览器热重载回归：连续三次注入完整 lib/meter-render
     const body = bodyMatch ? bodyMatch[1].trim() : dom.slice(-400);
     assert.equal(body, 'PASS', `连续热重载零互殴集成测试失败: ${body}`);
   } finally {
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(tmp, { recursive: true, force: true });
   }
