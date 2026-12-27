@@ -18,41 +18,47 @@ const collector = require(path.join(ROOT_DIR, 'lib', 'meter-collector'));
 function makeTmpDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => {
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
   });
   return dir;
 }
 
 function createRealisticDom() {
   function makeHtmlCollection(getElements) {
-    return new Proxy({}, {
-      get(_target, prop) {
-        const list = getElements();
-        if (prop === 'length') return list.length;
-        if (prop === Symbol.iterator) return () => list[Symbol.iterator]();
-        if (typeof prop === 'string' && /^\d+$/.test(prop)) return list[Number(prop)];
-        if (prop === 'item') return (i) => list[i] || null;
-        return undefined;
-      },
-      has(_target, prop) {
-        const list = getElements();
-        if (prop === 'length') return true;
-        if (typeof prop === 'string' && /^\d+$/.test(prop)) return Number(prop) < list.length;
-        return false;
-      },
-      ownKeys() {
-        const list = getElements();
-        return [...list.map((_, i) => String(i)), 'length'];
-      },
-      getOwnPropertyDescriptor(_target, prop) {
-        const list = getElements();
-        if (prop === 'length') return { enumerable: false, configurable: true, value: list.length };
-        if (typeof prop === 'string' && /^\d+$/.test(prop) && Number(prop) < list.length) {
-          return { enumerable: true, configurable: true, value: list[Number(prop)] };
+    return new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          const list = getElements();
+          if (prop === 'length') return list.length;
+          if (prop === Symbol.iterator) return () => list[Symbol.iterator]();
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) return list[Number(prop)];
+          if (prop === 'item') return (i) => list[i] || null;
+          return undefined;
+        },
+        has(_target, prop) {
+          const list = getElements();
+          if (prop === 'length') return true;
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) return Number(prop) < list.length;
+          return false;
+        },
+        ownKeys() {
+          const list = getElements();
+          return [...list.map((_, i) => String(i)), 'length'];
+        },
+        getOwnPropertyDescriptor(_target, prop) {
+          const list = getElements();
+          if (prop === 'length')
+            return { enumerable: false, configurable: true, value: list.length };
+          if (typeof prop === 'string' && /^\d+$/.test(prop) && Number(prop) < list.length) {
+            return { enumerable: true, configurable: true, value: list[Number(prop)] };
+          }
+          return undefined;
         }
-        return undefined;
       }
-    });
+    );
   }
 
   function matchSingleToken(el, token) {
@@ -71,7 +77,9 @@ function createRealisticDom() {
       } else if (rest[0] === '.') {
         const m = rest.match(/^\.([A-Za-z0-9_-]+)/);
         if (!m) return false;
-        const classes = String(el.className || '').split(/\s+/).filter(Boolean);
+        const classes = String(el.className || '')
+          .split(/\s+/)
+          .filter(Boolean);
         if (!classes.includes(m[1])) return false;
         rest = rest.slice(m[0].length);
       } else if (rest[0] === '[') {
@@ -80,7 +88,7 @@ function createRealisticDom() {
         const val = el.getAttribute(m[1]);
         if (val == null) return false;
         const op = m[2];
-        const expected = m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : m[5]);
+        const expected = m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : m[5];
         if (op === '=' && val !== expected) return false;
         if (op === '^=' && !val.startsWith(expected)) return false;
         if (op === '*=' && !val.includes(expected)) return false;
@@ -111,7 +119,9 @@ function createRealisticDom() {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.childNodes.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.childNodes.length ? this.parentNode.childNodes[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentNode.childNodes.length
+        ? this.parentNode.childNodes[idx + 1]
+        : null;
     }
 
     get nextElementSibling() {
@@ -159,7 +169,9 @@ function createRealisticDom() {
     get nextSibling() {
       if (!this.parentNode) return null;
       const idx = this.parentNode.childNodes.indexOf(this);
-      return idx >= 0 && idx + 1 < this.parentNode.childNodes.length ? this.parentNode.childNodes[idx + 1] : null;
+      return idx >= 0 && idx + 1 < this.parentNode.childNodes.length
+        ? this.parentNode.childNodes[idx + 1]
+        : null;
     }
 
     get nextElementSibling() {
@@ -279,8 +291,12 @@ function createRealisticDom() {
         target: this,
         defaultPrevented: false,
         propagationStopped: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.propagationStopped = true; }
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        }
       };
       let cur = this;
       while (cur) {
@@ -292,7 +308,10 @@ function createRealisticDom() {
     }
 
     matches(selector) {
-      const parts = String(selector || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parts = String(selector || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       return parts.some((p) => matchSingleToken(this, p));
     }
 
@@ -326,8 +345,12 @@ function createRealisticDom() {
   const doc = {
     hidden: false,
     visibilityState: 'visible',
-    createElement(tag) { return new RealElement(tag, doc); },
-    createTextNode(txt) { return new RealTextNode(txt, doc); },
+    createElement(tag) {
+      return new RealElement(tag, doc);
+    },
+    createTextNode(txt) {
+      return new RealTextNode(txt, doc);
+    },
     getElementById(id) {
       return doc.documentElement.querySelector(`#${id}`);
     },
@@ -424,11 +447,11 @@ test('P0 回归: 紧致列表原生 .md-code-surface 头部集成紧凑单色图
   const ol = doc.createElement('ol');
   const li = doc.createElement('li');
   li.appendChild(doc.createTextNode('构建并安装：\n'));
-  const { pre, surface, actionsGroup, mentionBtn, copyBtn } = buildNativeSurfacePre(doc, 'powershell', [
-    'npm run build:renderer',
-    'node cli.js install',
-    'node cli.js status'
-  ]);
+  const { pre, surface, actionsGroup, mentionBtn, copyBtn } = buildNativeSurfacePre(
+    doc,
+    'powershell',
+    ['npm run build:renderer', 'node cli.js install', 'node cli.js status']
+  );
   li.appendChild(pre);
   const confirmText = doc.createTextNode('确认 ');
   const code1 = doc.createElement('code');
@@ -446,10 +469,16 @@ test('P0 回归: 紧致列表原生 .md-code-surface 头部集成紧凑单色图
   conv.appendChild(ol);
 
   assert.equal(Array.isArray(surface.children), false);
-  assert.equal(cmdkMod.detectCodeBlockLanguage(pre), 'powershell', '真实 HTMLCollection 下必须精准提取 powershell 且不拼入 @/Copy');
+  assert.equal(
+    cmdkMod.detectCodeBlockLanguage(pre),
+    'powershell',
+    '真实 HTMLCollection 下必须精准提取 powershell 且不拼入 @/Copy'
+  );
 
   let nativeCopyClicked = 0;
-  copyBtn.addEventListener('click', () => { nativeCopyClicked += 1; });
+  copyBtn.addEventListener('click', () => {
+    nativeCopyClicked += 1;
+  });
 
   const saved = [];
   const enhancer = cmdkMod.createCodeBlockEnhancer({
@@ -457,7 +486,10 @@ test('P0 回归: 紧致列表原生 .md-code-surface 头部集成紧凑单色图
     lang: 'zh-CN',
     now: () => 1700000000000,
     testMode: () => true,
-    onSaveCodeBlock: (p) => { saved.push(p); return { ok: true }; }
+    onSaveCodeBlock: (p) => {
+      saved.push(p);
+      return { ok: true };
+    }
   });
 
   const mounted = enhancer.enhanceAll();
@@ -483,7 +515,11 @@ test('P0 回归: 紧致列表原生 .md-code-surface 头部集成紧凑单色图
   assert.ok(saveBtn.getAttribute('title') && saveBtn.getAttribute('aria-label'));
   assert.ok(editorBtn.getAttribute('title') && editorBtn.getAttribute('aria-label'));
   assert.ok(saveBtn.innerHTML.includes('<svg') && !saveBtn.innerHTML.includes('<span>'));
-  assert.equal(cmdkMod.detectCodeBlockLanguage(pre), 'powershell', '挂载图标后语言检测仍准确无污染');
+  assert.equal(
+    cmdkMod.detectCodeBlockLanguage(pre),
+    'powershell',
+    '挂载图标后语言检测仍准确无污染'
+  );
 
   saveBtn.click();
   assert.equal(saved.length, 1);
@@ -506,17 +542,27 @@ test('P0 回归: Radix Tooltip 包装器与单按钮直挂 header 变体均不�
   doc.body.appendChild(conv);
 
   const wrapped = buildNativeSurfacePre(doc, 'bash', ['echo hi'], { tooltipWrappers: true });
-  const direct = buildNativeSurfacePre(doc, 'javascript', ['const x = 1;'], { directButtonOnly: true });
+  const direct = buildNativeSurfacePre(doc, 'javascript', ['const x = 1;'], {
+    directButtonOnly: true
+  });
   conv.appendChild(wrapped.pre);
   conv.appendChild(direct.pre);
 
-  const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'en', testMode: () => true });
+  const enhancer = cmdkMod.createCodeBlockEnhancer({
+    document: doc,
+    lang: 'en',
+    testMode: () => true
+  });
   assert.equal(enhancer.enhanceAll(), 2);
 
   const wrappedBar = wrapped.actionsGroup.children[0];
   assert.equal(wrappedBar.getAttribute('data-ag-cb-bar'), 'true');
   assert.equal(wrapped.mentionBtn.parentNode.getAttribute('data-state'), 'closed');
-  assert.equal(wrapped.mentionBtn.parentNode.children.length, 1, '绝不侵入原生 Tooltip wrapper 内部');
+  assert.equal(
+    wrapped.mentionBtn.parentNode.children.length,
+    1,
+    '绝不侵入原生 Tooltip wrapper 内部'
+  );
 
   const directBar = direct.header.children[1];
   assert.equal(directBar.getAttribute('data-ag-cb-bar'), 'true');
@@ -561,13 +607,21 @@ test('P0 回归: 无原生头部降级路径严格使用 preEl.nextSibling，绝
   assert.equal(preB.nextElementSibling, null);
   assert.equal(preB.nextSibling, tailOnlyText);
 
-  const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+  const enhancer = cmdkMod.createCodeBlockEnhancer({
+    document: doc,
+    lang: 'zh-CN',
+    testMode: () => true
+  });
   assert.equal(enhancer.enhanceAll(), 2);
 
   assert.equal(liA.childNodes[1], preA);
   assert.equal(liA.childNodes[2].getAttribute('data-ag-cb-bar'), 'true');
   assert.equal(liA.childNodes[2].getAttribute('data-ag-cb-placement'), 'fallback-bar');
-  assert.equal(liA.childNodes[3], textConfirm, 'bar 必须插在 TextNode("确认 ") 之前，绝不拆散确认与行内代码');
+  assert.equal(
+    liA.childNodes[3],
+    textConfirm,
+    'bar 必须插在 TextNode("确认 ") 之前，绝不拆散确认与行内代码'
+  );
   assert.equal(liA.childNodes[4], inlineCode);
 
   assert.equal(liB.childNodes[0], preB);
@@ -604,7 +658,11 @@ test('P0 回归: 真实 data-ag-code-collapse-bar 双向挂载顺序均零双栏
     });
     collapseCtrl.start();
 
-    const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+    const enhancer = cmdkMod.createCodeBlockEnhancer({
+      document: doc,
+      lang: 'zh-CN',
+      testMode: () => true
+    });
     assert.equal(enhancer.enhanceAll(), 1);
     assert.equal(enhancer.enhanceAll(), 0);
 
@@ -636,7 +694,11 @@ test('P0 回归: 真实 data-ag-code-collapse-bar 双向挂载顺序均零双栏
     li.appendChild(trailingText);
     conv.appendChild(li);
 
-    const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+    const enhancer = cmdkMod.createCodeBlockEnhancer({
+      document: doc,
+      lang: 'zh-CN',
+      testMode: () => true
+    });
     assert.equal(enhancer.enhanceAll(), 1);
     assert.equal(li.childNodes[1].getAttribute('data-ag-cb-bar'), 'true');
     assert.equal(li.childNodes[2], trailingText);
@@ -787,11 +849,27 @@ test('P0 安全回归: openCodeSnippetSafe 与 openCodeBlockWithDefaultEditor �
     assert.equal(res.openedAsText, true, `${scriptCase.ext} 必须标记为 openedAsText`);
     assert.equal(res.extension, scriptCase.expectedExt);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].cmd, 'notepad.exe', `Windows 下 ${scriptCase.ext} 必须用 notepad.exe 以纯文本打开`);
-    assert.ok(!calls[0].args.some((a) => String(a).includes('FileProtocolHandler')), `${scriptCase.ext} 严禁调用 FileProtocolHandler`);
+    assert.equal(
+      calls[0].cmd,
+      'notepad.exe',
+      `Windows 下 ${scriptCase.ext} 必须用 notepad.exe 以纯文本打开`
+    );
+    assert.ok(
+      !calls[0].args.some((a) => String(a).includes('FileProtocolHandler')),
+      `${scriptCase.ext} 严禁调用 FileProtocolHandler`
+    );
   }
 
-  for (const badExt of ['exe', '.msi', 'lnk', 'com', 'scr', 'payload.ps1.exe', '../../evil.exe', 'weirdunknown']) {
+  for (const badExt of [
+    'exe',
+    '.msi',
+    'lnk',
+    'com',
+    'scr',
+    'payload.ps1.exe',
+    '../../evil.exe',
+    'weirdunknown'
+  ]) {
     const calls = [];
     const res = await fileReveal.openCodeSnippetSafe(
       { content: 'not a binary', ext: badExt },
@@ -829,7 +907,11 @@ test('P0 安全回归: openCodeSnippetSafe 与 openCodeBlockWithDefaultEditor �
     assert.equal(res.ok, true);
     assert.equal(res.openedAsText, true);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].cmd, 'notepad.exe', `openCodeBlockWithDefaultEditor(${lang}) 必须走 notepad.exe`);
+    assert.equal(
+      calls[0].cmd,
+      'notepad.exe',
+      `openCodeBlockWithDefaultEditor(${lang}) 必须走 notepad.exe`
+    );
   }
 
   {
@@ -873,7 +955,7 @@ test('P0 安全回归: live-host /code-snippet-open-editor 使用安全闸门且
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Origin': `http://127.0.0.1:${boundPort}`,
+        Origin: `http://127.0.0.1:${boundPort}`,
         'X-AG-Context-Token': 'sec-snippet-test-token'
       },
       body: JSON.stringify({ content: 'Write-Host "hello"', ext: 'ps1' })
@@ -888,17 +970,27 @@ test('P0 安全回归: live-host /code-snippet-open-editor 使用安全闸门且
     }
     assert.ok(!spawned[0].args.some((a) => String(a).includes('FileProtocolHandler')));
     if (json.filePath) {
-      try { fs.unlinkSync(json.filePath); } catch { }
+      try {
+        fs.unlinkSync(json.filePath);
+      } catch {}
     }
   } finally {
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
   }
 
   const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-main.js'), 'utf8');
   const liveSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'live-host.js'), 'utf8');
-  const idxSrc = fs.readFileSync(path.join(ROOT_DIR, 'lib', 'meter-session-search-index.js'), 'utf8');
+  const idxSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'lib', 'meter-session-search-index.js'),
+    'utf8'
+  );
 
-  const mainHandlerStart = mainSrc.indexOf("ipcMain.handle('context-meter:code-snippet-open-editor'");
+  const mainHandlerStart = mainSrc.indexOf(
+    "ipcMain.handle('context-meter:code-snippet-open-editor'"
+  );
   const mainHandlerSlice = mainSrc.slice(mainHandlerStart, mainHandlerStart + 1800);
   assert.ok(mainHandlerSlice.includes('openCodeSnippetSafe'));
   assert.ok(!mainHandlerSlice.includes('FileProtocolHandler'));
@@ -908,7 +1000,10 @@ test('P0 安全回归: live-host /code-snippet-open-editor 使用安全闸门且
   assert.ok(liveRouteSlice.includes('openCodeSnippetSafe'));
   assert.ok(!liveRouteSlice.includes('FileProtocolHandler'));
 
-  assert.ok(!idxSrc.includes('FileProtocolHandler'), 'meter-session-search-index.js 不得再出现裸 FileProtocolHandler');
+  assert.ok(
+    !idxSrc.includes('FileProtocolHandler'),
+    'meter-session-search-index.js 不得再出现裸 FileProtocolHandler'
+  );
 });
 
 test('P0 安全回归: 临时代码片段目录有界清理（清除 >24h 过期文件并限制最大文件数）', (t) => {
@@ -969,7 +1064,11 @@ test('P0/P1 边界回归: 原生头部按钮延迟水合自动从降级栏无缝
   conv.appendChild(li);
   doc.body.appendChild(conv);
 
-  const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+  const enhancer = cmdkMod.createCodeBlockEnhancer({
+    document: doc,
+    lang: 'zh-CN',
+    testMode: () => true
+  });
   assert.equal(enhancer.enhanceAll(), 1);
   assert.equal(li.childNodes.length, 3);
   assert.equal(li.childNodes[1].getAttribute('data-ag-cb-placement'), 'fallback-bar');
@@ -989,11 +1088,17 @@ test('P0/P1 边界回归: 原生头部按钮延迟水合自动从降级栏无缝
   enhancer.dispose();
 
   const tmpDir = makeTmpDir(t, 'acv-snippet-edge-');
-  const emptyRes = await fileReveal.openCodeSnippetSafe({ content: '', ext: 'ps1' }, { snippetDir: tmpDir });
+  const emptyRes = await fileReveal.openCodeSnippetSafe(
+    { content: '', ext: 'ps1' },
+    { snippetDir: tmpDir }
+  );
   assert.equal(emptyRes.ok, false);
   assert.equal(emptyRes.error, 'invalid_or_oversized_snippet');
 
-  const hugeRes = await fileReveal.openCodeSnippetSafe({ content: 'a'.repeat(2 * 1024 * 1024 + 1), ext: 'txt' }, { snippetDir: tmpDir });
+  const hugeRes = await fileReveal.openCodeSnippetSafe(
+    { content: 'a'.repeat(2 * 1024 * 1024 + 1), ext: 'txt' },
+    { snippetDir: tmpDir }
+  );
   assert.equal(hugeRes.ok, false);
   assert.equal(hugeRes.error, 'invalid_or_oversized_snippet');
 
@@ -1004,7 +1109,10 @@ test('P0/P1 边界回归: 原生头部按钮延迟水合自动从降级栏无缝
       snippetDir: tmpDir,
       platform: 'darwin',
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
-      spawnProcess: (cmd, args) => { ctrlCalls.push({ cmd, args }); return { unref() {} }; }
+      spawnProcess: (cmd, args) => {
+        ctrlCalls.push({ cmd, args });
+        return { unref() {} };
+      }
     }
   );
   assert.equal(ctrlRes.ok, true);
@@ -1018,7 +1126,10 @@ test('P0/P1 边界回归: 原生头部按钮延迟水合自动从降级栏无缝
       snippetDir: tmpDir,
       platform: 'darwin',
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
-      spawnProcess: (cmd, args) => { macCalls.push({ cmd, args }); return { unref() {} }; }
+      spawnProcess: (cmd, args) => {
+        macCalls.push({ cmd, args });
+        return { unref() {} };
+      }
     }
   );
   assert.equal(macRes.ok, true);
@@ -1095,14 +1206,21 @@ test('深度回归: 左侧折叠按钮头、包装层嵌套 header 与 sr-only/�
   conv.appendChild(preNoLang);
 
   assert.equal(cmdkMod.detectCodeBlockLanguage(preLeftBtn), 'powershell');
-  assert.equal(cmdkMod.detectCodeBlockLanguage(preNoLang), '', 'sr-only Copy 与 "3 lines" 绝不能误判为语言名');
+  assert.equal(
+    cmdkMod.detectCodeBlockLanguage(preNoLang),
+    '',
+    'sr-only Copy 与 "3 lines" 绝不能误判为语言名'
+  );
 
   const saved = [];
   const enhancer = cmdkMod.createCodeBlockEnhancer({
     document: doc,
     lang: 'zh-CN',
     testMode: () => true,
-    onSaveCodeBlock: (p) => { saved.push(p); return { ok: true }; }
+    onSaveCodeBlock: (p) => {
+      saved.push(p);
+      return { ok: true };
+    }
   });
   assert.equal(enhancer.enhanceAll(), 2);
 
@@ -1136,7 +1254,11 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
     conv.setAttribute('data-testid', 'conversation-view');
     doc.body.appendChild(conv);
 
-    const { pre, actionsGroup, mentionBtn, copyBtn } = buildNativeSurfacePre(doc, 'powershell', longLines);
+    const { pre, actionsGroup, mentionBtn, copyBtn } = buildNativeSurfacePre(
+      doc,
+      'powershell',
+      longLines
+    );
     conv.appendChild(pre);
 
     const collapseCtrl = collapseMod.createCodeBlockCollapseController({
@@ -1145,7 +1267,11 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
       lang: 'zh-CN',
       prefs: { enabled: true, thresholdLines: 12, previewLines: 6 }
     });
-    const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+    const enhancer = cmdkMod.createCodeBlockEnhancer({
+      document: doc,
+      lang: 'zh-CN',
+      testMode: () => true
+    });
 
     if (collapseFirst) {
       collapseCtrl.start();
@@ -1160,7 +1286,11 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
     assert.equal(actionsGroup.children[2], copyBtn);
     const collapseBar = pre.nextSibling;
     assert.equal(collapseBar.getAttribute('data-ag-code-collapse-bar'), 'true');
-    assert.equal(collapseBar.querySelector('[data-ag-cb-bar="true"]'), null, '头部已挂载图标时底部折叠条绝不重复挂动作按钮');
+    assert.equal(
+      collapseBar.querySelector('[data-ag-cb-bar="true"]'),
+      null,
+      '头部已挂载图标时底部折叠条绝不重复挂动作按钮'
+    );
     assert.equal(conv.querySelectorAll('[data-ag-cb-bar="true"]').length, 1);
 
     enhancer.dispose();
@@ -1193,7 +1323,11 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
     pre.appendChild(surface);
     conv.appendChild(pre);
 
-    const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+    const enhancer = cmdkMod.createCodeBlockEnhancer({
+      document: doc,
+      lang: 'zh-CN',
+      testMode: () => true
+    });
     assert.equal(enhancer.enhanceAll(), 1);
 
     const collapseCtrl = collapseMod.createCodeBlockCollapseController({
@@ -1206,7 +1340,10 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
 
     const collapseBar = pre.nextSibling;
     assert.equal(collapseBar.getAttribute('data-ag-code-collapse-bar'), 'true');
-    assert.equal(collapseBar.querySelector('[data-ag-cb-bar="true"]')?.getAttribute('data-ag-cb-placement'), 'collapse-bar');
+    assert.equal(
+      collapseBar.querySelector('[data-ag-cb-bar="true"]')?.getAttribute('data-ag-cb-placement'),
+      'collapse-bar'
+    );
 
     const actionsGroup = doc.createElement('div');
     const copyBtn = doc.createElement('button');
@@ -1214,8 +1351,16 @@ test('深度回归: 长代码块原生 .md-code-surface 与折叠条双向共存
     actionsGroup.appendChild(copyBtn);
     header.appendChild(actionsGroup);
 
-    assert.equal(enhancer.enhanceAll(), 1, '已吸收进 collapse-bar 的动作栏在头部水合后也应无缝升级至 header');
-    assert.equal(collapseBar.querySelector('[data-ag-cb-bar="true"]'), null, '旧 collapse-bar 内联动作栏已被清理');
+    assert.equal(
+      enhancer.enhanceAll(),
+      1,
+      '已吸收进 collapse-bar 的动作栏在头部水合后也应无缝升级至 header'
+    );
+    assert.equal(
+      collapseBar.querySelector('[data-ag-cb-bar="true"]'),
+      null,
+      '旧 collapse-bar 内联动作栏已被清理'
+    );
     assert.equal(actionsGroup.children[0].getAttribute('data-ag-cb-placement'), 'header');
     assert.equal(actionsGroup.children[1], copyBtn);
     assert.equal(conv.querySelectorAll('[data-ag-cb-bar="true"]').length, 1);
@@ -1247,7 +1392,10 @@ test('深度安全回归: 测试态外部进程拦截且不拉起 OS 进程、Wi
   assert.equal(blockedByEnv.downgradedExtension, true);
 
   const noWriteDir = path.join(parentTmp, 'must-not-write');
-  const wsRes = await fileReveal.openCodeSnippetSafe({ content: '   \n\t  ', ext: 'ps1' }, { snippetDir: noWriteDir });
+  const wsRes = await fileReveal.openCodeSnippetSafe(
+    { content: '   \n\t  ', ext: 'ps1' },
+    { snippetDir: noWriteDir }
+  );
   assert.equal(wsRes.ok, false);
   assert.equal(wsRes.error, 'invalid_or_oversized_snippet');
   assert.equal(fs.existsSync(noWriteDir), false);
@@ -1264,7 +1412,7 @@ test('深度安全回归: 测试态外部进程拦截且不拉起 OS 进程、Wi
   for (const activeExt of ['csv', 'xsl', 'xslt', 'xml']) {
     const calls = [];
     const res = await fileReveal.openCodeSnippetSafe(
-      { content: '=cmd|\'/C calc\'!A0', ext: activeExt },
+      { content: "=cmd|'/C calc'!A0", ext: activeExt },
       {
         snippetDir: safeTmp,
         platform: 'win32',
@@ -1278,18 +1426,25 @@ test('深度安全回归: 测试态外部进程拦截且不拉起 OS 进程、Wi
     assert.equal(res.ok, true, `${activeExt} 应安全打开`);
     assert.equal(res.openedAsText, true, `${activeExt} 代码片段必须以纯文本模式打开`);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].cmd, 'notepad.exe', `Windows 下 ${activeExt} 代码片段必须走 notepad.exe 防止 Excel/XSLT 执行`);
+    assert.equal(
+      calls[0].cmd,
+      'notepad.exe',
+      `Windows 下 ${activeExt} 代码片段必须走 notepad.exe 防止 Excel/XSLT 执行`
+    );
   }
 
   {
     const calls = [];
     const res = await searchIndex.openCodeBlockWithDefaultEditor(
-      { code: '=cmd|\'/C calc\'!A0', ext: 'csv' },
+      { code: "=cmd|'/C calc'!A0", ext: 'csv' },
       {
         stateDir: safeTmp,
         platform: 'win32',
         env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
-        spawn: (cmd, args) => { calls.push({ cmd, args }); return { unref() {} }; }
+        spawn: (cmd, args) => {
+          calls.push({ cmd, args });
+          return { unref() {} };
+        }
       }
     );
     assert.equal(res.ok, true);
@@ -1334,14 +1489,26 @@ test('真实 Chromium E2E: 紧致列表零换行劈裂、原生头部图标水�
     '/usr/bin/google-chrome',
     '/usr/bin/chromium'
   ].filter(Boolean);
-  const browserPath = candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+  const browserPath = candidates.find((p) => {
+    try {
+      return fs.existsSync(p);
+    } catch {
+      return false;
+    }
+  });
   if (!browserPath) {
     t.skip('No local Chromium/Edge binary available');
     return;
   }
 
-  const cmdkSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
-  const collapseSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'code-block-collapse.js'), 'utf8');
+  const cmdkSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
+  const collapseSrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'renderer', 'code-block-collapse.js'),
+    'utf8'
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1502,40 +1669,66 @@ test('真实 Chromium E2E: 紧致列表零换行劈裂、原生头部图标水�
   const userDataDir = makeTmpDir(t, 'acv-cb-chrome-');
   let cdpProc = null;
   try {
-    cdpProc = spawn(browserPath, [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-dev-shm-usage',
-      '--window-size=1280,900',
-      `--user-data-dir=${userDataDir}`,
-      '--remote-debugging-port=0',
-      `http://127.0.0.1:${port}/`
-    ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    cdpProc = spawn(
+      browserPath,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
+        '--window-size=1280,900',
+        `--user-data-dir=${userDataDir}`,
+        '--remote-debugging-port=0',
+        `http://127.0.0.1:${port}/`
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+    );
 
     const wsUrl = await new Promise((resolve, reject) => {
       let buf = '';
-      const timer = setTimeout(() => reject(new Error(`DevTools timeout: ${buf.slice(0, 300)}`)), 15000);
+      const timer = setTimeout(
+        () => reject(new Error(`DevTools timeout: ${buf.slice(0, 300)}`)),
+        15000
+      );
       const onData = (chunk) => {
         buf += chunk.toString('utf8');
         const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (m) { clearTimeout(timer); cdpProc.stderr?.off('data', onData); resolve(m[1]); }
+        if (m) {
+          clearTimeout(timer);
+          cdpProc.stderr?.off('data', onData);
+          resolve(m[1]);
+        }
       };
       cdpProc.stderr?.on('data', onData);
-      cdpProc.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Browser exited (${code})`)); });
+      cdpProc.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Browser exited (${code})`));
+      });
     });
 
     const dbgPort = new URL(wsUrl).port;
     let pageTarget = null;
     for (let i = 0; i < 40; i += 1) {
       const list = await new Promise((resolve, reject) => {
-        http.get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
-          let b = '';
-          r.on('data', (d) => { b += d.toString('utf8'); });
-          r.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { reject(e); } });
-        }).on('error', reject);
+        http
+          .get(`http://127.0.0.1:${dbgPort}/json`, (r) => {
+            let b = '';
+            r.on('data', (d) => {
+              b += d.toString('utf8');
+            });
+            r.on('end', () => {
+              try {
+                resolve(JSON.parse(b));
+              } catch (e) {
+                reject(e);
+              }
+            });
+          })
+          .on('error', reject);
       });
-      pageTarget = (Array.isArray(list) ? list : []).find((x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`));
+      pageTarget = (Array.isArray(list) ? list : []).find(
+        (x) => x.type === 'page' && String(x.url || '').includes(`127.0.0.1:${port}`)
+      );
       if (pageTarget?.webSocketDebuggerUrl) break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -1561,14 +1754,22 @@ test('真实 Chromium E2E: 紧致列表零换行劈裂、原生头部图标水�
       const id = ++rpcId;
       const r = await new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+        ws.send(
+          JSON.stringify({
+            id,
+            method: 'Runtime.evaluate',
+            params: { expression, returnByValue: true, awaitPromise: true }
+          })
+        );
       });
       if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'JS eval error');
       return r?.result?.value;
     };
     try {
       for (let i = 0; i < 100; i += 1) {
-        const st = await evalVal('({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })');
+        const st = await evalVal(
+          '({ done: Boolean(window.__TEST_DONE__), err: window.__TEST_ERROR__ || null })'
+        );
         if (st?.err) throw new Error(st.err);
         if (st?.done) break;
         await new Promise((r) => setTimeout(r, 80));
@@ -1576,24 +1777,52 @@ test('真实 Chromium E2E: 紧致列表零换行劈裂、原生头部图标水�
       const res = await evalVal('window.__TEST_RESULT__');
       assert.ok(res, 'Expected Chromium E2E test result');
       assert.equal(res.tightPreNextIsConfirmText, true);
-      assert.ok(res.confirmTopDelta < 6, `"确认 " 与 <code>asarPatched: true</code> 必须位于同一水平行 (delta=${res.confirmTopDelta})`);
-      assert.ok(res.saveSize.w >= 20 && res.saveSize.h >= 20, `图标按钮应可见且约 24x24 (${JSON.stringify(res.saveSize)})`);
+      assert.ok(
+        res.confirmTopDelta < 6,
+        `"确认 " 与 <code>asarPatched: true</code> 必须位于同一水平行 (delta=${res.confirmTopDelta})`
+      );
+      assert.ok(
+        res.saveSize.w >= 20 && res.saveSize.h >= 20,
+        `图标按钮应可见且约 24x24 (${JSON.stringify(res.saveSize)})`
+      );
       assert.equal(res.editorLeftOfMention, true, '注入图标必须位于原生 @ 按钮左侧且零重叠');
-      assert.ok(res.headerVerticalAlignDelta < 6, `注入图标必须与原生 Copy 按钮水平对齐 (delta=${res.headerVerticalAlignDelta})`);
+      assert.ok(
+        res.headerVerticalAlignDelta < 6,
+        `注入图标必须与原生 Copy 按钮水平对齐 (delta=${res.headerVerticalAlignDelta})`
+      );
       assert.equal(res.beforeHydratePlacement, 'fallback-bar');
-      assert.equal(res.afterHydrateUpgraded, true, 'MutationObserver 必须自动检测到延迟水合的原生头部按钮并升级');
-      assert.equal(res.afterHydrateNextIsText, true, '自动升级后原外部降级条被移除，紧邻文本流恢复完整');
-      assert.equal(res.restoredHeaderBars, 1, '宿主 React 重渲染移除头部图标后 MutationObserver 必须自动重建且仅保留 1 组');
+      assert.equal(
+        res.afterHydrateUpgraded,
+        true,
+        'MutationObserver 必须自动检测到延迟水合的原生头部按钮并升级'
+      );
+      assert.equal(
+        res.afterHydrateNextIsText,
+        true,
+        '自动升级后原外部降级条被移除，紧邻文本流恢复完整'
+      );
+      assert.equal(
+        res.restoredHeaderBars,
+        1,
+        '宿主 React 重渲染移除头部图标后 MutationObserver 必须自动重建且仅保留 1 组'
+      );
       assert.equal(res.longHeaderVisible, true, '长代码块折叠时头部图标仍保持可见');
       assert.equal(res.longCodeCollapsed, true, '长代码块主体 .code-block 正常折叠');
       assert.equal(res.longCollapseBarHasNoDupCb, true, '长代码块底部折叠条不再重复挂载快捷按钮');
     } finally {
-      try { ws.close(); } catch { }
+      try {
+        ws.close();
+      } catch {}
     }
   } finally {
     if (cdpProc) {
-      try { cdpProc.kill('SIGKILL'); } catch { }
+      try {
+        cdpProc.kill('SIGKILL');
+      } catch {}
     }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
   }
 });
@@ -1605,13 +1834,21 @@ test('收尾审查回归: 扩展名映射前后端一致(pwsh/bat/cmd 等)、点
       expectedExt,
       `CODE_LANGUAGE_EXTENSIONS[${lang}] 应与 CODE_SNIPPET_LANGUAGE_TO_EXT 一致`
     );
-    assert.equal(cmdkMod.inferCodeExtension(lang), expectedExt, `inferCodeExtension(${lang}) 应返回 ${expectedExt}`);
+    assert.equal(
+      cmdkMod.inferCodeExtension(lang),
+      expectedExt,
+      `inferCodeExtension(${lang}) 应返回 ${expectedExt}`
+    );
     assert.equal(
       searchIndex.CODE_LANGUAGE_EXTENSIONS[lang],
       expectedExt,
       `searchIndex.CODE_LANGUAGE_EXTENSIONS[${lang}] 应与 CODE_SNIPPET_LANGUAGE_TO_EXT 一致`
     );
-    assert.equal(searchIndex.resolveCodeBlockExtension(lang), expectedExt, `resolveCodeBlockExtension(${lang}) 应返回 ${expectedExt}`);
+    assert.equal(
+      searchIndex.resolveCodeBlockExtension(lang),
+      expectedExt,
+      `resolveCodeBlockExtension(${lang}) 应返回 ${expectedExt}`
+    );
   }
   for (const [inp, expected] of [
     ['pwsh', 'ps1'],
@@ -1633,14 +1870,26 @@ test('收尾审查回归: 扩展名映射前后端一致(pwsh/bat/cmd 等)、点
     ['payload.ps1.exe', 'txt'],
     ['txt\x00.exe', 'txt']
   ]) {
-    assert.equal(cmdkMod.inferCodeExtension(inp), expected, `inferCodeExtension(${JSON.stringify(inp)})`);
-    assert.equal(searchIndex.resolveCodeBlockExtension(inp), expected, `resolveCodeBlockExtension(${JSON.stringify(inp)})`);
+    assert.equal(
+      cmdkMod.inferCodeExtension(inp),
+      expected,
+      `inferCodeExtension(${JSON.stringify(inp)})`
+    );
+    assert.equal(
+      searchIndex.resolveCodeBlockExtension(inp),
+      expected,
+      `resolveCodeBlockExtension(${JSON.stringify(inp)})`
+    );
   }
 
   const unhandled = [];
-  const onUnhandled = (reason) => { unhandled.push(reason); };
+  const onUnhandled = (reason) => {
+    unhandled.push(reason);
+  };
   process.on('unhandledRejection', onUnhandled);
-  t.after(() => { process.off('unhandledRejection', onUnhandled); });
+  t.after(() => {
+    process.off('unhandledRejection', onUnhandled);
+  });
 
   const { doc } = createRealisticDom();
   const conv = doc.createElement('div');
@@ -1697,11 +1946,19 @@ test('收尾审查回归: 扩展名映射前后端一致(pwsh/bat/cmd 等)、点
   assert.equal(rejectEnhancer.enhanceAll(), 1);
   const rSaveBtn = actionsGroup.querySelector('[data-ag-cb-action="save"]');
   const rEditorBtn = actionsGroup.querySelector('[data-ag-cb-action="open-editor"]');
-  assert.doesNotThrow(() => { rSaveBtn.click(); });
-  assert.doesNotThrow(() => { rEditorBtn.click(); });
+  assert.doesNotThrow(() => {
+    rSaveBtn.click();
+  });
+  assert.doesNotThrow(() => {
+    rEditorBtn.click();
+  });
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(syncSaveCalls, 0, 'now() 先抛错导致 saveCodeBlock 返回 rejected Promise，应被静默捕获');
+  assert.equal(
+    syncSaveCalls,
+    0,
+    'now() 先抛错导致 saveCodeBlock 返回 rejected Promise，应被静默捕获'
+  );
   assert.ok(editorNowThrows >= 2, 'save 与 open-editor 的 async rejection 均应真实触发并被捕获');
   rejectEnhancer.dispose();
 
@@ -1719,7 +1976,9 @@ test('收尾审查回归: 扩展名映射前后端一致(pwsh/bat/cmd 等)、点
       if (artNowThrow) throw new Error('simulated_artifact_editor_reject');
       return 1700000000000;
     },
-    getCurrentSessionMessages: () => [{ role: 'assistant', text: '```pwsh\nWrite-Host "art"\n```' }],
+    getCurrentSessionMessages: () => [
+      { role: 'assistant', text: '```pwsh\nWrite-Host "art"\n```' }
+    ],
     onSaveCodeBlock: async (payload) => {
       artSaveCalls += 1;
       assert.equal(payload.ext, 'ps1');
@@ -1756,7 +2015,11 @@ test('收尾审查回归: 扩展名映射前后端一致(pwsh/bat/cmd 等)、点
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(artSaveCalls, 1);
   assert.equal(artCopyCalls, 1);
-  assert.equal(unhandled.length, 0, 'bindButtons 与 onRootClick 注入桥接异步失败均绝不能产生 unhandledRejection');
+  assert.equal(
+    unhandled.length,
+    0,
+    'bindButtons 与 onRootClick 注入桥接异步失败均绝不能产生 unhandledRejection'
+  );
   artCtrl.dispose();
 
   const runnerSrc = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'run-tests.js'), 'utf8');
@@ -1786,7 +2049,10 @@ test('深挖边界回归: ext-only 透传、callOptions 覆盖、空白 ext 回�
     { snippetDir: tmpDir, fileName: 'CON.ps1', blockedInTestMode: true }
   );
   assert.equal(reservedRes.blockedInTestMode, true);
-  assert.ok(!/^con\./i.test(reservedRes.fileName), `Windows 保留设备名不得裸用作文件名: ${reservedRes.fileName}`);
+  assert.ok(
+    !/^con\./i.test(reservedRes.fileName),
+    `Windows 保留设备名不得裸用作文件名: ${reservedRes.fileName}`
+  );
   assert.ok(reservedRes.filePath && fs.existsSync(reservedRes.filePath));
 
   const idxCalls = [];
@@ -1796,7 +2062,10 @@ test('深挖边界回归: ext-only 透传、callOptions 覆盖、空白 ext 回�
       stateDir: tmpDir,
       platform: 'win32',
       env: { AG_METER_TEST_MODE: '', NODE_TEST_CONTEXT: '' },
-      spawn: (cmd, args) => { idxCalls.push({ cmd, args }); return { unref() {} }; }
+      spawn: (cmd, args) => {
+        idxCalls.push({ cmd, args });
+        return { unref() {} };
+      }
     }
   );
   assert.equal(idxRes.ok, true);
@@ -1810,7 +2079,10 @@ test('深挖边界回归: ext-only 透传、callOptions 覆盖、空白 ext 回�
     lang: 'zh-CN',
     env: { AG_METER_TEST_MODE: '0', NODE_TEST_CONTEXT: '' },
     now: () => 1700000000000,
-    openSnippetInEditor: (p) => { snippetBridgeGot = p; return { ok: true }; }
+    openSnippetInEditor: (p) => {
+      snippetBridgeGot = p;
+      return { ok: true };
+    }
   });
   const extOnlyRes = await ctrl.openCodeBlockWithEditor({ code: 'Write-Host 3', ext: 'pwsh' });
   assert.equal(extOnlyRes.ok, true);
@@ -1819,7 +2091,12 @@ test('深挖边界回归: ext-only 透传、callOptions 覆盖、空白 ext 回�
 
   const overrideRes = await ctrl.openCodeBlockWithEditor(
     { code: 'Write-Host 4', language: 'pwsh' },
-    { openCodeBlock: (p) => { overrideGot = p; return { ok: true, custom: true }; } }
+    {
+      openCodeBlock: (p) => {
+        overrideGot = p;
+        return { ok: true, custom: true };
+      }
+    }
   );
   assert.equal(overrideRes.ok, true);
   assert.equal(overrideRes.custom, true);
@@ -1840,7 +2117,11 @@ test('深挖边界回归: ext-only 透传、callOptions 覆盖、空白 ext 回�
   conv.appendChild(li);
   doc.body.appendChild(conv);
 
-  const enhancer = cmdkMod.createCodeBlockEnhancer({ document: doc, lang: 'zh-CN', testMode: () => true });
+  const enhancer = cmdkMod.createCodeBlockEnhancer({
+    document: doc,
+    lang: 'zh-CN',
+    testMode: () => true
+  });
   assert.equal(enhancer.enhanceAll(), 1);
   assert.equal(li.childNodes.length, 3);
   const orphanCandidate = li.childNodes[1];

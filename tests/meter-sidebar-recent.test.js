@@ -1303,7 +1303,45 @@ test('5. Real Chromium E2E: 256px narrow sidebar no-wrap, light/dark themes, Iss
         ws.send(JSON.stringify({ id, method, params }));
       });
     await send('Runtime.enable');
-    await new Promise((r) => setTimeout(r, 250));
+    const expectedOrigin = `http://127.0.0.1:${port}`;
+    const readyDeadline = Date.now() + 15000;
+    let lastPageState = null;
+    let pageReady = false;
+    while (Date.now() < readyDeadline) {
+      const probe = await send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          let hasStorage = false;
+          try { hasStorage = typeof window.localStorage?.setItem === 'function'; } catch { hasStorage = false; }
+          return {
+            href: String(location?.href || ''),
+            origin: String(location?.origin || ''),
+            readyState: String(document?.readyState || ''),
+            hasStorage,
+            hasRecent: typeof window.AGSidebarRecent?.createSidebarRecentController === 'function',
+            hasBatch: typeof window.AGSessionBatchManager?.createSessionBatchController === 'function'
+          };
+        })()`
+      }).catch((err) => ({ exceptionDetails: { text: String(err?.message || err) } }));
+      lastPageState = probe?.result?.value || probe?.exceptionDetails || null;
+      if (
+        lastPageState &&
+        lastPageState.origin === expectedOrigin &&
+        lastPageState.readyState === 'complete' &&
+        lastPageState.hasStorage &&
+        lastPageState.hasRecent &&
+        lastPageState.hasBatch
+      ) {
+        pageReady = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    assert.equal(
+      pageReady,
+      true,
+      `fixture page not ready before evaluation (expected origin=${expectedOrigin}, current url=${lastPageState?.href || 'unknown'}, state=${JSON.stringify(lastPageState)})`
+    );
 
     const evalRes = await send('Runtime.evaluate', {
       awaitPromise: true,
@@ -3218,7 +3256,47 @@ test(
         deviceScaleFactor: 1,
         mobile: false
       });
-      await new Promise((r) => setTimeout(r, 200));
+      const expectedOrigin = `http://127.0.0.1:${port}`;
+      const readyDeadline = Date.now() + 15000;
+      let globalsReady = false;
+      let lastReadyState = null;
+      while (Date.now() < readyDeadline) {
+        try {
+          const chk = await send('Runtime.evaluate', {
+            returnByValue: true,
+            expression: `(() => {
+              let hasStorage = false;
+              try { hasStorage = typeof window.localStorage?.setItem === 'function'; } catch { hasStorage = false; }
+              return {
+                href: String(location?.href || ''),
+                origin: String(location?.origin || ''),
+                readyState: String(document?.readyState || ''),
+                hasStorage,
+                hasGlobals: Boolean(window.AGStatusPill && window.AGSidebarStatus && window.AGSidebarRecent && window.AGSessionBatchManager)
+              };
+            })()`
+          });
+          lastReadyState = chk?.result?.value || null;
+          if (
+            lastReadyState &&
+            lastReadyState.origin === expectedOrigin &&
+            lastReadyState.readyState === 'complete' &&
+            lastReadyState.hasStorage &&
+            lastReadyState.hasGlobals
+          ) {
+            globalsReady = true;
+            break;
+          }
+        } catch (err) {
+          lastReadyState = { error: String(err?.message || err) };
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      assert.equal(
+        globalsReady,
+        true,
+        `Renderer scripts must finish loading before E2E assertions (expected origin=${expectedOrigin}, current url=${lastReadyState?.href || 'unknown'}, state=${JSON.stringify(lastReadyState)})`
+      );
 
       const evalAtViewport = async () => {
         const res = await send('Runtime.evaluate', {
