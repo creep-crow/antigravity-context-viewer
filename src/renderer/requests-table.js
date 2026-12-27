@@ -125,6 +125,7 @@
     'reqTable.filtersBtn': { 'zh-CN': '筛选', 'zh-TW': '篩選', en: 'Filters' },
     'reqTable.filterModelAll': { 'zh-CN': '全部模型', 'zh-TW': '全部模型', en: 'All models' },
     'reqTable.filterDateAll': { 'zh-CN': '全部时间', 'zh-TW': '全部時間', en: 'All time' },
+    'reqTable.filterDateToday': { 'zh-CN': '今天', 'zh-TW': '今天', en: 'Today' },
     'reqTable.filterDate24h': { 'zh-CN': '最近 24 小时', 'zh-TW': '最近 24 小時', en: 'Last 24 hours' },
     'reqTable.filterDate7d': { 'zh-CN': '最近 7 天', 'zh-TW': '最近 7 天', en: 'Last 7 days' },
     'reqTable.filterDate30d': { 'zh-CN': '最近 30 天', 'zh-TW': '最近 30 天', en: 'Last 30 days' },
@@ -608,7 +609,6 @@
       || Boolean(summary.note)
     );
   }
-
   const REQUESTS_TABLE_CSS = `
     :host {
       display: block !important;
@@ -1828,10 +1828,18 @@
       annotationVersion += 1;
     }
 
-    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary, opts = null) {
+    function parseAnnStepIndex(raw) {
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return null;
+      const iv = Math.floor(n);
+      return iv >= 0 ? iv : null;
+    }
+
+    function setLocalAnnotationSummary(callKey, cascadeId, stepIndex, summary, clearOpts = null) {
       const ck = String(callKey || '').trim();
       const sk = makeAnnStepKey(cascadeId, stepIndex);
-      const clearStep = Boolean(opts && opts.clearStep === true);
+      const isClearStep = Boolean(clearOpts && clearOpts.clearStep === true);
       const effectiveSummary = hasAnnSummaryContent(summary) ? summary : null;
       if (effectiveSummary) {
         if (ck) {
@@ -1846,29 +1854,34 @@
         } else if (sk) {
           annotationByUnboundStepKey.delete(sk);
           annotationByStepKey.delete(sk);
-          if (clearStep) {
+          if (isClearStep) {
             const targetCascadeLower = String(cascadeId || '').trim().toLowerCase();
-            const hasValidTargetStep =
-              (typeof stepIndex === 'number' || (typeof stepIndex === 'string' && stepIndex.trim() !== ''))
-              && Number.isFinite(Number(stepIndex));
-            const targetStepNum = hasValidTargetStep ? Math.floor(Number(stepIndex)) : null;
-            if (targetCascadeLower && targetStepNum !== null) {
+            const targetStepIdx = parseAnnStepIndex(stepIndex);
+            if (targetCascadeLower && targetStepIdx !== null) {
               for (const [cachedCk, cachedSummary] of Array.from(annotationByCallKey.entries())) {
                 const anns = Array.isArray(cachedSummary?.annotations) ? cachedSummary.annotations : [];
                 if (
-                  anns.some((a) => {
-                    const rawStep = a?.stepIndex;
-                    const hasValidStep =
-                      (typeof rawStep === 'number' || (typeof rawStep === 'string' && rawStep.trim() !== ''))
-                      && Number.isFinite(Number(rawStep));
-                    return (
-                      String(a?.cascadeIdLower || a?.cascadeId || '').toLowerCase() === targetCascadeLower
-                      && hasValidStep
-                      && Math.floor(Number(rawStep)) === targetStepNum
-                    );
-                  })
+                  anns.some(
+                    (a) =>
+                      String(a?.cascadeIdLower || a?.cascadeId || '').trim().toLowerCase() === targetCascadeLower &&
+                      parseAnnStepIndex(a?.stepIndex) === targetStepIdx
+                  )
                 ) {
                   annotationByCallKey.delete(cachedCk);
+                }
+              }
+              const recordLists = [latestRecords, remoteState.records];
+              for (const recList of recordLists) {
+                if (!Array.isArray(recList)) continue;
+                for (const rec of recList) {
+                  if (!rec || typeof rec !== 'object') continue;
+                  const recCascadeLower = String(rec.cascadeId || rec.sessionId || '').trim().toLowerCase();
+                  if (recCascadeLower !== targetCascadeLower) continue;
+                  if (parseAnnStepIndex(rec.stepIndex) !== targetStepIdx) continue;
+                  const recCk = String(rec.callKey || '').trim();
+                  const recCid = String(rec.callId || '').trim();
+                  if (recCk) annotationByCallKey.delete(recCk);
+                  if (recCid) annotationByCallKey.delete(recCid);
                 }
               }
             }
@@ -2006,7 +2019,7 @@
         }
       } else if (d && (d.callKey || d.cascadeId)) {
         setLocalAnnotationSummary(d.callKey, d.cascadeId, d.stepIndex, d.summary || null, {
-          clearStep: d.clearStep === true
+          clearStep: Boolean(d.clearStep === true)
         });
         if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
           void runRemoteQuery();
@@ -2324,6 +2337,7 @@
     dateSelect.setAttribute('data-rt-filter-date', 'true');
     const DATE_PRESET_OPTS = [
       ['all', 'reqTable.filterDateAll'],
+      ['today', 'reqTable.filterDateToday'],
       ['24h', 'reqTable.filterDate24h'],
       ['7d', 'reqTable.filterDate7d'],
       ['30d', 'reqTable.filterDate30d']
@@ -2719,6 +2733,11 @@
           ? ledgerFilterMod.resolveDatePresetBounds(state.datePreset)
           : (() => {
             const now = Date.now();
+            if (state.datePreset === 'today') {
+              const d = new Date(now);
+              d.setHours(0, 0, 0, 0);
+              return { startMs: d.getTime(), endMs: null };
+            }
             if (state.datePreset === '24h') return { startMs: now - 86400000, endMs: null };
             if (state.datePreset === '7d') return { startMs: now - 7 * 86400000, endMs: null };
             if (state.datePreset === '30d') return { startMs: now - 30 * 86400000, endMs: null };
@@ -2841,6 +2860,7 @@
       }
       if (state.datePreset && state.datePreset !== 'all') {
         const keyMap = {
+          'today': 'reqTable.filterDateToday',
           '24h': 'reqTable.filterDate24h',
           '7d': 'reqTable.filterDate7d',
           '30d': 'reqTable.filterDate30d'
@@ -3804,19 +3824,18 @@
             showToast('err', rtT('reqTable.annSaveFail', { err: errMsg || rtT('common.unknownError') }));
           },
           onDeleteSuccess: () => {
-            const clearStep = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
-            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null, { clearStep });
-            const detail = {
+            const isStepWideClear = !targetCallKey && Boolean(targetCascadeId && targetStepIndex !== null);
+            setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, null, {
+              clearStep: isStepWideClear
+            });
+            broadcastAnnotationsUpdated({
               sourceId: hostEl,
               callKey: targetCallKey,
               cascadeId: targetCascadeId,
               stepIndex: targetStepIndex,
-              summary: null
-            };
-            if (clearStep) {
-              detail.clearStep = true;
-            }
-            broadcastAnnotationsUpdated(detail);
+              summary: null,
+              ...(isStepWideClear ? { clearStep: true } : {})
+            });
             showToast('ok', rtT('reqTable.annDeleted'));
             if (remoteState.active && state.annotationFilter !== 'all' && typeof options.onQueryLedger === 'function') {
               void runRemoteQuery();
