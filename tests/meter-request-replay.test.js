@@ -1009,7 +1009,23 @@ test('hydrateReplayContext preserves all 4 turns when stepIndex is null/non-inte
     ]
   };
 
-  for (const invalidStep of [null, undefined, '', '   ', false, true, -1, 1.5, {}]) {
+  for (const invalidStep of [
+    null,
+    undefined,
+    '',
+    '   ',
+    false,
+    true,
+    -1,
+    1.5,
+    {},
+    '1e2',
+    '0x10',
+    '+1',
+    '1.0',
+    Number.MAX_SAFE_INTEGER + 1,
+    '9007199254740992'
+  ]) {
     const res = replayMod.hydrateReplayContext({
       turnState,
       stepIndex: invalidStep,
@@ -1196,6 +1212,23 @@ test('context-meter:replay-request hydrate-context IPC action loads host data, p
   assert.equal(turnStateCalls, 2);
   assert.equal(resWithFallback.hydrated.stepIndex, 0);
   assert.deepEqual(resWithFallback.hydrated.messages, [{ role: 'user', text: 'Host turn 0' }]);
+
+  // Invalid cascadeId type or excessive length must be rejected before host fetches
+  const resNonStringCid = await replayHandler(localEvent, {
+    action: 'hydrate-context',
+    cascadeId: { bad: true }
+  });
+  assert.equal(resNonStringCid.ok, false);
+  assert.equal(resNonStringCid.error, 'invalid_cascade_id');
+
+  const resLongCid = await replayHandler(localEvent, {
+    action: 'hydrate-context',
+    cascadeId: 'a'.repeat(257)
+  });
+  assert.equal(resLongCid.ok, false);
+  assert.equal(resLongCid.error, 'invalid_cascade_id');
+  assert.equal(timelineCalls, 1);
+  assert.equal(turnStateCalls, 2);
 });
 
 test('src/renderer/main.js hydrateReplayContextFromHost calls host hydrate-context IPC action first', () => {

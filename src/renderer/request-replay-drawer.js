@@ -207,13 +207,13 @@
 
   function parseNonNegInt(val) {
     if (typeof val === 'number') {
-      return Number.isInteger(val) && val >= 0 ? val : null;
+      return Number.isSafeInteger(val) && val >= 0 ? val : null;
     }
     if (typeof val === 'string') {
       const trimmed = val.trim();
-      if (!trimmed) return null;
+      if (!/^\d+$/.test(trimmed)) return null;
       const n = Number(trimmed);
-      return Number.isInteger(n) && n >= 0 ? n : null;
+      return Number.isSafeInteger(n) && n >= 0 ? n : null;
     }
     return null;
   }
