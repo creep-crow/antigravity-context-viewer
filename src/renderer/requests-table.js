@@ -2654,6 +2654,11 @@
           ? ledgerFilterMod.resolveDatePresetBounds(state.datePreset)
           : (() => {
             const now = Date.now();
+            if (state.datePreset === 'today') {
+              const d = new Date(now);
+              d.setHours(0, 0, 0, 0);
+              return { startMs: d.getTime(), endMs: null };
+            }
             if (state.datePreset === '24h') return { startMs: now - 86400000, endMs: null };
             if (state.datePreset === '7d') return { startMs: now - 7 * 86400000, endMs: null };
             if (state.datePreset === '30d') return { startMs: now - 30 * 86400000, endMs: null };
@@ -2776,6 +2781,7 @@
       }
       if (state.datePreset && state.datePreset !== 'all') {
         const keyMap = {
+          'today': 'reqTable.filterDateToday',
           '24h': 'reqTable.filterDate24h',
           '7d': 'reqTable.filterDate7d',
           '30d': 'reqTable.filterDate30d'
