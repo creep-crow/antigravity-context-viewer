@@ -5,121 +5,32 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { spawn } = require('node:child_process');
+const {
+  createIsolatedTmpDir,
+  removeDirWithRetry,
+  launchHeadlessBrowser
+} = require('./composer-browser');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'), 'utf8');
-const TP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'), 'utf8');
-const TFX_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'), 'utf8');
-const NP_ALIGN_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'), 'utf8');
+const COMPOSER_DOM_HEURISTICS_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'composer-dom-heuristics.js'),
+  'utf8'
+);
+const TP_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-predictor.js'),
+  'utf8'
+);
+const TFX_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'typing-prediction-fx.js'),
+  'utf8'
+);
+const NP_ALIGN_SRC = fs.readFileSync(
+  path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt-alignment.js'),
+  'utf8'
+);
 const NP_SRC = fs.readFileSync(path.join(ROOT_DIR, 'src', 'renderer', 'next-prompt.js'), 'utf8');
 
-function findBrowserExecutable() {
-  const candidates = [
-    process.env.AG_CM_TEST_BROWSER,
-    process.env.AG_TEST_BROWSER_PATH,
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser'
-  ].filter(Boolean);
-  for (const p of candidates) {
-    try {
-      if (fs.existsSync(p)) return p;
-    } catch { }
-  }
-  return null;
-}
-
-function createIsolatedTmpDir(prefix) {
-  const base = path.resolve(ROOT_DIR, '..', '.tmp-test');
-  fs.mkdirSync(base, { recursive: true });
-  const dir = path.join(base, `${prefix}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
-async function removeDirWithRetry(dirPath, maxAttempts = 12) {
-  if (!dirPath) return;
-  for (let i = 0; i < maxAttempts; i++) {
-    try {
-      if (!fs.existsSync(dirPath)) return;
-      fs.rmSync(dirPath, { recursive: true, force: true });
-      if (!fs.existsSync(dirPath)) return;
-    } catch { }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-}
-
-class CdpClient {
-  constructor(wsUrl) {
-    this.ws = new WebSocket(wsUrl);
-    this.seq = 0;
-    this.pending = new Map();
-    this.readyPromise = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
-    });
-    this.ws.addEventListener('message', (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data || ''));
-        if (msg.id && this.pending.has(msg.id)) {
-          const { resolve, reject } = this.pending.get(msg.id);
-          this.pending.delete(msg.id);
-          if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
-          else resolve(msg.result);
-        }
-      } catch { }
-    });
-  }
-  async connect() { await this.readyPromise; }
-  async send(method, params = {}) {
-    const id = ++this.seq;
-    const p = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return p;
-  }
-  async evaluate(expression) {
-    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (res?.exceptionDetails) {
-      throw new Error(`Page eval error: ${res.exceptionDetails.exception?.description || JSON.stringify(res.exceptionDetails)}`);
-    }
-    return res?.result?.value;
-  }
-  async pressTabRealKey() {
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'rawKeyDown',
-      key: 'Tab',
-      code: 'Tab',
-      windowsVirtualKeyCode: 9,
-      nativeVirtualKeyCode: 9
-    });
-    await this.send('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key: 'Tab',
-      code: 'Tab',
-      windowsVirtualKeyCode: 9,
-      nativeVirtualKeyCode: 9
-    });
-  }
-  async screenshotViewport(outPath) {
-    const res = await this.send('Page.captureScreenshot', { format: 'png' });
-    const buf = Buffer.from(res.data, 'base64');
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, buf);
-    return buf.length;
-  }
-  close() { try { this.ws.close(); } catch { } }
-}
-
 test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab 采纳预测值严格只填入 1 遍（杜绝 execCommand + paste 双写）', async () => {
-  const exe = findBrowserExecutable();
-  assert.ok(exe, '需要本机 Chrome 或 Edge 运行真实无头浏览器回归测试');
-
   const tmpDir = createIsolatedTmpDir('tab-no-dup');
   const npRuntime = `
 (function () {
@@ -209,46 +120,14 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
 
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
-  const debugPort = 24000 + Math.floor(Math.random() * 5000);
-  const env = { ...process.env, TEMP: tmpDir, TMP: tmpDir, TMPDIR: tmpDir };
-  delete env.HTTP_PROXY;
-  delete env.HTTPS_PROXY;
-
-  const proc = spawn(exe, [
-    `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${tmpDir}`,
-    '--headless=new',
-    '--no-proxy-server',
-    '--disable-gpu',
-    '--no-first-run',
-    '--window-size=920,320',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: 'ignore', env, windowsHide: true });
-
-  const exitedPromise = new Promise((r) => {
-    proc.once('exit', r);
-    proc.once('close', r);
-  });
-
-  let cdp = null;
+  let browser;
   try {
-    let wsUrl = null;
-    const deadline = Date.now() + 15000;
-    while (Date.now() < deadline) {
-      try {
-        const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-        const page = list.find((p) => p.type === 'page' && p.webSocketDebuggerUrl && String(p.url || '').startsWith(`http://127.0.0.1:${port}`));
-        if (page) { wsUrl = page.webSocketDebuggerUrl; break; }
-      } catch { }
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    assert.ok(wsUrl, '应连接无头浏览器 CDP');
-    cdp = new CdpClient(wsUrl);
-    await cdp.connect();
-    await cdp.send('Runtime.enable');
-    await cdp.send('Page.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 260, deviceScaleFactor: 2, mobile: false });
-
+    browser = await launchHeadlessBrowser('http://127.0.0.1:' + port + '/', tmpDir, {
+      width: 900,
+      height: 260,
+      deviceScaleFactor: 2
+    });
+    const { cdp } = browser;
     const exactSentence = '你直接帮我关掉 iPhoneMirror，我重插好线解锁了，继续推送安装吧';
 
     for (let retry = 0; retry < 50; retry++) {
@@ -364,8 +243,16 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
       })();
     `);
 
-    assert.equal(resCase1.text, exactSentence, '真实 Lexical 微任务异步更新下按 Tab 必须精确只填入 1 遍，不得重复两遍');
-    assert.equal(resCase1.pasteCount, 1, 'Lexical 受控编辑器应通过官方 PASTE_COMMAND 精确单次写入 1 次');
+    assert.equal(
+      resCase1.text,
+      exactSentence,
+      '真实 Lexical 微任务异步更新下按 Tab 必须精确只填入 1 遍，不得重复两遍'
+    );
+    assert.equal(
+      resCase1.pasteCount,
+      1,
+      'Lexical 受控编辑器应通过官方 PASTE_COMMAND 精确单次写入 1 次'
+    );
     assert.equal(resCase1.beforeInputCount, 0, '严禁额外走第二条插入通道');
     assert.equal(resCase1.collapsed, true, '采纳后光标必须折叠在句尾');
 
@@ -418,7 +305,11 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
         };
       })();
     `);
-    assert.equal(resCase3.text, exactSentence, '行内续写在 Lexical 异步微任务下同样只补全 1 遍后缀');
+    assert.equal(
+      resCase3.text,
+      exactSentence,
+      '行内续写在 Lexical 异步微任务下同样只补全 1 遍后缀'
+    );
     assert.equal(resCase3.pasteCount, 1);
 
     await new Promise((r) => setTimeout(r, 290));
@@ -442,13 +333,22 @@ test('真浏览器 E2E：Lexical 异步微任务与慢帧 Reconcile 下按 Tab �
         };
       })();
     `);
-    assert.equal(resCase4.text, exactSentence, '双引擎同帧重放同一预测文本时必须被 260ms 幂等锁拦截，只填 1 遍');
+    assert.equal(
+      resCase4.text,
+      exactSentence,
+      '双引擎同帧重放同一预测文本时必须被 260ms 幂等锁拦截，只填 1 遍'
+    );
     assert.equal(resCase4.pasteCount, 1);
-    assert.equal(resCase4.dedupedParse, exactSentence, '若模型原始输出包含完全对半重复句子也应自动折叠去重');
+    assert.equal(
+      resCase4.dedupedParse,
+      exactSentence,
+      '若模型原始输出包含完全对半重复句子也应自动折叠去重'
+    );
   } finally {
-    if (cdp) cdp.close();
-    try { proc.kill('SIGKILL'); } catch { }
-    await Promise.race([exitedPromise, new Promise((r) => setTimeout(r, 2000))]);
+    await browser?.close();
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((r) => server.close(r));
     await removeDirWithRetry(tmpDir);
   }

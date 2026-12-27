@@ -185,6 +185,9 @@ async function runInChromium(html, routes = {}) {
         cdpProc.kill('SIGKILL');
       } catch {}
     }
+    try {
+      server.closeAllConnections?.();
+    } catch {}
     await new Promise((resolve) => server.close(resolve));
     try {
       fs.rmSync(userDataDir, { recursive: true, force: true });
@@ -226,8 +229,8 @@ test('Static sync parity between proto-pack-a/b/c/d.js and full-session-panel.js
       [
         "const gRow = e.target.closest('tr[data-gstep]');",
         "if (b.drillType === 'leaf')",
-        'if (state.selFile === hit.basename && state.pvOpen)',
-        'const sameDir = state.fset && state.fset.size === g.fileNames.length',
+        'if (state.selFile === hitKey && state.pvOpen)',
+        'const sameDir = state.fset && state.fset.size === g.fileKeys.length',
         'if (state.selectedCmdId === id)',
         'if (!inDrawer && state.node === nextNode)',
         "aria-expanded=\"${rangeOpen ? 'true' : 'false'}\""

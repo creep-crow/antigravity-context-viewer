@@ -1721,3 +1721,242 @@ test('Orphaned otlp_export_state rows are pruned when calls are deleted or archi
     cleanupTempDir(tmpDir);
   }
 });
+
+test('Capped backlog exceeding maxBatchesPerFlush schedules continuation flush and drains all remaining calls automatically', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  let resolveDrained;
+  const drainedPromise = new Promise((resolve) => {
+    resolveDrained = resolve;
+  });
+
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+      if (exportedCallIds.length >= 4 && resolveDrained) {
+        resolveDrained();
+        resolveDrained = null;
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  const exporter = new otlp.OtlpBatchExporter({ debounceMs: 10, maxBatchesPerFlush: 2 });
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1735910000000;
+    const calls = ['call_cap_1', 'call_cap_2', 'call_cap_3', 'call_cap_4'].map((callId, idx) => ({
+      callId,
+      cascadeId: 'sess_cap',
+      model: 'gemini-2.5-pro',
+      status: 'final',
+      outcomeStatus: 'success',
+      timestampMs: baseTs + idx * 1000,
+      inputTokens: 100 + idx,
+      outputTokens: 40 + idx,
+      durationMs: 300
+    }));
+
+    const writeRes = await collector.recordModelCallsAsync(calls, {
+      agDir: tmpDir,
+      disableOtlpExport: true
+    });
+    assert.equal(writeRes.ok, true);
+
+    const flushOpts = {
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: {
+        enabled: true,
+        endpoint: mockServer.baseUrl,
+        batchSize: 1,
+        maxRetries: 0,
+        timeoutMs: 2000
+      },
+      env: {}
+    };
+
+    const firstRes = await exporter.flushPendingCalls(flushOpts);
+    assert.equal(firstRes.ok, true);
+    assert.equal(firstRes.exportedCalls, 2);
+    assert.deepEqual(exportedCallIds, ['call_cap_1', 'call_cap_2']);
+    assert.ok(
+      exporter._flushTimer,
+      'continuation timer must be scheduled when backlog hits maxBatchesPerFlush'
+    );
+
+    await Promise.race([
+      drainedPromise,
+      new Promise((_r, rej) =>
+        setTimeout(() => rej(new Error('Timed out waiting for continuation flush to drain')), 3000)
+      )
+    ]);
+
+    if (exporter._activeFlushPromise) {
+      await exporter._activeFlushPromise;
+    }
+
+    assert.deepEqual(exportedCallIds, ['call_cap_1', 'call_cap_2', 'call_cap_3', 'call_cap_4']);
+    assert.equal(exporter._flushTimer, null);
+    assert.equal(exporter._scanCursor, null);
+    const diag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(diag.exportedCallsCount, 4);
+    assert.equal(diag.consecutiveFailures, 0);
+  } finally {
+    exporter.resetForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Non-retryable HTTP 400 drop schedules continuation flush for remaining pending calls and skips continuation on SQLite write failure', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  let resolveContinued;
+  const continuedPromise = new Promise((resolve) => {
+    resolveContinued = resolve;
+  });
+
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      const callIds = spans.map((s) => getAttrMap(s.attributes)['antigravity.call_id']);
+      if (callIds.includes('call_400_bad_1') || callIds.includes('call_400_disk_fail')) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ message: 'bad span payload' }));
+        return;
+      }
+      exportedCallIds.push(...callIds);
+      if (exportedCallIds.includes('call_400_good_2') && resolveContinued) {
+        resolveContinued();
+        resolveContinued = null;
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  const exporter = new otlp.OtlpBatchExporter({ debounceMs: 10, maxBatchesPerFlush: 5 });
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1735920000000;
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_400_bad_1',
+          cascadeId: 'sess_400_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs,
+          inputTokens: 120,
+          outputTokens: 30,
+          durationMs: 250
+        },
+        {
+          callId: 'call_400_good_2',
+          cascadeId: 'sess_400_cont',
+          model: 'gemini-2.5-flash',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 1000,
+          inputTokens: 200,
+          outputTokens: 50,
+          durationMs: 300
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+
+    const flushOpts = {
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: {
+        enabled: true,
+        endpoint: mockServer.baseUrl,
+        batchSize: 1,
+        maxRetries: 0,
+        timeoutMs: 2000
+      },
+      env: {}
+    };
+
+    const dropRes = await exporter.flushPendingCalls(flushOpts);
+    assert.equal(dropRes.ok, false);
+    assert.equal(dropRes.statusCode, 400);
+    const dropDiag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(dropDiag.droppedBatchCount, 1);
+    assert.equal(dropDiag.nextRetryAt, null);
+    assert.ok(
+      exporter._flushTimer,
+      'continuation timer must be scheduled when more pending calls remain after a 400 drop'
+    );
+
+    await Promise.race([
+      continuedPromise,
+      new Promise((_r, rej) =>
+        setTimeout(() => rej(new Error('Timed out waiting for post-400 continuation flush')), 3000)
+      )
+    ]);
+
+    if (exporter._activeFlushPromise) {
+      await exporter._activeFlushPromise;
+    }
+
+    assert.deepEqual(exportedCallIds, ['call_400_good_2']);
+    assert.equal(exporter._flushTimer, null);
+    const recoveredDiag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(recoveredDiag.consecutiveFailures, 0);
+    assert.equal(recoveredDiag.exportedCallsCount, 1);
+
+    // When SQLite fails to persist the dropped status, do NOT schedule a continuation timer
+    await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_400_disk_fail',
+          cascadeId: 'sess_400_disk_fail',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 2000,
+          inputTokens: 100,
+          outputTokens: 20,
+          durationMs: 200
+        },
+        {
+          callId: 'call_400_disk_fail_next',
+          cascadeId: 'sess_400_disk_fail',
+          model: 'gemini-2.5-flash',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 3000,
+          inputTokens: 100,
+          outputTokens: 20,
+          durationMs: 200
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+
+    const diskFailRes = await exporter.flushPendingCalls({
+      ...flushOpts,
+      markOtlpCallsExportedSync: () => ({ ok: false, reason: 'disk full' })
+    });
+    assert.equal(diskFailRes.ok, false);
+    assert.equal(diskFailRes.code, 'sqlite_write_failed');
+    assert.equal(
+      exporter._flushTimer,
+      null,
+      'must not schedule continuation timer when persisting dropped status fails'
+    );
+  } finally {
+    exporter.resetForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});

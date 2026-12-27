@@ -1542,3 +1542,279 @@ test('11. structured tool arg object keys with emails, POSIX paths, and Windows 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('12. redactTranscriptValue and transcript exports mask full secret-key values containing emails, paths, or mixed plaintext', async () => {
+  const s = buildSampleSecrets();
+  const winSecretVal = ['C:', 'Users', 'alice', 'Desktop', 'plainSecret456'].join('\\');
+  const posixSecretVal = ['prefix', '/Users', 'alice', 'secret-dir', 'mySecretKey123'].join('/');
+  const emailSecretVal = `${s.email}:mySuperSecretPass99`;
+  const mixedSecretVal = `prefix-${s.skKey}-suffix`;
+
+  const stats = createRedactionStats();
+  const res = redactTranscriptValue(
+    {
+      password: emailSecretVal,
+      api_key: posixSecretVal,
+      secret: winSecretVal,
+      token: mixedSecretVal,
+      access_token: s.ya29,
+      openai_api_key: s.skKey,
+      auth_token: `Bearer ${s.bearerVal}`,
+      token_latency: '140ms',
+      max_tokens: 4096
+    },
+    { redactSecrets: true, redactPiiAndPaths: true, stats }
+  );
+
+  assert.deepEqual(res, {
+    password: '[REDACTED_SECRET]',
+    api_key: '[REDACTED_SECRET]',
+    secret: '[REDACTED_SECRET]',
+    token: '[REDACTED_SECRET]',
+    access_token: '[REDACTED_TOKEN]',
+    openai_api_key: '[REDACTED_API_KEY]',
+    auth_token: 'Bearer [REDACTED_AUTH]',
+    token_latency: '140ms',
+    max_tokens: 4096
+  });
+  assert.equal(stats.categories.envSecrets, 4);
+  assert.equal(stats.categories.oauthTokens, 1);
+  assert.equal(stats.categories.apiKeys, 1);
+  assert.equal(stats.categories.authHeaders, 1);
+  assert.equal(stats.categories.emails, 0);
+  assert.equal(stats.categories.paths, 0);
+  assert.equal(stats.total, 7);
+
+  // Also verify rendered Markdown and HTML exports do not leak plaintext secrets in tool args
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-redact-secret-pii-'));
+  try {
+    const cid = 'redact-secret-pii-01';
+    const logsDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+
+    const steps = [
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        created_at: '2026-05-04T10:00:00.000Z',
+        content: '<USER_REQUEST>\nVerify credential tool args\n</USER_REQUEST>'
+      },
+      {
+        step_index: 2,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-05-04T10:00:05.000Z',
+        model: 'gemini-2.5-pro',
+        tool_calls: [
+          {
+            name: 'deploy_service',
+            args: {
+              password: emailSecretVal,
+              api_key: posixSecretVal,
+              secret: winSecretVal,
+              token: mixedSecretVal
+            }
+          }
+        ],
+        content: 'Deployment check finished.'
+      }
+    ];
+    fs.writeFileSync(
+      transcriptPath,
+      `${steps.map((st) => JSON.stringify(st)).join('\n')}\n`,
+      'utf8'
+    );
+
+    for (const format of ['md', 'html']) {
+      const expRes = await exportSessionTranscriptAsync(
+        {
+          conversationId: cid,
+          format,
+          includeTools: true,
+          redactSecrets: true,
+          redactPiiAndPaths: true,
+          returnContent: true
+        },
+        { appDataDir: tmpDir }
+      );
+      assert.equal(expRes.ok, true, `${format} export should succeed`);
+      for (const leaked of [
+        'mySuperSecretPass99',
+        'mySecretKey123',
+        'plainSecret456',
+        s.skKey,
+        s.email,
+        'alice'
+      ]) {
+        assert.equal(expRes.content.includes(leaked), false, `${format} must not leak ${leaked}`);
+      }
+      assert.equal(expRes.redactionStats.categories.envSecrets, 4);
+      assert.equal(expRes.redactionStats.categories.emails, 0);
+      assert.equal(expRes.redactionStats.categories.paths, 0);
+      assert.equal(expRes.redactionStats.total, 4);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('13. batchExportSessions JSON per-file and bundle outputs honor includeThinking and includeTools without counting excluded content', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-batch-json-filter-'));
+  try {
+    const cid = 'batch-json-filter-01';
+    const s = buildSampleSecrets();
+    const logsDir = path.join(tmpDir, 'brain', cid, '.system_generated', 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+    const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+
+    const steps = [
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        created_at: '2026-05-05T10:00:00.000Z',
+        content: '<USER_REQUEST>\nSummarize deployment status\n</USER_REQUEST>'
+      },
+      {
+        step_index: 2,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-05-05T10:00:05.000Z',
+        model: 'gemini-2.5-pro',
+        thinking: `PRIVATE_THINKING_NOTE with ${s.ya29}`,
+        tool_calls: [
+          {
+            name: 'inspect_env',
+            args: {
+              api_key: s.skKey,
+              note: 'PRIVATE_TOOL_ARG'
+            }
+          }
+        ],
+        content: 'PUBLIC_ASSISTANT_ANSWER'
+      },
+      {
+        step_index: 3,
+        type: 'GENERIC',
+        created_at: '2026-05-05T10:00:06.000Z',
+        content: 'PRIVATE_TOOL_OUTPUT'
+      }
+    ];
+    fs.writeFileSync(
+      transcriptPath,
+      `${steps.map((st) => JSON.stringify(st)).join('\n')}\n`,
+      'utf8'
+    );
+
+    const stateDir = path.join(tmpDir, 'state');
+    fs.mkdirSync(stateDir, { recursive: true });
+    const batchOpts = { appDataDirs: [tmpDir], stateDir, allowedBaseDirs: [tmpDir] };
+
+    // 1. Both includeThinking and includeTools false (per-file + bundle)
+    const outDirNone = path.join(tmpDir, 'out-none');
+    const noneRes = await batchExportSessions(
+      {
+        sessionIds: [cid],
+        format: 'json',
+        outputDir: outDirNone,
+        bundle: true,
+        returnContent: true,
+        includeThinking: false,
+        includeTools: false
+      },
+      batchOpts
+    );
+    assert.equal(noneRes.ok, true);
+    assert.equal(noneRes.files.length, 1);
+    assert.equal(noneRes.redactionStats.total, 0);
+
+    const perFileNone = JSON.parse(fs.readFileSync(noneRes.files[0].savedPath, 'utf8'));
+    const bundleNone = JSON.parse(noneRes.content);
+    const bundleDiskNone = JSON.parse(fs.readFileSync(noneRes.bundlePath, 'utf8'));
+
+    for (const [label, turns] of [
+      ['per-file', perFileNone.turns],
+      ['bundle-inline', bundleNone.sessions[0].turns],
+      ['bundle-disk', bundleDiskNone.sessions[0].turns]
+    ]) {
+      assert.equal(turns.length, 1, `${label} should have 1 turn`);
+      assert.deepEqual(turns[0].thinkingParts, [], `${label} should strip thinkingParts`);
+      assert.deepEqual(turns[0].toolEvents, [], `${label} should strip toolEvents`);
+      assert.equal(turns[0].assistantParts[0].markdown, 'PUBLIC_ASSISTANT_ANSWER');
+    }
+    assert.equal(noneRes.content.includes('PRIVATE_THINKING_NOTE'), false);
+    assert.equal(noneRes.content.includes('PRIVATE_TOOL_ARG'), false);
+    assert.equal(noneRes.content.includes('PRIVATE_TOOL_OUTPUT'), false);
+
+    // 2. includeThinking: true, includeTools: false
+    const thinkOnlyRes = await batchExportSessions(
+      {
+        sessionIds: [cid],
+        format: 'json',
+        returnContent: true,
+        includeThinking: true,
+        includeTools: false
+      },
+      batchOpts
+    );
+    assert.equal(thinkOnlyRes.ok, true);
+    const thinkOnlyJson = JSON.parse(thinkOnlyRes.content);
+    assert.equal(thinkOnlyJson.sessions[0].turns[0].thinkingParts.length, 1);
+    assert.ok(
+      thinkOnlyJson.sessions[0].turns[0].thinkingParts[0].text.includes('PRIVATE_THINKING_NOTE')
+    );
+    assert.equal(thinkOnlyRes.content.includes(s.ya29), false);
+    assert.deepEqual(thinkOnlyJson.sessions[0].turns[0].toolEvents, []);
+    assert.equal(thinkOnlyRes.content.includes('PRIVATE_TOOL_OUTPUT'), false);
+    assert.equal(thinkOnlyRes.redactionStats.categories.oauthTokens, 1);
+    assert.equal(thinkOnlyRes.redactionStats.categories.apiKeys, 0);
+    assert.equal(thinkOnlyRes.redactionStats.total, 1);
+
+    // 3. includeThinking: false, includeTools: true
+    const toolsOnlyRes = await batchExportSessions(
+      {
+        sessionIds: [cid],
+        format: 'json',
+        returnContent: true,
+        includeThinking: false,
+        includeTools: true
+      },
+      batchOpts
+    );
+    assert.equal(toolsOnlyRes.ok, true);
+    const toolsOnlyJson = JSON.parse(toolsOnlyRes.content);
+    assert.deepEqual(toolsOnlyJson.sessions[0].turns[0].thinkingParts, []);
+    assert.equal(toolsOnlyRes.content.includes('PRIVATE_THINKING_NOTE'), false);
+    assert.equal(toolsOnlyJson.sessions[0].turns[0].toolEvents.length, 2);
+    assert.equal(toolsOnlyRes.content.includes('PRIVATE_TOOL_OUTPUT'), true);
+    assert.equal(toolsOnlyRes.content.includes(s.skKey), false);
+    assert.equal(toolsOnlyRes.redactionStats.categories.oauthTokens, 0);
+    assert.equal(toolsOnlyRes.redactionStats.categories.apiKeys, 1);
+    assert.equal(toolsOnlyRes.redactionStats.total, 1);
+
+    // 4. Both includeThinking and includeTools true (per-file + bundle)
+    const outDirBoth = path.join(tmpDir, 'out-both');
+    const bothRes = await batchExportSessions(
+      {
+        sessionIds: [cid],
+        format: 'json',
+        outputDir: outDirBoth,
+        bundle: true,
+        returnContent: true,
+        includeThinking: true,
+        includeTools: true
+      },
+      batchOpts
+    );
+    assert.equal(bothRes.ok, true);
+    const perFileBoth = JSON.parse(fs.readFileSync(bothRes.files[0].savedPath, 'utf8'));
+    const bundleBoth = JSON.parse(bothRes.content);
+    for (const turns of [perFileBoth.turns, bundleBoth.sessions[0].turns]) {
+      assert.equal(turns[0].thinkingParts.length, 1);
+      assert.equal(turns[0].toolEvents.length, 2);
+    }
+    assert.equal(bothRes.redactionStats.categories.oauthTokens, 1);
+    assert.equal(bothRes.redactionStats.categories.apiKeys, 1);
+    assert.equal(bothRes.redactionStats.total, 2);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

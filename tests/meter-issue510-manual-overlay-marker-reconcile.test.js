@@ -59,8 +59,16 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
 
     const migStatus = inspectNativeMigrationStatus({ pluginDir, homeDir, stateDir });
     assert.equal(migStatus.pluginInstalled, true);
-    assert.equal(migStatus.installedVersion, pkg.version, 'installedVersion 必须返回自愈后的真实新版而非滞留的 1.1.11');
-    assert.equal(migStatus.pluginIntegrity.healthy, true, `完整手动覆盖目录不应误报损坏: ${JSON.stringify(migStatus.pluginIntegrity)}`);
+    assert.equal(
+      migStatus.installedVersion,
+      pkg.version,
+      'installedVersion 必须返回自愈后的真实新版而非滞留的 1.1.11'
+    );
+    assert.equal(
+      migStatus.pluginIntegrity.healthy,
+      true,
+      `完整手动覆盖目录不应误报损坏: ${JSON.stringify(migStatus.pluginIntegrity)}`
+    );
     assert.equal(migStatus.pluginIntegrity.repairNeeded, false);
     assert.equal(migStatus.pluginIntegrity.markerReconciled, true);
 
@@ -69,19 +77,27 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
     assert.equal(refreshedMarker.rendererVersion, pkg.version);
     assert.equal(refreshedMarker.reconciledFromVersion, '1.1.11');
 
-    const releasesPayload = [{
-      tag_name: `v${pkg.version}`,
-      name: `v${pkg.version}`,
-      prerelease: false,
-      draft: false,
-      published_at: '2026-12-24T00:00:00Z',
-      html_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v${pkg.version}`,
-      body: `Release v${pkg.version}`,
-      assets: [
-        { name: 'checksums.txt', browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/checksums.txt` },
-        { name: `antigravity-context-viewer_${pkg.version}_plugin.zip`, browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/antigravity-context-viewer_${pkg.version}_plugin.zip` }
-      ]
-    }];
+    const releasesPayload = [
+      {
+        tag_name: `v${pkg.version}`,
+        name: `v${pkg.version}`,
+        prerelease: false,
+        draft: false,
+        published_at: '2026-12-24T00:00:00Z',
+        html_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/tag/v${pkg.version}`,
+        body: `Release v${pkg.version}`,
+        assets: [
+          {
+            name: 'checksums.txt',
+            browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/checksums.txt`
+          },
+          {
+            name: `antigravity-context-viewer_${pkg.version}_plugin.zip`,
+            browser_download_url: `https://github.com/elvisc06/antigravity-context-viewer/releases/download/v${pkg.version}/antigravity-context-viewer_${pkg.version}_plugin.zip`
+          }
+        ]
+      }
+    ];
     const checkRes = await checkUpdateAsync({
       nativePlugin: true,
       currentVersion: pkg.version,
@@ -93,7 +109,11 @@ test('Issue #510 场景 1: 手动解压新版覆盖旧版 1.1.11 目录导致旧
       _requestGithubUrl: async () => JSON.stringify(releasesPayload)
     });
     assert.equal(checkRes.ok, true);
-    assert.equal(checkRes.hasUpdate, false, `同版本完整手动覆盖后不应再报发现新版: ${JSON.stringify(checkRes)}`);
+    assert.equal(
+      checkRes.hasUpdate,
+      false,
+      `同版本完整手动覆盖后不应再报发现新版: ${JSON.stringify(checkRes)}`
+    );
     assert.equal(checkRes.repairRequired, undefined);
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -140,6 +160,33 @@ test('Issue #510 场景 2: 真损坏/半覆盖目录（如 renderer 版本滞后
   }
 });
 
+function extractZipForTest(zipPath, extractDir, options = {}) {
+  const platform = options.platform || process.platform;
+  const execFileSyncFn = options.execFileSyncFn || execFileSync;
+  if (platform === 'win32') {
+    const psScript =
+      "$ErrorActionPreference = 'Stop'; " +
+      'try { ' +
+      'Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop; ' +
+      '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR) ' +
+      '} catch { ' +
+      '[Console]::Error.WriteLine($_.Exception.ToString()); ' +
+      'exit 1 ' +
+      '}';
+    execFileSyncFn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        AG_TEST_ZIP_PATH: zipPath,
+        AG_TEST_EXTRACT_DIR: extractDir
+      }
+    });
+    return;
+  }
+  execFileSyncFn('unzip', ['-q', '-o', zipPath, '-d', extractDir]);
+}
+
 test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.zip 源头预置权威 .context-meter-native-plugin.json，手动解压即 100% 健康', () => {
   const tmpBase = makeTmpDir('ag-issue510-s3-');
   const distDir = path.join(tmpBase, 'dist');
@@ -148,26 +195,65 @@ test('Issue #510 场景 3: 官方打包产出的 _plugin.zip 与 _native-plugin.
 
   try {
     const pluginBundle = packMod.packagePluginBundle(pkg.version, { distDir });
-    if (process.platform === 'win32') {
-      execFileSync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        `Expand-Archive -LiteralPath '${pluginBundle.path.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
-      ]);
-    } else {
-      execFileSync('unzip', ['-q', '-o', pluginBundle.path, '-d', extractDir]);
-    }
+    extractZipForTest(pluginBundle.path, extractDir);
 
     const unpackedPluginDir = path.join(extractDir, 'context-viewer');
     const unpackedMarkerPath = path.join(unpackedPluginDir, NATIVE_PLUGIN_MARKER_FILE);
-    assert.equal(fs.existsSync(unpackedMarkerPath), true, '_plugin.zip 内必须预置 .context-meter-native-plugin.json');
+    assert.equal(
+      fs.existsSync(unpackedMarkerPath),
+      true,
+      '_plugin.zip 内必须预置 .context-meter-native-plugin.json'
+    );
 
-    const integrity = inspectNativePluginIntegrity(unpackedPluginDir, { autoReconcileStaleMarker: false });
-    assert.equal(integrity.healthy, true, `_plugin.zip 解压后自带 marker 应一次通过完整性摘要校验: ${JSON.stringify(integrity)}`);
+    const integrity = inspectNativePluginIntegrity(unpackedPluginDir, {
+      autoReconcileStaleMarker: false
+    });
+    assert.equal(
+      integrity.healthy,
+      true,
+      `_plugin.zip 解压后自带 marker 应一次通过完整性摘要校验: ${JSON.stringify(integrity)}`
+    );
     assert.equal(integrity.repairNeeded, false);
     assert.equal(integrity.markerVersion, pkg.version);
     assert.deepEqual(integrity.reasons, []);
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+});
+
+test('Issue #510 场景 3b: Windows 解压器使用双参数 ZipFile.ExtractToDirectory 并以终止性错误抛出失败', () => {
+  const calls = [];
+  extractZipForTest('C:\\tmp\\bundle.zip', 'C:\\tmp\\extracted', {
+    platform: 'win32',
+    execFileSyncFn(cmd, args, opts) {
+      calls.push({ cmd, args, opts });
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'powershell.exe');
+  assert.deepEqual(calls[0].args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);
+  const script = calls[0].args[3];
+  assert.equal(script.includes('Expand-Archive'), false);
+  assert.ok(script.includes("$ErrorActionPreference = 'Stop'"));
+  assert.ok(script.includes('Add-Type -AssemblyName System.IO.Compression.FileSystem'));
+  assert.ok(
+    script.includes(
+      '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AG_TEST_ZIP_PATH, $env:AG_TEST_EXTRACT_DIR)'
+    )
+  );
+  assert.ok(script.includes('exit 1'));
+  assert.equal(calls[0].opts.windowsHide, true);
+  assert.equal(calls[0].opts.env.AG_TEST_ZIP_PATH, 'C:\\tmp\\bundle.zip');
+  assert.equal(calls[0].opts.env.AG_TEST_EXTRACT_DIR, 'C:\\tmp\\extracted');
+
+  assert.throws(
+    () =>
+      extractZipForTest('C:\\tmp\\corrupt.zip', 'C:\\tmp\\extracted', {
+        platform: 'win32',
+        execFileSyncFn() {
+          throw new Error('extract_failed_exit_1');
+        }
+      }),
+    /extract_failed_exit_1/
+  );
 });
