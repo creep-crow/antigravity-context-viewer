@@ -322,10 +322,17 @@
     return `$${n.toFixed(4)}`;
   }
 
+  function parseNonNegInt(val) {
+    if (val === null || val === undefined || typeof val === 'boolean' || typeof val === 'object') {
+      return null;
+    }
+    if (typeof val === 'string' && !val.trim()) return null;
+    const n = Number(val);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  }
+
   function hydrateReplayPayloadFromData({ timeline = null, turnState = null, request = {}, stepIndex = null } = {}) {
-    const maxStep = stepIndex !== null && stepIndex !== undefined && Number.isInteger(Number(stepIndex))
-      ? Number(stepIndex)
-      : (Number.isInteger(Number(request?.stepIndex)) ? Number(request.stepIndex) : null);
+    const maxStep = parseNonNegInt(stepIndex) ?? parseNonNegInt(request?.stepIndex);
 
     let systemInstruction = '';
     const sysCandidates = [
@@ -384,11 +391,11 @@
       const rawSteps = Array.isArray(turnState?.steps)
         ? turnState.steps
         : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
-      const stepOffset = Number.isInteger(Number(turnState?.stepOffset)) ? Number(turnState.stepOffset) : 0;
+      const stepOffset = parseNonNegInt(turnState?.stepOffset) ?? 0;
       for (let i = 0; i < rawSteps.length; i += 1) {
         const st = rawSteps[i];
         if (!st || typeof st !== 'object') continue;
-        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : (stepOffset + i);
+        const idx = parseNonNegInt(st.stepIndex) ?? (stepOffset + i);
         if (maxStep !== null && idx > maxStep) break;
         const userText =
           (typeof st.userInput?.userResponse === 'string' ? st.userInput.userResponse : '') ||
@@ -413,7 +420,7 @@
     if (!messages.length && Array.isArray(timeline?.recentConversationTurns)) {
       for (const tr of timeline.recentConversationTurns) {
         if (!tr || typeof tr !== 'object') continue;
-        const tStep = Number.isInteger(Number(tr.stepIndex)) ? Number(tr.stepIndex) : null;
+        const tStep = parseNonNegInt(tr.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
         if (maxStep !== null && tStep !== null && tStep === maxStep && role === 'assistant') continue;
@@ -425,7 +432,7 @@
     if (!messages.length && Array.isArray(timeline?.turns)) {
       for (const t of timeline.turns) {
         if (!t || typeof t !== 'object') continue;
-        const tStep = Number.isInteger(Number(t.stepIndex)) ? Number(t.stepIndex) : null;
+        const tStep = parseNonNegInt(t.stepIndex);
         if (maxStep !== null && tStep !== null && tStep > maxStep) break;
         const prompt = String(t.fullText || t.userPrompt || t.prompt || t.preview || '').trim();
         if (prompt) messages.push({ role: 'user', text: prompt });
@@ -456,11 +463,11 @@
       const rawSteps = Array.isArray(turnState?.steps)
         ? turnState.steps
         : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
-      const stepOffset = Number.isInteger(Number(turnState?.stepOffset)) ? Number(turnState.stepOffset) : 0;
+      const stepOffset = parseNonNegInt(turnState?.stepOffset) ?? 0;
       for (let i = 0; i < rawSteps.length; i += 1) {
         const st = rawSteps[i];
         if (!st || typeof st !== 'object') continue;
-        const idx = Number.isInteger(Number(st.stepIndex)) ? Number(st.stepIndex) : (stepOffset + i);
+        const idx = parseNonNegInt(st.stepIndex) ?? (stepOffset + i);
         if (idx === maxStep) {
           const assistantText =
             (typeof st.plannerResponse?.response === 'string' ? st.plannerResponse.response : '') ||
@@ -477,7 +484,7 @@
     if (!baselineResponseText && maxStep !== null && Array.isArray(timeline?.recentConversationTurns)) {
       for (const tr of timeline.recentConversationTurns) {
         if (!tr || typeof tr !== 'object') continue;
-        const tStep = Number.isInteger(Number(tr.stepIndex)) ? Number(tr.stepIndex) : null;
+        const tStep = parseNonNegInt(tr.stepIndex);
         const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
         if (tStep === maxStep && role === 'assistant') {
           const text = String(tr.text || '').trim();
@@ -491,7 +498,7 @@
     if (!baselineResponseText && maxStep !== null && Array.isArray(timeline?.turns)) {
       for (const t of timeline.turns) {
         if (!t || typeof t !== 'object') continue;
-        const tStep = Number.isInteger(Number(t.stepIndex)) ? Number(t.stepIndex) : null;
+        const tStep = parseNonNegInt(t.stepIndex);
         if (tStep === maxStep) {
           const resp = String(t.assistantResponse || t.responsePreview || '').trim();
           if (resp) {
@@ -1040,6 +1047,7 @@
         effort: String(init.effort || ''),
         temperature: init.temperature !== undefined && init.temperature !== null ? String(init.temperature) : '',
         customPromptEnabled: Boolean(init.customPromptEnabled),
+        customPromptInitialized: Boolean(init.customPromptInitialized ?? init.customPromptEnabled),
         systemInstruction: String(init.systemInstruction || ''),
         messages: cloneMessages(init.messages),
         running: false,
@@ -1205,6 +1213,59 @@
     const paneDomMap = new Map();
     let compareWrapEl = null;
     let diffOutputWrapEl = null;
+    const diffThrottleMs = Number.isFinite(Number(options.diffThrottleMs)) && Number(options.diffThrottleMs) >= 0
+      ? Number(options.diffThrottleMs)
+      : 120;
+    let diffRenderTimer = null;
+    let diffRenderRafId = null;
+    let diffRenderScheduled = false;
+    let diffLastRenderedAt = 0;
+
+    function cancelScheduledDiffRender() {
+      if (diffRenderTimer !== null) {
+        clearTimeout(diffRenderTimer);
+        diffRenderTimer = null;
+      }
+      if (diffRenderRafId !== null && win && typeof win.cancelAnimationFrame === 'function') {
+        try { win.cancelAnimationFrame(diffRenderRafId); } catch {}
+      }
+      diffRenderRafId = null;
+      diffRenderScheduled = false;
+    }
+
+    function flushScheduledDiffRender() {
+      diffRenderTimer = null;
+      diffRenderRafId = null;
+      diffRenderScheduled = false;
+      if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) return;
+      renderDiffBoxContent(resolveReplayCopy(state.lang));
+    }
+
+    function scheduleDiffRender() {
+      if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) return;
+      if (diffRenderScheduled) return;
+      diffRenderScheduled = true;
+      const elapsed = Date.now() - diffLastRenderedAt;
+      const waitMs = Math.max(0, diffThrottleMs - elapsed);
+      const useRaf = Boolean(win && typeof win.requestAnimationFrame === 'function');
+      if (waitMs === 0 && useRaf) {
+        diffRenderRafId = win.requestAnimationFrame(flushScheduledDiffRender);
+      } else {
+        const delay = waitMs > 0 ? waitMs : (diffThrottleMs > 0 ? 16 : 0);
+        diffRenderTimer = setTimeout(() => {
+          diffRenderTimer = null;
+          if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) {
+            diffRenderScheduled = false;
+            return;
+          }
+          if (useRaf) {
+            diffRenderRafId = win.requestAnimationFrame(flushScheduledDiffRender);
+          } else {
+            flushScheduledDiffRender();
+          }
+        }, delay);
+      }
+    }
 
     let unsubscribeReplayEvents = null;
     if (typeof options.onReplayEvent === 'function') {
@@ -1345,6 +1406,8 @@
 
     function renderDiffBoxContent(copy) {
       if (!diffOutputWrapEl) return;
+      const prevScrollTop = typeof diffOutputWrapEl.scrollTop === 'number' ? diffOutputWrapEl.scrollTop : null;
+      diffLastRenderedAt = Date.now();
       diffOutputWrapEl.replaceChildren();
       diffOutputWrapEl.hidden = !state.diffEnabled;
       if (!state.diffEnabled) return;
@@ -1357,6 +1420,7 @@
         emptyEl.className = 'ag-replay-diff-empty';
         emptyEl.textContent = copy.diffEmpty;
         diffOutputWrapEl.appendChild(emptyEl);
+        if (prevScrollTop !== null) diffOutputWrapEl.scrollTop = prevScrollTop;
         return;
       }
       const lines = computeLineDiff(leftText, rightText);
@@ -1366,6 +1430,7 @@
         sameEl.className = 'ag-replay-diff-empty';
         sameEl.textContent = copy.diffIdentical;
         diffOutputWrapEl.appendChild(sameEl);
+        if (prevScrollTop !== null) diffOutputWrapEl.scrollTop = prevScrollTop;
         return;
       }
       for (const ln of lines) {
@@ -1377,6 +1442,9 @@
             : (ln.type === 'del' ? 'ag-replay-diff-line ag-replay-diff-del' : 'ag-replay-diff-line ag-replay-diff-eq');
         row.textContent = `${prefix}${ln.text}`;
         diffOutputWrapEl.appendChild(row);
+      }
+      if (prevScrollTop !== null) {
+        diffOutputWrapEl.scrollTop = prevScrollTop;
       }
     }
 
@@ -1432,7 +1500,12 @@
         }
       }
       if (state.diffEnabled) {
-        renderDiffBoxContent(copy);
+        const affectsDiff = !paneId ||
+          state.diffLeftKey === `pane:${paneId}` ||
+          state.diffRightKey === `pane:${paneId}`;
+        if (affectsDiff) {
+          scheduleDiffRender();
+        }
       }
     }
 
@@ -1763,6 +1836,10 @@
     }
 
     function render() {
+      cancelScheduledDiffRender();
+      const prevDiffScrollTop = diffOutputWrapEl && typeof diffOutputWrapEl.scrollTop === 'number'
+        ? diffOutputWrapEl.scrollTop
+        : null;
       const copy = resolveReplayCopy(state.lang);
       const isMulti = state.panes.length > 1;
       const runningCount = state.panes.filter((p) => p.running).length;
@@ -1909,13 +1986,14 @@
           const promptCb = doc.createElement('input');
           promptCb.type = 'checkbox';
           promptCb.checked = pane.customPromptEnabled;
-          promptCb.disabled = pane.running;
+          promptCb.disabled = pane.running || state.loadingContext;
           promptCb.setAttribute('data-ag-replay-pane-prompt-toggle', pane.id);
           promptCb.addEventListener('change', () => {
             pane.customPromptEnabled = promptCb.checked;
-            if (pane.customPromptEnabled && !pane.systemInstruction && (!pane.messages.length || !pane.messages[0].text)) {
+            if (pane.customPromptEnabled && !pane.customPromptInitialized) {
               pane.systemInstruction = state.systemInstruction;
               pane.messages = cloneMessages(state.messages);
+              pane.customPromptInitialized = true;
             }
             render();
           });
@@ -1949,6 +2027,7 @@
           pRmBtn.className = 'ag-replay-btn ag-replay-btn-sm';
           pRmBtn.setAttribute('data-ag-replay-pane-remove', pane.id);
           pRmBtn.textContent = copy.removeVariant;
+          pRmBtn.disabled = state.loadingContext;
           pRmBtn.addEventListener('click', () => { void removeVariantPane(pane.id); });
           pActions.appendChild(pRmBtn);
 
@@ -1977,6 +2056,9 @@
       }
 
       body.replaceChildren(frag);
+      if (diffOutputWrapEl && prevDiffScrollTop !== null) {
+        diffOutputWrapEl.scrollTop = prevDiffScrollTop;
+      }
     }
 
     function addVariantPane(initOpts = {}) {
@@ -1988,13 +2070,16 @@
         const unused = state.models.find((m) => !usedModels.has(m.slug));
         nextModel = unused ? unused.slug : (prevPane?.model || state.models[0].slug);
       }
+      const hasCustomPrompt = Boolean(initOpts.customPromptEnabled);
       const pane = createVariantPane({
         ...initOpts,
         model: nextModel,
         effort: initOpts.effort ?? prevPane?.effort ?? '',
         temperature: initOpts.temperature ?? prevPane?.temperature ?? '',
-        systemInstruction: initOpts.customPromptEnabled ? (initOpts.systemInstruction ?? state.systemInstruction) : '',
-        messages: initOpts.customPromptEnabled ? cloneMessages(initOpts.messages || state.messages) : cloneMessages(state.messages)
+        customPromptEnabled: hasCustomPrompt,
+        customPromptInitialized: hasCustomPrompt,
+        systemInstruction: hasCustomPrompt ? (initOpts.systemInstruction ?? state.systemInstruction) : '',
+        messages: hasCustomPrompt ? cloneMessages(initOpts.messages || state.messages) : [{ role: 'user', text: '' }]
       });
       state.panes.push(pane);
       ensureValidDiffKeys();
@@ -2010,7 +2095,10 @@
       if (pane.running || pane.activeReplayId) {
         await abortPane(pane.id);
       }
-      state.panes.splice(idx, 1);
+      if (state.disposed || state.panes.length <= 1) return false;
+      const currentIdx = state.panes.indexOf(pane);
+      if (currentIdx < 0) return false;
+      state.panes.splice(currentIdx, 1);
       ensureValidDiffKeys();
       render();
       return true;
@@ -2156,6 +2244,7 @@
 
     async function close() {
       if (!state.open) return;
+      cancelScheduledDiffRender();
       if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
         await abortAllPanes();
       }
@@ -2247,6 +2336,7 @@
 
     function dispose() {
       state.disposed = true;
+      cancelScheduledDiffRender();
       if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
         void abortAllPanes();
       }

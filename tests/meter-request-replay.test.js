@@ -1468,3 +1468,485 @@ test('renderer replay drawer split-pane comparison: parallel Run All, per-pane p
 
   drawer.dispose();
 });
+
+test('parseNonNegInt prevents null/empty/whitespace/false stepIndex from coercing to 0 and leaking step 0 baselineResponseText', () => {
+  const turnState = {
+    steps: [
+      { stepIndex: 0, plannerResponse: { response: 'Step 0 secret assistant output' } },
+      { stepIndex: 1, userInput: { userResponse: 'Turn 1 user question' } },
+      { stepIndex: 2, plannerResponse: { response: 'Turn 1 assistant reply' } }
+    ]
+  };
+  const timeline = {
+    recentConversationTurns: [
+      { stepIndex: 0, role: 'assistant', text: 'Step 0 recent assistant output' },
+      { stepIndex: 1, role: 'user', text: 'Turn 1 user question' }
+    ]
+  };
+
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const mod = sandbox.AGRequestReplayDrawer;
+
+  for (const invalidStep of [null, undefined, '', '   ', false, -1, 1.5, {}]) {
+    const hostRes = replayMod.hydrateReplayContext({
+      stepIndex: invalidStep,
+      request: { stepIndex: invalidStep },
+      turnState,
+      timeline
+    });
+    assert.equal(hostRes.stepIndex, null);
+    assert.equal(hostRes.baselineResponseText, '');
+    assert.equal(hostRes.messages.length, 3);
+
+    const rendererRes = mod.hydrateReplayPayloadFromData({
+      stepIndex: invalidStep,
+      request: { stepIndex: invalidStep },
+      turnState,
+      timeline
+    });
+    assert.equal(rendererRes.stepIndex, null);
+    assert.equal(rendererRes.baselineResponseText, '');
+    assert.equal(rendererRes.messages.length, 3);
+  }
+
+  // Valid stepIndex: 0 remains valid and distinct from null
+  const step0Host = replayMod.hydrateReplayContext({ stepIndex: 0, turnState });
+  assert.equal(step0Host.stepIndex, 0);
+  assert.equal(step0Host.baselineResponseText, 'Step 0 secret assistant output');
+
+  const step0Renderer = mod.hydrateReplayPayloadFromData({ stepIndex: 0, turnState });
+  assert.equal(step0Renderer.stepIndex, 0);
+  assert.equal(step0Renderer.baselineResponseText, 'Step 0 secret assistant output');
+});
+
+test('ReplayManager ignores whitespace-only replayId in abortSender and hasActive instead of cancelling all replays', async () => {
+  const openStreams = [];
+  const mock = await startMockServer(async (req, res) => {
+    for await (const _ch of req) {
+      // drain
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' } }] }) + '\n\n');
+    openStreams.push(res);
+  });
+
+  try {
+    const cfg = buildMockProviderConfig(mock.url);
+    const models = replayMod.listReplayModels(cfg);
+    const manager = replayMod.createReplayManager();
+
+    let started = null;
+    const startedPromise = new Promise((resolve) => {
+      started = resolve;
+    });
+    const runPromise = manager.runForSender('win-ws', {
+      replayId: 'rp-keep',
+      config: cfg,
+      modelRef: models[0].slug,
+      messages: [{ role: 'user', text: 'hello' }],
+      onEvent: (evt) => {
+        if (evt.type === 'delta' && started) {
+          started();
+          started = null;
+        }
+      }
+    });
+    await startedPromise;
+
+    assert.equal(manager.hasActive('win-ws', '   '), false);
+    assert.equal(manager.abortSender('win-ws', '   '), false);
+    assert.equal(manager.hasActive('win-ws', 'rp-keep'), true);
+    assert.equal(manager.getActiveCount('win-ws'), 1);
+
+    assert.equal(manager.abortSender('win-ws'), true);
+    const res = await runPromise;
+    assert.equal(res.cancelled, true);
+  } finally {
+    for (const r of openStreams) {
+      try {
+        r.end();
+      } catch {}
+    }
+    await mock.close();
+  }
+});
+
+test('renderer replay drawer regressions: custom prompt toggle copies latest shared prompt, removeVariantPane handles async races, and streaming diff throttles while preserving scrollTop', async () => {
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  const sandbox = {
+    window: {},
+    globalThis: {},
+    module: { exports: {} },
+    setTimeout,
+    clearTimeout
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const mod = sandbox.AGRequestReplayDrawer;
+
+  function makeEl(tag) {
+    const listeners = new Map();
+    const attrs = new Map();
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      className: '',
+      textContent: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      hidden: false,
+      scrollTop: 0,
+      children: [],
+      style: {},
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      appendChild(child) {
+        if (child && child._isFragment) {
+          for (const c of child.children) {
+            c.parentNode = el;
+            el.children.push(c);
+          }
+          child.children = [];
+          return child;
+        }
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      replaceChildren(...nodes) {
+        el.scrollTop = 0;
+        el.children = [];
+        for (const n of nodes) el.appendChild(n);
+      },
+      replaceWith(next) {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) {
+          next.parentNode = el.parentNode;
+          el.parentNode.children[idx] = next;
+        }
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const i = list.indexOf(fn);
+        if (i >= 0) list.splice(i, 1);
+      },
+      dispatch(type) {
+        for (const fn of listeners.get(type) || []) fn({ target: el });
+      },
+      querySelector(sel) {
+        const attrMatch = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+        const tagMatch = /^[a-z]+$/i.test(sel) ? sel.toUpperCase() : null;
+        const idMatch = sel.startsWith('#') ? sel.slice(1) : null;
+        const visit = (node) => {
+          for (const ch of node.children || []) {
+            if (idMatch && ch.id === idMatch) return ch;
+            if (tagMatch && ch.tagName === tagMatch) return ch;
+            if (attrMatch) {
+              const val = ch.getAttribute(attrMatch[1]);
+              if (val !== null && (attrMatch[2] === undefined || val === attrMatch[2])) return ch;
+            }
+            const nested = visit(ch);
+            if (nested) return nested;
+          }
+          return null;
+        };
+        return visit(el);
+      }
+    };
+    return el;
+  }
+
+  const fakeDoc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+    })
+  };
+
+  const rafQueue = [];
+  let rafIdSeq = 0;
+  const fakeWin = {
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame(fn) {
+      rafIdSeq += 1;
+      rafQueue.push({ id: rafIdSeq, fn });
+      return rafIdSeq;
+    },
+    cancelAnimationFrame(id) {
+      const idx = rafQueue.findIndex((item) => item.id === id);
+      if (idx >= 0) rafQueue.splice(idx, 1);
+    }
+  };
+  const flushRaf = () => {
+    while (rafQueue.length > 0) {
+      const item = rafQueue.shift();
+      item.fn();
+    }
+  };
+
+  let eventHandler = null;
+  const execCalls = [];
+  const abortResolvers = new Map();
+
+  const drawer = mod.createRequestReplayDrawer({
+    document: fakeDoc,
+    window: fakeWin,
+    mountRoot: fakeDoc.body,
+    lang: 'en',
+    theme: 'dark',
+    diffThrottleMs: 0,
+    listModels: async () => ({
+      ok: true,
+      models: [
+        {
+          slug: 'cv-gpt4o',
+          id: 'gpt-4o',
+          upstreamId: 'gpt-4o',
+          label: 'GPT-4o',
+          providerName: 'OpenAI'
+        },
+        {
+          slug: 'cv-mini',
+          id: 'gpt-4o-mini',
+          upstreamId: 'gpt-4o-mini',
+          label: 'GPT-4o Mini',
+          providerName: 'OpenAI'
+        }
+      ]
+    }),
+    executeReplay: (payload) =>
+      new Promise((resolve) => {
+        execCalls.push({ payload, resolve });
+      }),
+    abortReplay: ({ replayId }) =>
+      new Promise((resolve) => {
+        if (abortResolvers.has(replayId)) {
+          abortResolvers.get(replayId)(() => resolve({ ok: true, aborted: true }));
+        } else {
+          resolve({ ok: true, aborted: true });
+        }
+      }),
+    onReplayEvent: (cb) => {
+      eventHandler = cb;
+      return () => {
+        eventHandler = null;
+      };
+    }
+  });
+
+  await drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Original shared system prompt',
+      messages: [{ role: 'user', text: 'Original shared message' }],
+      tools: [],
+      metadataOnly: false,
+      baselineResponseText: 'Line 1\nOld line 2',
+      baseline: { modelLabel: 'GPT-4o' }
+    }
+  });
+
+  // Regression 1: addVariantPane + edit shared prompt + enable customPromptToggle copies latest systemInstruction & messages
+  const paneB = drawer.addVariantPane();
+  assert.ok(paneB);
+
+  const sharedSysTa = drawer.elements.panel.querySelector('[data-ag-replay-system="true"]');
+  sharedSysTa.value = 'Updated shared system prompt';
+  sharedSysTa.dispatch('input');
+  const sharedMsgTa = drawer.elements.panel.querySelector('[data-ag-replay-msg-index="0"]');
+  sharedMsgTa.value = 'Updated shared message';
+  sharedMsgTa.dispatch('input');
+
+  const toggleB = drawer.elements.panel.querySelector(
+    `[data-ag-replay-pane-prompt-toggle="${paneB.id}"]`
+  );
+  toggleB.checked = true;
+  toggleB.dispatch('change');
+
+  const paneBStateAfterToggle = drawer.getState().panes.find((p) => p.id === paneB.id);
+  assert.equal(paneBStateAfterToggle.customPromptEnabled, true);
+  assert.equal(paneBStateAfterToggle.systemInstruction, 'Updated shared system prompt');
+  assert.deepEqual(structuredClone(paneBStateAfterToggle.messages), [
+    { role: 'user', text: 'Updated shared message' }
+  ]);
+
+  // Toggling OFF and back ON preserves user's custom edits
+  const paneBSysTa = drawer.elements.panel.querySelector(
+    `[data-ag-replay-pane-system="${paneB.id}"]`
+  );
+  paneBSysTa.value = 'Custom B override';
+  paneBSysTa.dispatch('input');
+  const toggleB2 = drawer.elements.panel.querySelector(
+    `[data-ag-replay-pane-prompt-toggle="${paneB.id}"]`
+  );
+  toggleB2.checked = false;
+  toggleB2.dispatch('change');
+  const toggleB3 = drawer.elements.panel.querySelector(
+    `[data-ag-replay-pane-prompt-toggle="${paneB.id}"]`
+  );
+  toggleB3.checked = true;
+  toggleB3.dispatch('change');
+  assert.equal(
+    drawer.getState().panes.find((p) => p.id === paneB.id).systemInstruction,
+    'Custom B override'
+  );
+
+  // Regression 2: streaming diff coalesces burst deltas via rAF and preserves diffOutputWrapEl.scrollTop
+  const paneAId = drawer.getState().panes[0].id;
+  drawer.setDiffConfig({
+    enabled: true,
+    leftKey: 'original',
+    rightKey: `pane:${paneAId}`
+  });
+  const runAPromise = drawer.runPane(paneAId);
+  const activeAId = drawer.getState().panes[0].activeReplayId;
+
+  const diffBox = drawer.elements.panel.querySelector('[data-ag-replay-diff-output="true"]');
+  diffBox.scrollTop = 140;
+  let diffRebuildCount = 0;
+  const origReplaceChildren = diffBox.replaceChildren.bind(diffBox);
+  diffBox.replaceChildren = (...nodes) => {
+    diffRebuildCount += 1;
+    return origReplaceChildren(...nodes);
+  };
+
+  for (let i = 0; i < 20; i += 1) {
+    eventHandler({
+      replayId: activeAId,
+      type: 'delta',
+      text: i === 0 ? 'Line 1\n' : `chunk-${i} `
+    });
+  }
+  assert.equal(diffRebuildCount, 0, 'burst deltas must not rebuild diff synchronously');
+  assert.equal(rafQueue.length, 1, 'burst deltas must coalesce into a single scheduled rAF');
+
+  flushRaf();
+  assert.equal(diffRebuildCount, 1);
+  assert.equal(diffBox.scrollTop, 140, 'diff scrollTop must be preserved across streaming updates');
+
+  // Finish pane A and verify full render also preserves diff scrollTop
+  execCalls[0].resolve({ ok: true, text: drawer.getState().panes[0].streamText });
+  await runAPromise;
+  const diffBoxAfterDone = drawer.elements.panel.querySelector(
+    '[data-ag-replay-diff-output="true"]'
+  );
+  assert.equal(diffBoxAfterDone.scrollTop, 140);
+
+  // Regression 3a: concurrent removeVariantPane on both remaining panes never empties state.panes
+  const runAllForRace = drawer.runAllPanes();
+  const [p0Race, p1Race] = drawer.getState().panes;
+  let finishAbort0 = null;
+  let finishAbort1 = null;
+  abortResolvers.set(p0Race.activeReplayId, (done) => {
+    finishAbort0 = done;
+  });
+  abortResolvers.set(p1Race.activeReplayId, (done) => {
+    finishAbort1 = done;
+  });
+
+  const rm0Promise = drawer.removeVariantPane(p0Race.id);
+  const rm1Promise = drawer.removeVariantPane(p1Race.id);
+  finishAbort0();
+  finishAbort1();
+  const [rm0Ok, rm1Ok] = await Promise.all([rm0Promise, rm1Promise]);
+  assert.equal([rm0Ok, rm1Ok].filter(Boolean).length, 1);
+  assert.equal(drawer.getState().panes.length, 1);
+
+  execCalls[1].resolve({ ok: false, cancelled: true });
+  execCalls[2].resolve({ ok: false, cancelled: true });
+  await runAllForRace;
+
+  // Regression 3b: removeVariantPane re-locates pane by reference after index shift during await
+  const shiftPaneB = drawer.addVariantPane();
+  const shiftPaneC = drawer.addVariantPane();
+  assert.equal(drawer.getState().panes.length, 3);
+  const runShiftC = drawer.runPane(shiftPaneC.id);
+  const shiftCReplayId = drawer.getState().panes.find((p) => p.id === shiftPaneC.id).activeReplayId;
+  let finishShiftCAbort = null;
+  abortResolvers.set(shiftCReplayId, (done) => {
+    finishShiftCAbort = done;
+  });
+
+  const rmShiftCPromise = drawer.removeVariantPane(shiftPaneC.id);
+  // Remove the first pane while C's abort is in flight, shifting C's index from 2 to 1
+  const firstPaneId = drawer.getState().panes[0].id;
+  assert.equal(await drawer.removeVariantPane(firstPaneId), true);
+  finishShiftCAbort();
+  assert.equal(await rmShiftCPromise, true);
+  assert.deepEqual(
+    Array.from(drawer.getState().panes, (p) => p.id),
+    [shiftPaneB.id]
+  );
+  execCalls[3].resolve({ ok: false, cancelled: true });
+  await runShiftC;
+
+  // Regression 3c: removeVariantPane does not delete a pane from a newly opened session
+  const stalePane = drawer.addVariantPane();
+  const runStale = drawer.runPane(stalePane.id);
+  const staleReplayId = drawer.getState().panes.find((p) => p.id === stalePane.id).activeReplayId;
+  const staleAbortFinishers = [];
+  abortResolvers.set(staleReplayId, (done) => {
+    staleAbortFinishers.push(done);
+  });
+  const rmStalePromise = drawer.removeVariantPane(stalePane.id);
+  const reopenPromise = drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'New session',
+      messages: [{ role: 'user', text: 'New msg' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: { modelLabel: 'GPT-4o' }
+    }
+  });
+  // Finish reopen's abort first so state.panes is replaced by the new session before rmStalePromise resumes
+  assert.equal(staleAbortFinishers.length, 2);
+  staleAbortFinishers[1]();
+  await reopenPromise;
+  drawer.addVariantPane();
+  const newSessionIds = Array.from(drawer.getState().panes, (p) => p.id);
+  staleAbortFinishers[0]();
+  assert.equal(await rmStalePromise, false);
+  assert.deepEqual(
+    Array.from(drawer.getState().panes, (p) => p.id),
+    newSessionIds
+  );
+  execCalls[4].resolve({ ok: false, cancelled: true });
+  await runStale;
+
+  drawer.dispose();
+});
