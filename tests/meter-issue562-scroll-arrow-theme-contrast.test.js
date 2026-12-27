@@ -30,17 +30,21 @@ function findBrowserExecutable() {
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
-  return candidates.find((p) => {
-    try {
-      return fs.existsSync(p);
-    } catch {
-      return false;
-    }
-  }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 function parseRgba(raw) {
-  const m = String(raw || '').match(/rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?/i);
+  const m = String(raw || '').match(
+    /rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?/i
+  );
   if (m) {
     return {
       r: Math.round(Number(m[1])),
@@ -96,14 +100,16 @@ class MiniCdpClient {
       ws.addEventListener('error', (err) => reject(err));
       ws.addEventListener('message', (ev) => {
         try {
-          const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8'));
+          const msg = JSON.parse(
+            typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')
+          );
           if (msg && msg.id && this.pending.has(msg.id)) {
             const entry = this.pending.get(msg.id);
             this.pending.delete(msg.id);
             if (msg.error) entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
             else entry.resolve(msg.result);
           }
-        } catch { }
+        } catch {}
       });
     });
   }
@@ -131,7 +137,7 @@ class MiniCdpClient {
   close() {
     try {
       this.ws?.close();
-    } catch { }
+    } catch {}
   }
 }
 
@@ -154,15 +160,49 @@ test('Issue #562: 桌面端与 IDE 双端临时构建通过、严格 i18n 审计
 
     const desktopCode = fs.readFileSync(desktopOut, 'utf8');
     assert.ok(desktopCode.includes('data-om-session-tabs-tone'));
-    assert.ok(desktopCode.includes('html[data-om-session-tabs-tone="light"][data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html.light:not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html[data-theme="light"]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html[data-panel-tone="light"][data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html[style*="color-scheme: light" i]:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'));
-    assert.ok(desktopCode.includes('html[data-om-session-tabs-visible="true"] body.light:not([data-panel-tone="dark"])'));
-    assert.ok(desktopCode.includes('html[data-om-session-tabs-visible="true"] body[data-theme="light"]:not([data-panel-tone="dark"])'));
-    assert.ok(desktopCode.includes('html[data-om-session-tabs-visible="true"] body[data-panel-tone="light"]'));
+    assert.ok(
+      desktopCode.includes(
+        'html[data-om-session-tabs-tone="light"][data-om-session-tabs-visible="true"]'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html.light:not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[data-theme="light"]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'
+      )
+    );
+    assert.ok(
+      desktopCode.includes('html[data-panel-tone="light"][data-om-session-tabs-visible="true"]')
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[data-agy-theme*="light" i]:not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[style*="color-scheme: light" i]:not(.dark):not([data-theme="dark"]):not([data-panel-tone="dark"]):not([data-om-session-tabs-tone="dark"])[data-om-session-tabs-visible="true"]'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[data-om-session-tabs-visible="true"] body.light:not([data-panel-tone="dark"])'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[data-om-session-tabs-visible="true"] body[data-theme="light"]:not([data-panel-tone="dark"])'
+      )
+    );
+    assert.ok(
+      desktopCode.includes(
+        'html[data-om-session-tabs-visible="true"] body[data-panel-tone="light"]'
+      )
+    );
   } finally {
     if (prevOut === undefined) delete process.env.AG_RENDERER_OUT;
     else process.env.AG_RENDERER_OUT = prevOut;
@@ -170,11 +210,23 @@ test('Issue #562: 桌面端与 IDE 双端临时构建通过、严格 i18n 审计
   }
 
   const cpCss = cmdPaletteMod.buildCommandPaletteAndNavCss();
-  assert.ok(cpCss.includes(':root:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"])'));
+  assert.ok(
+    cpCss.includes(
+      ':root:not(.dark):not(.dark-theme):not([data-theme="dark"]):not([data-panel-tone="dark"])'
+    )
+  );
   assert.ok(cpCss.includes('#ag-cmdk-nav-root:not(.dark-theme):not([data-ag-cp-theme="dark"])'));
   assert.ok(cpCss.includes('#ag-cmdk-nav-root[data-ag-cp-theme="light"]'));
-  assert.ok(cpCss.includes('[data-panel-tone="light"] #ag-cmdk-nav-root:not(.dark-theme):not([data-ag-cp-theme="dark"])'));
-  assert.ok(cpCss.includes('[data-panel-tone="light"] #ag-cmdk-nav-root:not(.dark-theme):not([data-ag-cp-theme="dark"]) .ag-cp-overlay'));
+  assert.ok(
+    cpCss.includes(
+      '[data-panel-tone="light"] #ag-cmdk-nav-root:not(.dark-theme):not([data-ag-cp-theme="dark"])'
+    )
+  );
+  assert.ok(
+    cpCss.includes(
+      '[data-panel-tone="light"] #ag-cmdk-nav-root:not(.dark-theme):not([data-ag-cp-theme="dark"]) .ag-cp-overlay'
+    )
+  );
 });
 
 test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶部圆钮、线性 SVG 箭头零实心误填、命令面板与遮罩及卸载清理）', async (t) => {
@@ -332,29 +384,43 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     chromeEnv.HOME = sysHome;
   }
 
-  const proc = spawn(browserExe, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1280,800',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
+  const proc = spawn(
+    browserExe,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,800',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv }
+  );
 
   let cdp = null;
   t.after(async () => {
-    try { cdp?.close(); } catch { }
-    try { proc.kill(); } catch { }
-    try { srv.close(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc.kill();
+    } catch {}
+    try {
+      srv.close();
+    } catch {}
     await new Promise((r) => setTimeout(r, 150));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
-    try { fs.rmSync(tmpBuildDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.rmSync(tmpBuildDir, { recursive: true, force: true });
+    } catch {}
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
+    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 25000);
     let stderrBuf = '';
     proc.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
@@ -370,12 +436,21 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     });
   });
 
-  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
+  const targets = await (
+    await fetch(
+      wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
+    )
+  ).json();
   const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
   cdp = new MiniCdpClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
 
   await cdp.evaluate(`new Promise((resolve, reject) => {
@@ -461,28 +536,71 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     const backdrop = parseRgba(snap.bodyBg) || { r: 19, g: 19, b: 22 };
     const btnBg = compositeOver(snap.btnBg, backdrop);
     const btnFg = parseRgba(snap.btnColor);
-    assert.ok(btnBg && btnBg.r <= 35 && btnBg.g <= 35 && btnBg.b <= 40, `[${label}] 回到顶部圆钮应为深色底，实测=${snap.btnBg}`);
-    assert.deepEqual({ r: btnFg.r, g: btnFg.g, b: btnFg.b }, { r: 236, g: 236, b: 239 }, `[${label}] 回到顶部圆钮前景应为 #ececef，实测=${snap.btnColor}`);
+    assert.ok(
+      btnBg && btnBg.r <= 35 && btnBg.g <= 35 && btnBg.b <= 40,
+      `[${label}] 回到顶部圆钮应为深色底，实测=${snap.btnBg}`
+    );
+    assert.deepEqual(
+      { r: btnFg.r, g: btnFg.g, b: btnFg.b },
+      { r: 236, g: 236, b: 239 },
+      `[${label}] 回到顶部圆钮前景应为 #ececef，实测=${snap.btnColor}`
+    );
     const btnRatio = computeContrastRatio(btnFg, btnBg);
-    assert.ok(btnRatio >= 12, `[${label}] 深色圆钮前景与背景对比度应 >= 12:1，实测=${btnRatio.toFixed(2)}`);
+    assert.ok(
+      btnRatio >= 12,
+      `[${label}] 深色圆钮前景与背景对比度应 >= 12:1，实测=${btnRatio.toFixed(2)}`
+    );
 
     assert.equal(snap.svgAttrFill, 'none', `[${label}] fill="none" 线性 SVG 不得被填成实心块`);
     assert.equal(snap.pathAttrFill, 'none', `[${label}] fill="none" 子 path 不得被填成实心块`);
-    assert.equal(snap.svgCssFill, 'none', `[${label}] CSS 类名 fill:none 线性 SVG 不得被填成实心块`);
-    assert.equal(snap.pathCssFill, 'none', `[${label}] CSS 类名 fill:none 子 path 不得被填成实心块`);
-    assert.equal(snap.pathHardFill, 'none', `[${label}] 硬编码 stroke 的线性 path fill 必须保持 none`);
-    assert.equal(snap.pathAttrStroke, 'rgb(236, 236, 239)', `[${label}] currentColor 线性箭头 stroke 应为亮白色`);
-    assert.equal(snap.pathCssStroke, 'rgb(236, 236, 239)', `[${label}] 外部 CSS 线性箭头 stroke 应为亮白色`);
-    assert.equal(snap.pathHardStroke, 'rgb(236, 236, 239)', `[${label}] 硬编码暗色 stroke 线性箭头在深色下应继承亮白 currentColor`);
+    assert.equal(
+      snap.svgCssFill,
+      'none',
+      `[${label}] CSS 类名 fill:none 线性 SVG 不得被填成实心块`
+    );
+    assert.equal(
+      snap.pathCssFill,
+      'none',
+      `[${label}] CSS 类名 fill:none 子 path 不得被填成实心块`
+    );
+    assert.equal(
+      snap.pathHardFill,
+      'none',
+      `[${label}] 硬编码 stroke 的线性 path fill 必须保持 none`
+    );
+    assert.equal(
+      snap.pathAttrStroke,
+      'rgb(236, 236, 239)',
+      `[${label}] currentColor 线性箭头 stroke 应为亮白色`
+    );
+    assert.equal(
+      snap.pathCssStroke,
+      'rgb(236, 236, 239)',
+      `[${label}] 外部 CSS 线性箭头 stroke 应为亮白色`
+    );
+    assert.equal(
+      snap.pathHardStroke,
+      'rgb(236, 236, 239)',
+      `[${label}] 硬编码暗色 stroke 线性箭头在深色下应继承亮白 currentColor`
+    );
 
     const overlayBg = parseRgba(snap.cpOverlayBg);
-    assert.ok(overlayBg && overlayBg.r <= 20 && overlayBg.b <= 25, `[${label}] 命令面板遮罩应保持深色，实测=${snap.cpOverlayBg}`);
+    assert.ok(
+      overlayBg && overlayBg.r <= 20 && overlayBg.b <= 25,
+      `[${label}] 命令面板遮罩应保持深色，实测=${snap.cpOverlayBg}`
+    );
     const cpBackdrop = compositeOver(snap.cpOverlayBg, backdrop);
     const cpBg = compositeOver(snap.cpPanelBg, cpBackdrop);
     const cpFg = parseRgba(snap.cpInputColor);
-    assert.ok(cpBg && cpBg.r <= 40 && cpBg.g <= 45 && cpBg.b <= 52, `[${label}] 命令面板应保持深色底，实测=${snap.cpPanelBg}`);
+    assert.ok(
+      cpBg && cpBg.r <= 40 && cpBg.g <= 45 && cpBg.b <= 52,
+      `[${label}] 命令面板应保持深色底，实测=${snap.cpPanelBg}`
+    );
     const cpRatio = computeContrastRatio(cpFg, cpBg);
-    assert.ok(cpRatio >= 12, `[${label}] 深色命令面板文字对比度应 >= 12:1，实测=${cpRatio.toFixed(2)}`);
+    assert.ok(
+      cpRatio >= 12,
+      `[${label}] 深色命令面板文字对比度应 >= 12:1，实测=${cpRatio.toFixed(2)}`
+    );
   }
 
   function assertLightOutcome(snap, label) {
@@ -490,28 +608,71 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     const backdrop = parseRgba(snap.bodyBg) || { r: 248, g: 249, b: 251 };
     const btnBg = compositeOver(snap.btnBg, backdrop);
     const btnFg = parseRgba(snap.btnColor);
-    assert.ok(btnBg && btnBg.r >= 235 && btnBg.g >= 235 && btnBg.b >= 240, `[${label}] 回到顶部圆钮应为浅白底而非黑底，实测=${snap.btnBg}`);
-    assert.deepEqual({ r: btnFg.r, g: btnFg.g, b: btnFg.b }, { r: 24, g: 24, b: 27 }, `[${label}] 回到顶部圆钮前景应为 #18181b，实测=${snap.btnColor}`);
+    assert.ok(
+      btnBg && btnBg.r >= 235 && btnBg.g >= 235 && btnBg.b >= 240,
+      `[${label}] 回到顶部圆钮应为浅白底而非黑底，实测=${snap.btnBg}`
+    );
+    assert.deepEqual(
+      { r: btnFg.r, g: btnFg.g, b: btnFg.b },
+      { r: 24, g: 24, b: 27 },
+      `[${label}] 回到顶部圆钮前景应为 #18181b，实测=${snap.btnColor}`
+    );
     const btnRatio = computeContrastRatio(btnFg, btnBg);
-    assert.ok(btnRatio >= 12, `[${label}] 浅色圆钮前景与背景对比度应 >= 12:1（杜绝黑底黑箭头），实测=${btnRatio.toFixed(2)}`);
+    assert.ok(
+      btnRatio >= 12,
+      `[${label}] 浅色圆钮前景与背景对比度应 >= 12:1（杜绝黑底黑箭头），实测=${btnRatio.toFixed(2)}`
+    );
 
     assert.equal(snap.svgAttrFill, 'none', `[${label}] fill="none" 线性 SVG 不得被填成实心黑块`);
     assert.equal(snap.pathAttrFill, 'none', `[${label}] fill="none" 子 path 不得被填成实心黑块`);
-    assert.equal(snap.svgCssFill, 'none', `[${label}] CSS 类名 fill:none 线性 SVG 不得被填成实心黑块`);
-    assert.equal(snap.pathCssFill, 'none', `[${label}] CSS 类名 fill:none 子 path 不得被填成实心黑块`);
-    assert.equal(snap.pathHardFill, 'none', `[${label}] 硬编码 stroke 的线性 path fill 必须保持 none`);
-    assert.equal(snap.pathAttrStroke, 'rgb(24, 24, 27)', `[${label}] currentColor 线性箭头 stroke 应为深色 #18181b`);
-    assert.equal(snap.pathCssStroke, 'rgb(24, 24, 27)', `[${label}] 外部 CSS 线性箭头 stroke 应为深色 #18181b`);
-    assert.equal(snap.pathHardStroke, 'rgb(24, 24, 27)', `[${label}] 硬编码 stroke 线性箭头在浅色下应为深色 #18181b`);
+    assert.equal(
+      snap.svgCssFill,
+      'none',
+      `[${label}] CSS 类名 fill:none 线性 SVG 不得被填成实心黑块`
+    );
+    assert.equal(
+      snap.pathCssFill,
+      'none',
+      `[${label}] CSS 类名 fill:none 子 path 不得被填成实心黑块`
+    );
+    assert.equal(
+      snap.pathHardFill,
+      'none',
+      `[${label}] 硬编码 stroke 的线性 path fill 必须保持 none`
+    );
+    assert.equal(
+      snap.pathAttrStroke,
+      'rgb(24, 24, 27)',
+      `[${label}] currentColor 线性箭头 stroke 应为深色 #18181b`
+    );
+    assert.equal(
+      snap.pathCssStroke,
+      'rgb(24, 24, 27)',
+      `[${label}] 外部 CSS 线性箭头 stroke 应为深色 #18181b`
+    );
+    assert.equal(
+      snap.pathHardStroke,
+      'rgb(24, 24, 27)',
+      `[${label}] 硬编码 stroke 线性箭头在浅色下应为深色 #18181b`
+    );
 
     const overlayBg = parseRgba(snap.cpOverlayBg);
-    assert.ok(overlayBg && overlayBg.r >= 200 && overlayBg.g >= 210, `[${label}] 命令面板遮罩应切换为浅色遮罩，实测=${snap.cpOverlayBg}`);
+    assert.ok(
+      overlayBg && overlayBg.r >= 200 && overlayBg.g >= 210,
+      `[${label}] 命令面板遮罩应切换为浅色遮罩，实测=${snap.cpOverlayBg}`
+    );
     const cpBackdrop = compositeOver(snap.cpOverlayBg, backdrop);
     const cpBg = compositeOver(snap.cpPanelBg, cpBackdrop);
     const cpFg = parseRgba(snap.cpInputColor);
-    assert.ok(cpBg && cpBg.r >= 235 && cpBg.g >= 238 && cpBg.b >= 242, `[${label}] 命令面板应为浅白底，实测=${snap.cpPanelBg}`);
+    assert.ok(
+      cpBg && cpBg.r >= 235 && cpBg.g >= 238 && cpBg.b >= 242,
+      `[${label}] 命令面板应为浅白底，实测=${snap.cpPanelBg}`
+    );
     const cpRatio = computeContrastRatio(cpFg, cpBg);
-    assert.ok(cpRatio >= 12, `[${label}] 浅色命令面板文字对比度应 >= 12:1，实测=${cpRatio.toFixed(2)}`);
+    assert.ok(
+      cpRatio >= 12,
+      `[${label}] 浅色命令面板文字对比度应 >= 12:1，实测=${cpRatio.toFixed(2)}`
+    );
   }
 
   const q1Cases = [
@@ -533,7 +694,10 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     ['Q2-body.light+OS-dark', `bodyEl.classList.add('light');`],
     ['Q2-body-data-theme-light+OS-dark', `bodyEl.setAttribute('data-theme', 'light');`],
     ['Q2-body-panel-tone-light+OS-dark', `bodyEl.setAttribute('data-panel-tone', 'light');`],
-    ['Q2-agy-theme-light+OS-dark', `htmlEl.setAttribute('data-agy-theme', 'Catppuccin (Light / Latte)');`],
+    [
+      'Q2-agy-theme-light+OS-dark',
+      `htmlEl.setAttribute('data-agy-theme', 'Catppuccin (Light / Latte)');`
+    ],
     ['Q2-html.light+OS-dark', `htmlEl.classList.add('light');`],
     ['Q2-html-data-theme-light+OS-dark', `htmlEl.setAttribute('data-theme', 'light');`]
   ];
@@ -542,12 +706,18 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
     assertLightOutcome(snap, label);
   }
 
-  const q3PureDarkExplicit = await measureCurrentThemeSnapshot('dark', `htmlEl.classList.add('dark'); htmlEl.setAttribute('data-theme', 'dark');`);
+  const q3PureDarkExplicit = await measureCurrentThemeSnapshot(
+    'dark',
+    `htmlEl.classList.add('dark'); htmlEl.setAttribute('data-theme', 'dark');`
+  );
   assertDarkOutcome(q3PureDarkExplicit, 'Q3-pure-dark-explicit');
   const q3PureDarkImplicit = await measureCurrentThemeSnapshot('dark', ``);
   assertDarkOutcome(q3PureDarkImplicit, 'Q3-pure-dark-os-only');
 
-  const q4PureLightExplicit = await measureCurrentThemeSnapshot('light', `htmlEl.classList.add('light'); htmlEl.setAttribute('data-theme', 'light');`);
+  const q4PureLightExplicit = await measureCurrentThemeSnapshot(
+    'light',
+    `htmlEl.classList.add('light'); htmlEl.setAttribute('data-theme', 'light');`
+  );
   assertLightOutcome(q4PureLightExplicit, 'Q4-pure-light-explicit');
   const q4PureLightImplicit = await measureCurrentThemeSnapshot('light', ``);
   assertLightOutcome(q4PureLightImplicit, 'Q4-pure-light-os-only');
@@ -559,6 +729,10 @@ test('Issue #562: 真实浏览器实测四象限深浅交叉场景（回到顶�
       hasToneAttr: document.documentElement.hasAttribute('data-om-session-tabs-tone')
     };
   })()`);
-  assert.equal(cleanupSnap.hasVisibleAttr, false, '关闭四视图后应清理 data-om-session-tabs-visible');
+  assert.equal(
+    cleanupSnap.hasVisibleAttr,
+    false,
+    '关闭四视图后应清理 data-om-session-tabs-visible'
+  );
   assert.equal(cleanupSnap.hasToneAttr, false, '关闭四视图后应清理 data-om-session-tabs-tone');
 });

@@ -11,7 +11,9 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function create2431DomHarness(initialHref = 'https://antigravity.local/c/56324310-1111-4111-8111-222222222222') {
+function create2431DomHarness(
+  initialHref = 'https://antigravity.local/c/56324310-1111-4111-8111-222222222222'
+) {
   const observers = [];
   const docListeners = new Map();
   const winListeners = new Map();
@@ -253,7 +255,7 @@ function create2431DomHarness(initialHref = 'https://antigravity.local/c/5632431
       t.ownerDocument = doc;
       return t;
     },
-    createTreeWalker(root, whatToShow = 0xFFFFFFFF, filter = null) {
+    createTreeWalker(root, whatToShow = 0xffffffff, filter = null) {
       const stack = [];
       const rootKids = root && root.childNodes ? root.childNodes : [];
       for (let i = rootKids.length - 1; i >= 0; i--) {
@@ -384,10 +386,12 @@ test('Issue #563 (2.43.1-1): 真机 thinking-collapsible-trigger + overflow-y-au
     const respBase = h.doc.createElement('div');
     respBase.setAttribute('class', 'text-base leading-relaxed');
     const respP1 = h.doc.createElement('p');
-    const originalPlannerSentence1 = 'Here is the official answer explaining our architecture clearly.';
+    const originalPlannerSentence1 =
+      'Here is the official answer explaining our architecture clearly.';
     respP1.appendChild(h.doc.createTextNode(originalPlannerSentence1));
     const respP2 = h.doc.createElement('p');
-    const originalPlannerSentence2 = 'Read configuration files carefully before deploying production services.';
+    const originalPlannerSentence2 =
+      'Read configuration files carefully before deploying production services.';
     respP2.appendChild(h.doc.createTextNode(originalPlannerSentence2));
     respBase.appendChild(respP1);
     respBase.appendChild(respP2);
@@ -398,7 +402,8 @@ test('Issue #563 (2.43.1-1): 真机 thinking-collapsible-trigger + overflow-y-au
     const assistantResp = h.doc.createElement('div');
     assistantResp.setAttribute('data-testid', 'assistant-response-text');
     const assistantP = h.doc.createElement('p');
-    const originalAssistantSentence = 'Official assistant response text must remain strictly untouched.';
+    const originalAssistantSentence =
+      'Official assistant response text must remain strictly untouched.';
     assistantP.appendChild(h.doc.createTextNode(originalAssistantSentence));
     assistantResp.appendChild(assistantP);
     turnCol.appendChild(assistantResp);
@@ -415,8 +420,10 @@ test('Issue #563 (2.43.1-1): 真机 thinking-collapsible-trigger + overflow-y-au
 
     const requestedTexts = [];
     const dict = {
-      'Directive dictates halting interference with host styling layers immediately.': '指令要求立即停止对宿主样式层的干扰。',
-      'Inspecting sibling trigger hierarchy inside relative container.': '正在检查相对定位容器内的兄弟触发器层级。'
+      'Directive dictates halting interference with host styling layers immediately.':
+        '指令要求立即停止对宿主样式层的干扰。',
+      'Inspecting sibling trigger hierarchy inside relative container.':
+        '正在检查相对定位容器内的兄弟触发器层级。'
     };
 
     const ctrl = workStepsMod.createWorkStepsTranslatorController({
@@ -457,9 +464,15 @@ test('Issue #563 (2.43.1-1): 真机 thinking-collapsible-trigger + overflow-y-au
     const textBase = h.doc.createElement('div');
     textBase.setAttribute('class', 'text-base text-muted-foreground');
     const thoughtP1 = h.doc.createElement('p');
-    thoughtP1.appendChild(h.doc.createTextNode('Directive dictates halting interference with host styling layers immediately.'));
+    thoughtP1.appendChild(
+      h.doc.createTextNode(
+        'Directive dictates halting interference with host styling layers immediately.'
+      )
+    );
     const thoughtP2 = h.doc.createElement('p');
-    thoughtP2.appendChild(h.doc.createTextNode('Inspecting sibling trigger hierarchy inside relative container.'));
+    thoughtP2.appendChild(
+      h.doc.createTextNode('Inspecting sibling trigger hierarchy inside relative container.')
+    );
     textBase.appendChild(thoughtP1);
     textBase.appendChild(thoughtP2);
     contentsWrap.appendChild(textBase);
@@ -492,8 +505,14 @@ test('Issue #563 (2.43.1-1): 真机 thinking-collapsible-trigger + overflow-y-au
 
     ctrl.setEnabled(false);
     assert.equal(trigger1.textNode.nodeValue, 'Thought for 11s');
-    assert.equal(thoughtP1.textContent, 'Directive dictates halting interference with host styling layers immediately.');
-    assert.equal(thoughtP2.textContent, 'Inspecting sibling trigger hierarchy inside relative container.');
+    assert.equal(
+      thoughtP1.textContent,
+      'Directive dictates halting interference with host styling layers immediately.'
+    );
+    assert.equal(
+      thoughtP2.textContent,
+      'Inspecting sibling trigger hierarchy inside relative container.'
+    );
 
     ctrl.dispose();
   } finally {
@@ -521,7 +540,11 @@ test('Issue #563 (2.43.1-2): 无 thinking-collapsible-content 的兄弟 .markdow
     const thoughtMd1 = h.doc.createElement('div');
     thoughtMd1.setAttribute('class', 'markdown-body');
     const thoughtP1 = h.doc.createElement('p');
-    thoughtP1.appendChild(h.doc.createTextNode('Analyzing direct sibling markdown body without collapsible content testid.'));
+    thoughtP1.appendChild(
+      h.doc.createTextNode(
+        'Analyzing direct sibling markdown body without collapsible content testid.'
+      )
+    );
     thoughtMd1.appendChild(thoughtP1);
     inner1.appendChild(thoughtMd1);
     overflow1.appendChild(inner1);
@@ -534,7 +557,8 @@ test('Issue #563 (2.43.1-2): 无 thinking-collapsible-content 的兄弟 .markdow
     const siblingOfficialMd1 = h.doc.createElement('div');
     siblingOfficialMd1.setAttribute('class', 'markdown-body');
     const siblingOfficialP1 = h.doc.createElement('p');
-    const officialUntaggedText1 = 'Official response markdown body without testid next to expanded card.';
+    const officialUntaggedText1 =
+      'Official response markdown body without testid next to expanded card.';
     siblingOfficialP1.appendChild(h.doc.createTextNode(officialUntaggedText1));
     siblingOfficialMd1.appendChild(siblingOfficialP1);
     siblingOfficialWrap1.appendChild(siblingOfficialMd1);
@@ -550,12 +574,17 @@ test('Issue #563 (2.43.1-2): 无 thinking-collapsible-content 的兄弟 .markdow
     const thinSiblingThoughtMd = h.doc.createElement('div');
     thinSiblingThoughtMd.setAttribute('class', 'markdown-body');
     const thinSiblingThoughtP = h.doc.createElement('p');
-    thinSiblingThoughtP.appendChild(h.doc.createTextNode('Evaluating thin single button wrapper followed by thought markdown summary.'));
+    thinSiblingThoughtP.appendChild(
+      h.doc.createTextNode(
+        'Evaluating thin single button wrapper followed by thought markdown summary.'
+      )
+    );
     thinSiblingThoughtMd.appendChild(thinSiblingThoughtP);
     const trailingOfficialMd2 = h.doc.createElement('div');
     trailingOfficialMd2.setAttribute('class', 'markdown-body');
     const trailingOfficialP2 = h.doc.createElement('p');
-    const officialUntaggedText2 = 'Official trailing markdown sibling after thought body in same parent.';
+    const officialUntaggedText2 =
+      'Official trailing markdown sibling after thought body in same parent.';
     trailingOfficialP2.appendChild(h.doc.createTextNode(officialUntaggedText2));
     trailingOfficialMd2.appendChild(trailingOfficialP2);
     turn2.appendChild(thinTriggerBox);
@@ -574,7 +603,8 @@ test('Issue #563 (2.43.1-2): 无 thinking-collapsible-content 的兄弟 .markdow
     const siblingOfficialMd3 = h.doc.createElement('div');
     siblingOfficialMd3.setAttribute('class', 'markdown-body');
     const siblingOfficialP3 = h.doc.createElement('p');
-    const officialUntaggedText3 = 'Official response without testid next to collapsed single button wrapper.';
+    const officialUntaggedText3 =
+      'Official response without testid next to collapsed single button wrapper.';
     siblingOfficialP3.appendChild(h.doc.createTextNode(officialUntaggedText3));
     siblingOfficialMd3.appendChild(siblingOfficialP3);
     siblingOfficialWrap3.appendChild(siblingOfficialMd3);
@@ -586,8 +616,10 @@ test('Issue #563 (2.43.1-2): 无 thinking-collapsible-content 的兄弟 .markdow
 
     const requestedTexts = [];
     const dict = {
-      'Analyzing direct sibling markdown body without collapsible content testid.': '正在分析不含折叠内容测试标识的直接兄弟思考摘要。',
-      'Evaluating thin single button wrapper followed by thought markdown summary.': '正在评估单层纯按钮薄包装后的思考摘要内容。'
+      'Analyzing direct sibling markdown body without collapsible content testid.':
+        '正在分析不含折叠内容测试标识的直接兄弟思考摘要。',
+      'Evaluating thin single button wrapper followed by thought markdown summary.':
+        '正在评估单层纯按钮薄包装后的思考摘要内容。'
     };
 
     const ctrl = workStepsMod.createWorkStepsTranslatorController({
@@ -641,9 +673,12 @@ test('Issue #563 (2.43.1-3): data-active="true" 与 .animate-shimmer-text 活跃
 
     const requestedBatches = [];
     const dict = {
-      'Streaming live thought tokens gated by data-active attribute.': '受活跃属性门控的实时思考词元流式聚合。',
-      'Streaming live thought tokens gated by animate-shimmer-text class.': '受流光动画类名门控的实时思考词元流式聚合。',
-      'Historical static shimmer mask paragraph expands with zero delay.': '保留静态遮罩类名的历史思考段落在零延迟下展开。'
+      'Streaming live thought tokens gated by data-active attribute.':
+        '受活跃属性门控的实时思考词元流式聚合。',
+      'Streaming live thought tokens gated by animate-shimmer-text class.':
+        '受流光动画类名门控的实时思考词元流式聚合。',
+      'Historical static shimmer mask paragraph expands with zero delay.':
+        '保留静态遮罩类名的历史思考段落在零延迟下展开。'
     };
 
     const ctrl = workStepsMod.createWorkStepsTranslatorController({
@@ -684,7 +719,16 @@ test('Issue #563 (2.43.1-3): data-active="true" 与 .animate-shimmer-text 活跃
     rootList.appendChild(cardActiveAttr);
     h.emitMutations([{ type: 'childList', target: rootList, addedNodes: [cardActiveAttr] }]);
 
-    for (const part of ['Streaming ', 'live ', 'thought ', 'tokens ', 'gated ', 'by ', 'data-active ', 'attribute.']) {
+    for (const part of [
+      'Streaming ',
+      'live ',
+      'thought ',
+      'tokens ',
+      'gated ',
+      'by ',
+      'data-active ',
+      'attribute.'
+    ]) {
       const sp = h.doc.createElement('span');
       sp.appendChild(h.doc.createTextNode(part));
       pA.appendChild(sp);
@@ -726,7 +770,16 @@ test('Issue #563 (2.43.1-3): data-active="true" 与 .animate-shimmer-text 活跃
     rootList.appendChild(cardAnimClass);
     h.emitMutations([{ type: 'childList', target: rootList, addedNodes: [cardAnimClass] }]);
 
-    for (const part of ['Streaming ', 'live ', 'thought ', 'tokens ', 'gated ', 'by ', 'animate-shimmer-text ', 'class.']) {
+    for (const part of [
+      'Streaming ',
+      'live ',
+      'thought ',
+      'tokens ',
+      'gated ',
+      'by ',
+      'animate-shimmer-text ',
+      'class.'
+    ]) {
       const sp = h.doc.createElement('span');
       sp.appendChild(h.doc.createTextNode(part));
       pB.appendChild(sp);
@@ -734,7 +787,10 @@ test('Issue #563 (2.43.1-3): data-active="true" 与 .animate-shimmer-text 活跃
     }
 
     assert.equal(ctrl.getStats().thoughtQuietTimerCount, 1);
-    assert.equal(pB.textContent, 'Streaming live thought tokens gated by animate-shimmer-text class.');
+    assert.equal(
+      pB.textContent,
+      'Streaming live thought tokens gated by animate-shimmer-text class.'
+    );
 
     trigAnimClass.shimmerMask.setAttribute('class', 'shimmer-text-mask');
     h.emitMutations([
@@ -756,7 +812,9 @@ test('Issue #563 (2.43.1-3): data-active="true" 与 .animate-shimmer-text 活跃
     const contentC = h.doc.createElement('div');
     contentC.setAttribute('data-testid', 'thinking-collapsible-content');
     const pC = h.doc.createElement('p');
-    pC.appendChild(h.doc.createTextNode('Historical static shimmer mask paragraph expands with zero delay.'));
+    pC.appendChild(
+      h.doc.createTextNode('Historical static shimmer mask paragraph expands with zero delay.')
+    );
     contentC.appendChild(pC);
     overflowC.appendChild(contentC);
     cardStaticMask.appendChild(trigStaticMask.btn);
@@ -908,8 +966,17 @@ test('R37-02 (Refs #516-2): pruneDisconnectedTrackedRefs 超过上限时仅回�
       getTargetLang: () => activeLang
     });
 
+    async function waitForScan() {
+      const deadline = performance.now() + 5000;
+      do {
+        await sleep(10);
+        if (!ctrl.getStats().hasActiveSliceWork) return;
+      } while (performance.now() < deadline);
+      assert.fail('Timed out draining translation slices: ' + JSON.stringify(ctrl.getStats()));
+    }
+
     ctrl.start();
-    await sleep(30);
+    await waitForScan();
 
     for (let i = 0; i < TOTAL_ON_SCREEN; i++) {
       const secs = (i % 55) + 1;
@@ -931,6 +998,7 @@ test('R37-02 (Refs #516-2): pruneDisconnectedTrackedRefs 超过上限时仅回�
     }
     scope.appendChild(extraBatch);
     ctrl.scanNow(extraBatch);
+    await waitForScan();
 
     const expectedConnectedCount = TOTAL_ON_SCREEN + extraRecords.length;
     const statsAfterPrune = ctrl.getStats();
@@ -939,7 +1007,7 @@ test('R37-02 (Refs #516-2): pruneDisconnectedTrackedRefs 超过上限时仅回�
 
     activeLang = 'zh-TW';
     ctrl.notifyLanguageChange('zh-TW');
-    await sleep(30);
+    await waitForScan();
     assert.equal(extraRecords[0].tn.nodeValue, '已工作 1 分鐘');
 
     ctrl.setEnabled(false);
