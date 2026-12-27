@@ -17,7 +17,7 @@ function findBrowserExecutable() {
   for (const p of candidates) {
     try {
       if (fs.existsSync(p)) return { path: p, checked: candidates };
-    } catch { }
+    } catch {}
   }
   return { path: null, checked: candidates };
 }
@@ -28,8 +28,34 @@ class CdpClient {
     this.seq = 0;
     this.pending = new Map();
     this.readyPromise = new Promise((resolve, reject) => {
-      this.ws.addEventListener('open', () => resolve(), { once: true });
-      this.ws.addEventListener('error', (err) => reject(err), { once: true });
+      const timer = setTimeout(() => reject(new Error('CDP connection timed out')), 10000);
+      this.ws.addEventListener(
+        'open',
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true }
+      );
+      this.ws.addEventListener(
+        'error',
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+        { once: true }
+      );
+      this.ws.addEventListener(
+        'close',
+        () => {
+          clearTimeout(timer);
+          const err = new Error('CDP connection closed');
+          reject(err);
+          for (const entry of this.pending.values()) entry.reject(err);
+          this.pending.clear();
+        },
+        { once: true }
+      );
     });
     this.ws.addEventListener('message', (ev) => {
       try {
@@ -40,7 +66,7 @@ class CdpClient {
           if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
           else resolve(msg.result);
         }
-      } catch { }
+      } catch {}
     });
   }
 
@@ -49,12 +75,22 @@ class CdpClient {
   }
 
   async send(method, params = {}) {
+    if (this.ws.readyState !== WebSocket.OPEN) throw new Error('CDP socket is not open: ' + method);
     const id = ++this.seq;
-    const p = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-    });
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return p;
+    let timer;
+    try {
+      return await new Promise((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        timer = setTimeout(
+          () => reject(new Error('CDP timeout: ' + method)),
+          method === 'Browser.close' ? 1500 : 30000
+        );
+        this.ws.send(JSON.stringify({ id, method, params }));
+      });
+    } finally {
+      clearTimeout(timer);
+      this.pending.delete(id);
+    }
   }
 
   async evaluate(expression) {
@@ -70,7 +106,9 @@ class CdpClient {
   }
 
   close() {
-    try { this.ws.close(); } catch { }
+    try {
+      this.ws.close();
+    } catch {}
   }
 }
 
@@ -431,6 +469,14 @@ async function waitForPageReady(cdp, expr, timeoutMs = 4000) {
   throw new Error(`Timeout waiting for ${expr}`);
 }
 
-const CURRENT_PKG_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || '0.9.3';
+const CURRENT_PKG_VERSION =
+  JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version ||
+  '0.9.3';
 
-module.exports = { findBrowserExecutable, CdpClient, createHostFixtureHtml, waitForPageReady, CURRENT_PKG_VERSION };
+module.exports = {
+  findBrowserExecutable,
+  CdpClient,
+  createHostFixtureHtml,
+  waitForPageReady,
+  CURRENT_PKG_VERSION
+};

@@ -8785,6 +8785,7 @@
     };
 
     function invalidateFullPageMemos() {
+      lastFullPageRenderSig = '';
       fullPageLedgerMemo.sig = '';
       fullPageLedgerMemo.rawSessionsRef = null;
       fullPageLedgerMemo.rawDailyRef = null;
@@ -9507,17 +9508,18 @@
       const probeTd = (effectiveLedgerDeps.tokenData && typeof effectiveLedgerDeps.tokenData === 'object' && Object.keys(effectiveLedgerDeps.tokenData).length
         ? effectiveLedgerDeps.tokenData
         : safeReadClosureTokenData()) || {};
-      const probeCsi = preloadedExtRaw.crossSessionInsights || probeTd.crossSessionInsights || preloadedExtRaw.rawPayload?.crossSessionInsights || {};
+      const nonEmptyProbeObj = (o) => (o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length > 0 ? o : null);
+      const probeCsi = nonEmptyProbeObj(preloadedExtRaw.crossSessionInsights) || nonEmptyProbeObj(probeTd.crossSessionInsights) || nonEmptyProbeObj(preloadedExtRaw.rawPayload?.crossSessionInsights) || {};
       const probeSessions = (Array.isArray(preloadedExtRaw.sessions) && preloadedExtRaw.sessions.length)
         ? preloadedExtRaw.sessions
         : (Array.isArray(probeCsi.sessionArchives) ? probeCsi.sessionArchives : []);
-      const probeDaily = preloadedExtRaw.dailyMap || probeTd.dailyMap || preloadedExtRaw.rawPayload?.dailyMap || {};
+      const probeDaily = nonEmptyProbeObj(preloadedExtRaw.dailyMap) || nonEmptyProbeObj(probeTd.dailyMap) || nonEmptyProbeObj(preloadedExtRaw.rawPayload?.dailyMap) || {};
       const probeLogs = (Array.isArray(preloadedExtRaw.recentRequestLogs) && preloadedExtRaw.recentRequestLogs.length)
         ? preloadedExtRaw.recentRequestLogs
         : (Array.isArray(probeTd.recentRequestLogs) ? probeTd.recentRequestLogs : []);
       const probeFirst = probeSessions.length > 0 ? probeSessions[0] : null;
       const probeLast = probeSessions.length > 0 ? probeSessions[probeSessions.length - 1] : null;
-      const probeSum = preloadedExtRaw.summary || probeTd.summary || {};
+      const probeSum = nonEmptyProbeObj(preloadedExtRaw.summary) || nonEmptyProbeObj(probeTd.summary) || {};
       const probeAcct = effectiveLedgerDeps.accountState || safeReadClosureAccounts() || {};
       const sidebarTitleMap = collectHostSidebarTitleMap();
       const hostProjectMap = collectHostProjectMap();
