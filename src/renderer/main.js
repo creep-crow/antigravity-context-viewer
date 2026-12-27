@@ -51802,7 +51802,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       list: (query = {}) => invokeRequestAnnotationsBridge({ action: 'list', ...(query && typeof query === 'object' ? query : {}) }),
       listConfigs: () => invokeRequestAnnotationsBridge({ action: 'list_configs' }),
       upsert: (annotation = {}) => invokeRequestAnnotationsBridge({ action: 'upsert', ...(annotation && typeof annotation === 'object' ? annotation : {}) }),
-      delete: (target = {}) => invokeRequestAnnotationsBridge({ action: 'delete', ...(target && typeof target === 'object' ? target : {}) })
+      delete: (target = {}) => invokeRequestAnnotationsBridge({ action: 'delete', ...(target && typeof target === 'object' ? target : {}) }),
+      listTemplates: () => invokeRequestAnnotationsBridge({ action: 'list_evaluator_templates' }),
+      upsertTemplate: (template = {}) => invokeRequestAnnotationsBridge({ action: 'upsert_evaluator_template', template: template && typeof template === 'object' ? template : {} }),
+      deleteTemplate: (templateKey = '') => invokeRequestAnnotationsBridge({ action: 'delete_evaluator_template', templateKey }),
+      listEvaluatorModels: () => invokeRequestAnnotationsBridge({ action: 'list_evaluator_models' }),
+      evaluateRequest: (payload = {}) => invokeRequestAnnotationsBridge({ action: 'evaluate_request', ...(payload && typeof payload === 'object' ? payload : {}) }),
+      previewBatchEvaluation: (payload = {}) => invokeRequestAnnotationsBridge({ action: 'preview_batch_evaluation', ...(payload && typeof payload === 'object' ? payload : {}) }),
+      startBatchEvaluation: (payload = {}) => invokeRequestAnnotationsBridge({ action: 'start_batch_evaluation', ...(payload && typeof payload === 'object' ? payload : {}) }),
+      getEvaluationRun: (runId = '') => invokeRequestAnnotationsBridge({ action: 'get_evaluation_run', runId }),
+      listEvaluationRuns: (payload = {}) => invokeRequestAnnotationsBridge({ action: 'list_evaluation_runs', ...(payload && typeof payload === 'object' ? payload : {}) }),
+      cancelEvaluationRun: (runId = '') => invokeRequestAnnotationsBridge({ action: 'cancel_evaluation_run', runId })
     };
   }
   async function invokeLedgerExportBridge(payload = {}) {

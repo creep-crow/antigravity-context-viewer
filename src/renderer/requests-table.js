@@ -186,6 +186,39 @@
     'reqTable.annDeleted': { 'zh-CN': '标注已清除', 'zh-TW': '標註已清除', en: 'Annotation cleared' },
     'reqTable.annSaveFail': { 'zh-CN': '保存标注失败：{err}', 'zh-TW': '儲存標註失敗：{err}', en: 'Failed to save annotation: {err}' },
     'reqTable.annBadgeNote': { 'zh-CN': '含备注', 'zh-TW': '含備註', en: 'Has note' },
+    'reqTable.evalToolbarBtn': { 'zh-CN': 'LLM 评审', 'zh-TW': 'LLM 評審', en: 'LLM Judge' },
+    'reqTable.evalSecTitle': { 'zh-CN': 'LLM-as-a-Judge 自动评审', 'zh-TW': 'LLM-as-a-Judge 自動評審', en: 'LLM-as-a-Judge Evaluation' },
+    'reqTable.evalRunBtn': { 'zh-CN': '开始评审', 'zh-TW': '開始評審', en: 'Evaluate' },
+    'reqTable.evalRunning': { 'zh-CN': '评审中…', 'zh-TW': '評審中…', en: 'Evaluating…' },
+    'reqTable.evalDone': { 'zh-CN': '评审完成', 'zh-TW': '評審完成', en: 'Evaluation complete' },
+    'reqTable.evalFail': { 'zh-CN': '评审失败：{err}', 'zh-TW': '評審失敗：{err}', en: 'Evaluation failed: {err}' },
+    'reqTable.evalTemplateLbl': { 'zh-CN': '评审模板', 'zh-TW': '評審範本', en: 'Template' },
+    'reqTable.evalModelLbl': { 'zh-CN': '评审模型', 'zh-TW': '評審模型', en: 'Judge model' },
+    'reqTable.evalModelDefault': { 'zh-CN': '使用默认/模板模型', 'zh-TW': '使用預設/範本模型', en: 'Default / template model' },
+    'reqTable.evalJudgeEmpty': { 'zh-CN': '尚无 LLM 评审结果', 'zh-TW': '尚無 LLM 評審結果', en: 'No LLM judge evaluations yet' },
+    'reqTable.evalJudgeBadgePrefix': { 'zh-CN': '评', 'zh-TW': '評', en: 'Judge' },
+    'reqTable.evalHumanBadgePrefix': { 'zh-CN': '人工', 'zh-TW': '人工', en: 'Human' },
+    'reqTable.evalModalTitle': { 'zh-CN': 'LLM-as-a-Judge 评审与模板管理', 'zh-TW': 'LLM-as-a-Judge 評審與範本管理', en: 'LLM-as-a-Judge Batch & Templates' },
+    'reqTable.evalTabBatch': { 'zh-CN': '批量评审', 'zh-TW': '批次評審', en: 'Batch Evaluate' },
+    'reqTable.evalTabTemplates': { 'zh-CN': '模板编辑', 'zh-TW': '範本編輯', en: 'Templates' },
+    'reqTable.evalBatchPreview': { 'zh-CN': '当前筛选预计评审 {n} 条请求', 'zh-TW': '目前篩選預計評審 {n} 筆請求', en: 'Estimated filtered requests to evaluate: {n}' },
+    'reqTable.evalBatchStart': { 'zh-CN': '启动批量评审', 'zh-TW': '啟動批次評審', en: 'Start Batch Evaluation' },
+    'reqTable.evalBatchStarted': { 'zh-CN': '已启动批量评审（共 {n} 条）', 'zh-TW': '已啟動批次評審（共 {n} 筆）', en: 'Batch evaluation started ({n} requests)' },
+    'reqTable.evalBatchCancel': { 'zh-CN': '取消任务', 'zh-TW': '取消任務', en: 'Cancel' },
+    'reqTable.evalBatchCanceled': { 'zh-CN': '批量评审已取消', 'zh-TW': '批次評審已取消', en: 'Batch evaluation canceled' },
+    'reqTable.evalBatchProgress': { 'zh-CN': '批量评审中：{done}/{total} 完成，{failed} 失败', 'zh-TW': '批次評審中：{done}/{total} 完成，{failed} 失敗', en: 'Batch evaluating: {done}/{total} done, {failed} failed' },
+    'reqTable.evalBatchDone': { 'zh-CN': '批量评审结束：{done}/{total} 完成，{failed} 失败', 'zh-TW': '批次評審結束：{done}/{total} 完成，{failed} 失敗', en: 'Batch finished: {done}/{total} done, {failed} failed' },
+    'reqTable.evalTplNew': { 'zh-CN': '新建模板', 'zh-TW': '新增範本', en: 'New Template' },
+    'reqTable.evalTplKey': { 'zh-CN': '模板 Key', 'zh-TW': '範本 Key', en: 'Template Key' },
+    'reqTable.evalTplName': { 'zh-CN': '模板名称', 'zh-TW': '範本名稱', en: 'Name' },
+    'reqTable.evalTplRubric': { 'zh-CN': '绑定评分标准', 'zh-TW': '綁定評分標準', en: 'Rubric' },
+    'reqTable.evalTplSystem': { 'zh-CN': 'System Prompt', 'zh-TW': 'System Prompt', en: 'System Prompt' },
+    'reqTable.evalTplPrompt': { 'zh-CN': 'User Prompt 模板', 'zh-TW': 'User Prompt 範本', en: 'User Prompt Template' },
+    'reqTable.evalTplSave': { 'zh-CN': '保存模板', 'zh-TW': '儲存範本', en: 'Save Template' },
+    'reqTable.evalTplDelete': { 'zh-CN': '删除模板', 'zh-TW': '刪除範本', en: 'Delete Template' },
+    'reqTable.evalTplSaved': { 'zh-CN': '评审模板已保存', 'zh-TW': '評審範本已儲存', en: 'Template saved' },
+    'reqTable.evalTplDeleted': { 'zh-CN': '评审模板已删除', 'zh-TW': '評審範本已刪除', en: 'Template deleted' },
+    'reqTable.evalClose': { 'zh-CN': '关闭', 'zh-TW': '關閉', en: 'Close' },
     'turnHover.reqId': { 'zh-CN': '请求 ID', 'zh-TW': '請求 ID', en: 'Request ID' },
     'turnHover.cacheRead': { 'zh-CN': '缓存读取', 'zh-TW': '快取讀取', en: 'Cache read' },
     'common.unknownError': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
@@ -1593,6 +1626,183 @@
       justify-content: flex-end;
       gap: 6px;
     }
+    .rt-ann-btn[hidden] {
+      display: none;
+    }
+    .rt-table td[data-col="model"] .rt-cell-main {
+      flex-wrap: wrap;
+      row-gap: 3px;
+    }
+    .rt-judge-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 1.4;
+      font-weight: 500;
+      border: 1px solid color-mix(in srgb, var(--rt-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--rt-accent) 12%, transparent);
+      color: var(--rt-accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rt-judge-badge.is-pos {
+      color: var(--rt-green);
+      border-color: color-mix(in srgb, var(--rt-green) 40%, transparent);
+      background: color-mix(in srgb, var(--rt-green) 10%, transparent);
+    }
+    .rt-judge-badge.is-neg {
+      color: var(--rt-red);
+      border-color: color-mix(in srgb, var(--rt-red) 40%, transparent);
+      background: color-mix(in srgb, var(--rt-red) 10%, transparent);
+    }
+    .rt-eval-section {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--rt-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rt-eval-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rt-eval-select {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-size: 11px;
+      max-width: 220px;
+    }
+    .rt-eval-results {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rt-eval-result-card {
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .rt-eval-result-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-weight: 500;
+    }
+    .rt-eval-result-note {
+      color: var(--rt-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .rt-eval-progress {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--rt-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--rt-accent) 10%, var(--rt-surface));
+      font-size: 11.5px;
+      color: var(--rt-fg);
+    }
+    .rt-eval-progress[hidden] {
+      display: none;
+    }
+    .rt-eval-progress-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--rt-border);
+      overflow: hidden;
+      min-width: 80px;
+    }
+    .rt-eval-progress-fill {
+      height: 100%;
+      background: var(--rt-accent);
+      transition: width 160ms ease;
+    }
+    .rt-eval-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .rt-eval-modal-backdrop[hidden] {
+      display: none;
+    }
+    .rt-eval-modal {
+      width: min(640px, 100%);
+      max-height: 85vh;
+      overflow-y: auto;
+      border-radius: 10px;
+      border: 1px solid var(--rt-border-strong, var(--rt-border));
+      background: var(--rt-toast-bg);
+      color: var(--rt-fg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .rt-eval-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rt-eval-modal-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .rt-eval-tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--rt-border);
+      padding-bottom: 8px;
+    }
+    .rt-eval-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+    }
+    .rt-eval-field label {
+      color: var(--rt-sub);
+    }
+    .rt-eval-field input,
+    .rt-eval-field select,
+    .rt-eval-field textarea {
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--rt-border);
+      background: var(--rt-surface-expanded);
+      color: var(--rt-fg);
+      font-family: inherit;
+      font-size: 11.5px;
+    }
+    .rt-eval-field textarea {
+      min-height: 64px;
+      resize: vertical;
+    }
   `;
 
   const DEFAULT_RUBRIC_LABELS = Object.freeze([
@@ -1653,6 +1863,77 @@
     return parts.join(' ');
   }
 
+  function splitAnnotationSummaryBySource(sum) {
+    if (!sum || typeof sum !== 'object') {
+      return { humanSummary: null, judgeAnnotations: [] };
+    }
+    const list = Array.isArray(sum.annotations) ? sum.annotations.filter(Boolean) : [];
+    if (list.length === 0) {
+      return { humanSummary: sum, judgeAnnotations: [] };
+    }
+    const judgeAnnotations = list.filter((a) => String(a?.source || '').toLowerCase() === 'llm_judge');
+    const humanAnnotations = list.filter((a) => String(a?.source || '').toLowerCase() !== 'llm_judge');
+    if (judgeAnnotations.length === 0) {
+      return { humanSummary: sum, judgeAnnotations: [] };
+    }
+    if (humanAnnotations.length === 0) {
+      return { humanSummary: null, judgeAnnotations };
+    }
+    let booleanValue = null;
+    let numericValue = null;
+    let note = '';
+    const labels = [];
+    const seen = new Set();
+    for (const ann of humanAnnotations) {
+      if (booleanValue === null && typeof ann.booleanValue === 'boolean') booleanValue = ann.booleanValue;
+      if (numericValue === null && typeof ann.numericValue === 'number' && Number.isFinite(ann.numericValue)) {
+        numericValue = ann.numericValue;
+      }
+      if (!note && ann.note) note = ann.note;
+      for (const lbl of ann.labels || []) {
+        const k = String(lbl).toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          labels.push(lbl);
+        }
+      }
+    }
+    const humanSummary = {
+      count: humanAnnotations.length,
+      booleanValue,
+      numericValue,
+      labels,
+      note,
+      annotations: humanAnnotations
+    };
+    humanSummary.sentiment = classifyAnnSummarySentiment(humanSummary);
+    return { humanSummary, judgeAnnotations };
+  }
+
+  function buildJudgeBadgeInfo(judgeAnnotations, rtT) {
+    if (!Array.isArray(judgeAnnotations) || judgeAnnotations.length === 0) return null;
+    const primary = judgeAnnotations[0];
+    const parts = [rtT('reqTable.evalJudgeBadgePrefix')];
+    if (primary.booleanValue === true) parts.push('👍');
+    else if (primary.booleanValue === false) parts.push('👎');
+    if (typeof primary.numericValue === 'number' && Number.isFinite(primary.numericValue)) {
+      const is1to5 = primary.numericValue >= 1 && primary.numericValue <= 5 && Number.isInteger(primary.numericValue);
+      parts.push(is1to5 ? `★${primary.numericValue}/5` : `★${primary.numericValue}`);
+    }
+    if (Array.isArray(primary.labels) && primary.labels.length > 0) {
+      parts.push(primary.labels[0]);
+    }
+    if (judgeAnnotations.length > 1) {
+      parts.push(`+${judgeAnnotations.length - 1}`);
+    }
+    const sentiment = classifyAnnSummarySentiment(primary);
+    return {
+      text: parts.join(' '),
+      sentiment,
+      title: String(primary.note || primary.scoreName || '')
+    };
+  }
+
   function createRequestsTable(container, options = {}) {
     if (!container) return null;
     const doc = options.document || container.ownerDocument || (typeof document !== 'undefined' ? document : null);
@@ -1711,6 +1992,17 @@
     const annotationByUnboundStepKey = new Map();
     let annotationVersion = 0;
     let rubricLabels = DEFAULT_RUBRIC_LABELS.slice();
+    let evaluatorTemplates = [];
+    let evaluatorModels = [];
+    let evaluatorRubrics = [{ configKey: 'user_feedback', name: 'User Feedback' }];
+    let evaluatorMetaLoaded = false;
+    let activeEvalRun = null;
+    let evalPollTimer = null;
+    let evalModalOpen = false;
+    let evalModalTab = 'batch';
+    let evalSelectedTemplateKey = 'builtin_correctness';
+    let evalSelectedModelSlug = '';
+    let evalBatchPreviewCount = null;
 
     const debounceMs = Number.isFinite(Number(options.debounceMs)) && Number(options.debounceMs) >= 0
       ? Number(options.debounceMs)
@@ -2232,11 +2524,455 @@
     actionsEl.appendChild(sortSlot);
     actionsEl.appendChild(syncPriceBtn);
     actionsEl.appendChild(exportWrap);
+
+    const evalToolbarBtn = doc.createElement('button');
+    evalToolbarBtn.type = 'button';
+    evalToolbarBtn.className = 'rt-btn';
+    evalToolbarBtn.setAttribute('data-rt-action', 'open-evaluator');
+    evalToolbarBtn.textContent = rtT('reqTable.evalToolbarBtn');
+    actionsEl.appendChild(evalToolbarBtn);
+
     actionsEl.appendChild(refreshBtn);
 
     toolbarEl.appendChild(summaryEl);
     toolbarEl.appendChild(actionsEl);
     rootEl.appendChild(toolbarEl);
+
+    const evalProgressEl = doc.createElement('div');
+    evalProgressEl.className = 'rt-eval-progress';
+    evalProgressEl.setAttribute('data-rt-eval-progress', 'true');
+    evalProgressEl.hidden = true;
+    const evalProgressText = doc.createElement('span');
+    evalProgressText.setAttribute('data-rt-eval-progress-text', 'true');
+    const evalProgressBar = doc.createElement('div');
+    evalProgressBar.className = 'rt-eval-progress-bar';
+    const evalProgressFill = doc.createElement('div');
+    evalProgressFill.className = 'rt-eval-progress-fill';
+    evalProgressBar.appendChild(evalProgressFill);
+    const evalCancelBtn = doc.createElement('button');
+    evalCancelBtn.type = 'button';
+    evalCancelBtn.className = 'rt-ann-btn is-neg';
+    evalCancelBtn.setAttribute('data-rt-eval-cancel', 'true');
+    evalCancelBtn.textContent = rtT('reqTable.evalBatchCancel');
+    evalProgressEl.appendChild(evalProgressText);
+    evalProgressEl.appendChild(evalProgressBar);
+    evalProgressEl.appendChild(evalCancelBtn);
+    rootEl.appendChild(evalProgressEl);
+
+    const evalModalBackdrop = doc.createElement('div');
+    evalModalBackdrop.className = 'rt-eval-modal-backdrop';
+    evalModalBackdrop.setAttribute('data-rt-eval-modal', 'true');
+    evalModalBackdrop.hidden = true;
+    const evalModalBox = doc.createElement('div');
+    evalModalBox.className = 'rt-eval-modal';
+    evalModalBox.addEventListener('click', (ev) => ev.stopPropagation());
+    evalModalBackdrop.appendChild(evalModalBox);
+    rootEl.appendChild(evalModalBackdrop);
+
+    function stopEvalRunPolling() {
+      if (evalPollTimer) {
+        clearInterval(evalPollTimer);
+        evalPollTimer = null;
+      }
+    }
+
+    function renderEvalProgressBar() {
+      if (!activeEvalRun) {
+        evalProgressEl.hidden = true;
+        return;
+      }
+      const total = Math.max(0, Number(activeEvalRun.totalCount) || 0);
+      const done = Math.max(0, Number(activeEvalRun.completedCount) || 0);
+      const failed = Math.max(0, Number(activeEvalRun.failedCount) || 0);
+      const processed = done + failed;
+      const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
+      const isRunning = activeEvalRun.status === 'running' || activeEvalRun.status === 'pending';
+      evalProgressEl.hidden = false;
+      evalProgressFill.style.width = `${pct}%`;
+      evalProgressText.textContent = isRunning
+        ? rtT('reqTable.evalBatchProgress', { done, total, failed })
+        : rtT('reqTable.evalBatchDone', { done, total, failed });
+      evalCancelBtn.hidden = !isRunning;
+      evalCancelBtn.textContent = rtT('reqTable.evalBatchCancel');
+    }
+
+    async function loadEvaluatorMetadata(force = false) {
+      if (evaluatorMetaLoaded && !force) return;
+      const api = options.annotationsApi;
+      if (!api) return;
+      try {
+        const [tplRes, modelRes, cfgRes] = await Promise.all([
+          typeof api.listTemplates === 'function' ? api.listTemplates() : null,
+          typeof api.listEvaluatorModels === 'function' ? api.listEvaluatorModels() : null,
+          typeof api.listConfigs === 'function' ? api.listConfigs() : null
+        ]);
+        if (state.disposed) return;
+        if (tplRes?.ok && Array.isArray(tplRes.templates) && tplRes.templates.length > 0) {
+          evaluatorTemplates = tplRes.templates.slice();
+          if (!evaluatorTemplates.some((t) => t.templateKey === evalSelectedTemplateKey)) {
+            evalSelectedTemplateKey = evaluatorTemplates[0].templateKey;
+          }
+        }
+        if (modelRes?.ok && Array.isArray(modelRes.models)) {
+          evaluatorModels = modelRes.models.slice();
+        }
+        if (cfgRes?.ok && Array.isArray(cfgRes.configs) && cfgRes.configs.length > 0) {
+          evaluatorRubrics = cfgRes.configs.slice();
+        }
+        evaluatorMetaLoaded = true;
+      } catch { }
+    }
+
+    async function pollActiveEvalRunOnce() {
+      if (state.disposed || !activeEvalRun?.runId) {
+        stopEvalRunPolling();
+        return;
+      }
+      if (doc && doc.hidden) return;
+      const api = options.annotationsApi;
+      if (!api || typeof api.getEvaluationRun !== 'function') {
+        stopEvalRunPolling();
+        return;
+      }
+      try {
+        const res = await api.getEvaluationRun(activeEvalRun.runId);
+        if (state.disposed) return;
+        if (res?.ok && res.run) {
+          activeEvalRun = res.run;
+          renderEvalProgressBar();
+          if (res.run.status !== 'running' && res.run.status !== 'pending') {
+            stopEvalRunPolling();
+            if (typeof api.list === 'function') {
+              void loadAnnotationsFromBackend();
+            }
+          }
+        }
+      } catch { }
+    }
+
+    function startEvalRunPolling(runObj) {
+      activeEvalRun = runObj;
+      renderEvalProgressBar();
+      stopEvalRunPolling();
+      if (!runObj || (runObj.status !== 'running' && runObj.status !== 'pending')) {
+        return;
+      }
+      evalPollTimer = setInterval(() => {
+        void pollActiveEvalRunOnce();
+      }, 1000);
+      if (evalPollTimer && typeof evalPollTimer.unref === 'function') {
+        evalPollTimer.unref();
+      }
+    }
+
+    evalCancelBtn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (!activeEvalRun?.runId) return;
+      const api = options.annotationsApi;
+      if (!api || typeof api.cancelEvaluationRun !== 'function') return;
+      try {
+        const res = await api.cancelEvaluationRun(activeEvalRun.runId);
+        if (res?.ok && res.run) {
+          activeEvalRun = res.run;
+          stopEvalRunPolling();
+          renderEvalProgressBar();
+          showToast('ok', rtT('reqTable.evalBatchCanceled'));
+        }
+      } catch { }
+    });
+
+    function closeEvalModal() {
+      evalModalOpen = false;
+      evalModalBackdrop.hidden = true;
+    }
+    evalModalBackdrop.addEventListener('click', closeEvalModal);
+
+    async function refreshBatchPreviewCount() {
+      const api = options.annotationsApi;
+      const filterPayload = getEffectiveFilterPayload();
+      if (api && typeof api.previewBatchEvaluation === 'function') {
+        try {
+          const res = await api.previewBatchEvaluation({ filter: filterPayload });
+          if (res?.ok && Number.isFinite(Number(res.estimatedCount))) {
+            evalBatchPreviewCount = Number(res.estimatedCount);
+            return;
+          }
+        } catch { }
+      }
+      evalBatchPreviewCount = remoteState.active ? remoteState.totalCount : latestTotalMatchCount;
+    }
+
+    function renderEvalModal() {
+      evalModalBox.textContent = '';
+      const head = doc.createElement('div');
+      head.className = 'rt-eval-modal-head';
+      const title = doc.createElement('div');
+      title.className = 'rt-eval-modal-title';
+      title.textContent = rtT('reqTable.evalModalTitle');
+      const closeBtn = doc.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'rt-ann-btn';
+      closeBtn.setAttribute('data-rt-eval-modal-close', 'true');
+      closeBtn.textContent = rtT('reqTable.evalClose');
+      closeBtn.addEventListener('click', closeEvalModal);
+      head.appendChild(title);
+      head.appendChild(closeBtn);
+      evalModalBox.appendChild(head);
+
+      const tabs = doc.createElement('div');
+      tabs.className = 'rt-eval-tabs';
+      const batchTabBtn = doc.createElement('button');
+      batchTabBtn.type = 'button';
+      batchTabBtn.className = `rt-ann-btn${evalModalTab === 'batch' ? ' is-active' : ''}`;
+      batchTabBtn.setAttribute('data-rt-eval-tab', 'batch');
+      batchTabBtn.textContent = rtT('reqTable.evalTabBatch');
+      batchTabBtn.addEventListener('click', async () => {
+        evalModalTab = 'batch';
+        await refreshBatchPreviewCount();
+        renderEvalModal();
+      });
+      const tplTabBtn = doc.createElement('button');
+      tplTabBtn.type = 'button';
+      tplTabBtn.className = `rt-ann-btn${evalModalTab === 'templates' ? ' is-active' : ''}`;
+      tplTabBtn.setAttribute('data-rt-eval-tab', 'templates');
+      tplTabBtn.textContent = rtT('reqTable.evalTabTemplates');
+      tplTabBtn.addEventListener('click', () => {
+        evalModalTab = 'templates';
+        renderEvalModal();
+      });
+      tabs.appendChild(batchTabBtn);
+      tabs.appendChild(tplTabBtn);
+      evalModalBox.appendChild(tabs);
+
+      const templates = evaluatorTemplates.length > 0
+        ? evaluatorTemplates
+        : [{ templateKey: 'builtin_correctness', name: 'Correctness', configKey: 'user_feedback', userPromptTemplate: '{{input}}\n{{output}}', systemPrompt: '', isBuiltin: true }];
+
+      if (evalModalTab === 'batch') {
+        const tplField = doc.createElement('div');
+        tplField.className = 'rt-eval-field';
+        const tplLbl = doc.createElement('label');
+        tplLbl.textContent = rtT('reqTable.evalTemplateLbl');
+        const tplSel = doc.createElement('select');
+        tplSel.setAttribute('data-rt-eval-batch-template', 'true');
+        for (const t of templates) {
+          const opt = doc.createElement('option');
+          opt.value = t.templateKey;
+          opt.textContent = t.name || t.templateKey;
+          if (t.templateKey === evalSelectedTemplateKey) opt.selected = true;
+          tplSel.appendChild(opt);
+        }
+        tplSel.value = evalSelectedTemplateKey;
+        tplSel.addEventListener('change', () => { evalSelectedTemplateKey = tplSel.value; });
+        tplField.appendChild(tplLbl);
+        tplField.appendChild(tplSel);
+        evalModalBox.appendChild(tplField);
+
+        const modelField = doc.createElement('div');
+        modelField.className = 'rt-eval-field';
+        const modelLbl = doc.createElement('label');
+        modelLbl.textContent = rtT('reqTable.evalModelLbl');
+        const modelSel = doc.createElement('select');
+        modelSel.setAttribute('data-rt-eval-batch-model', 'true');
+        const defOpt = doc.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = rtT('reqTable.evalModelDefault');
+        modelSel.appendChild(defOpt);
+        for (const m of evaluatorModels) {
+          const opt = doc.createElement('option');
+          opt.value = m.slug || m.id;
+          opt.textContent = m.label ? `${m.label} (${m.providerName || m.slug})` : (m.slug || m.id);
+          if (opt.value === evalSelectedModelSlug) opt.selected = true;
+          modelSel.appendChild(opt);
+        }
+        modelSel.value = evalSelectedModelSlug;
+        modelSel.addEventListener('change', () => { evalSelectedModelSlug = modelSel.value; });
+        modelField.appendChild(modelLbl);
+        modelField.appendChild(modelSel);
+        evalModalBox.appendChild(modelField);
+
+        const previewEl = doc.createElement('div');
+        previewEl.setAttribute('data-rt-eval-batch-preview', 'true');
+        previewEl.textContent = rtT('reqTable.evalBatchPreview', { n: evalBatchPreviewCount ?? latestTotalMatchCount });
+        evalModalBox.appendChild(previewEl);
+
+        const foot = doc.createElement('div');
+        foot.className = 'rt-ann-actions';
+        const startBtn = doc.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'rt-ann-btn is-active';
+        startBtn.setAttribute('data-rt-eval-batch-start', 'true');
+        startBtn.textContent = rtT('reqTable.evalBatchStart');
+        startBtn.addEventListener('click', async () => {
+          const api = options.annotationsApi;
+          if (!api || typeof api.startBatchEvaluation !== 'function') return;
+          startBtn.disabled = true;
+          try {
+            const res = await api.startBatchEvaluation({
+              templateKey: evalSelectedTemplateKey,
+              modelSlug: evalSelectedModelSlug,
+              filter: getEffectiveFilterPayload()
+            });
+            if (res?.ok && res.run) {
+              closeEvalModal();
+              startEvalRunPolling(res.run);
+              showToast('ok', rtT('reqTable.evalBatchStarted', { n: res.run.totalCount || 0 }));
+            } else {
+              showToast('err', rtT('reqTable.evalFail', { err: res?.message || res?.error || rtT('common.unknownError') }));
+            }
+          } catch (err) {
+            showToast('err', rtT('reqTable.evalFail', { err: err?.message || rtT('common.unknownError') }));
+          } finally {
+            startBtn.disabled = false;
+          }
+        });
+        foot.appendChild(startBtn);
+        evalModalBox.appendChild(foot);
+        return;
+      }
+
+      // Template editor tab
+      const currentTpl = templates.find((t) => t.templateKey === evalSelectedTemplateKey) || templates[0];
+      const pickerRow = doc.createElement('div');
+      pickerRow.className = 'rt-eval-controls';
+      const pickSel = doc.createElement('select');
+      pickSel.className = 'rt-eval-select';
+      pickSel.setAttribute('data-rt-eval-tpl-select', 'true');
+      for (const t of templates) {
+        const opt = doc.createElement('option');
+        opt.value = t.templateKey;
+        opt.textContent = t.name || t.templateKey;
+        if (t.templateKey === currentTpl.templateKey) opt.selected = true;
+        pickSel.appendChild(opt);
+      }
+      pickSel.value = currentTpl.templateKey;
+      const newTplBtn = doc.createElement('button');
+      newTplBtn.type = 'button';
+      newTplBtn.className = 'rt-ann-btn';
+      newTplBtn.setAttribute('data-rt-eval-tpl-new', 'true');
+      newTplBtn.textContent = rtT('reqTable.evalTplNew');
+      pickerRow.appendChild(pickSel);
+      pickerRow.appendChild(newTplBtn);
+      evalModalBox.appendChild(pickerRow);
+
+      const mkField = (lblKey, tag, attrs, val) => {
+        const wrap = doc.createElement('div');
+        wrap.className = 'rt-eval-field';
+        const l = doc.createElement('label');
+        l.textContent = rtT(lblKey);
+        const inp = doc.createElement(tag);
+        for (const [ak, av] of Object.entries(attrs || {})) inp.setAttribute(ak, av);
+        if (val !== undefined) inp.value = String(val || '');
+        wrap.appendChild(l);
+        wrap.appendChild(inp);
+        evalModalBox.appendChild(wrap);
+        return inp;
+      };
+
+      const keyInp = mkField('reqTable.evalTplKey', 'input', { type: 'text', 'data-rt-eval-tpl-key': 'true' }, currentTpl.templateKey);
+      const nameInp = mkField('reqTable.evalTplName', 'input', { type: 'text', 'data-rt-eval-tpl-name': 'true' }, currentTpl.name);
+
+      const rubricSel = mkField('reqTable.evalTplRubric', 'select', { 'data-rt-eval-tpl-rubric': 'true' });
+      for (const rc of evaluatorRubrics) {
+        const opt = doc.createElement('option');
+        opt.value = rc.configKey;
+        opt.textContent = rc.name || rc.configKey;
+        if (rc.configKey === currentTpl.configKey) opt.selected = true;
+        rubricSel.appendChild(opt);
+      }
+      rubricSel.value = currentTpl.configKey || 'user_feedback';
+
+      const tplModelSel = mkField('reqTable.evalModelLbl', 'select', { 'data-rt-eval-tpl-model': 'true' });
+      const defModelOpt = doc.createElement('option');
+      defModelOpt.value = '';
+      defModelOpt.textContent = rtT('reqTable.evalModelDefault');
+      tplModelSel.appendChild(defModelOpt);
+      for (const m of evaluatorModels) {
+        const opt = doc.createElement('option');
+        opt.value = m.slug || m.id;
+        opt.textContent = m.label || m.slug || m.id;
+        if (opt.value === currentTpl.modelSlug) opt.selected = true;
+        tplModelSel.appendChild(opt);
+      }
+      tplModelSel.value = currentTpl.modelSlug || '';
+
+      const sysInp = mkField('reqTable.evalTplSystem', 'textarea', { 'data-rt-eval-tpl-system': 'true' }, currentTpl.systemPrompt);
+      const userInp = mkField('reqTable.evalTplPrompt', 'textarea', { 'data-rt-eval-tpl-prompt': 'true' }, currentTpl.userPromptTemplate);
+
+      pickSel.addEventListener('change', () => {
+        evalSelectedTemplateKey = pickSel.value;
+        renderEvalModal();
+      });
+      newTplBtn.addEventListener('click', () => {
+        keyInp.value = `custom_judge_${Date.now().toString(36)}`;
+        nameInp.value = '';
+        rubricSel.value = 'user_feedback';
+        tplModelSel.value = '';
+        sysInp.value = '';
+        userInp.value = 'Evaluate the response:\n{{input}}\n{{output}}\nReturn JSON {"booleanValue":true,"numericValue":5,"labels":[],"reasoning":""}.';
+      });
+
+      const foot = doc.createElement('div');
+      foot.className = 'rt-ann-actions';
+      if (!currentTpl.isBuiltin) {
+        const delTplBtn = doc.createElement('button');
+        delTplBtn.type = 'button';
+        delTplBtn.className = 'rt-ann-btn is-neg';
+        delTplBtn.setAttribute('data-rt-eval-tpl-delete', 'true');
+        delTplBtn.textContent = rtT('reqTable.evalTplDelete');
+        delTplBtn.addEventListener('click', async () => {
+          const api = options.annotationsApi;
+          if (!api || typeof api.deleteTemplate !== 'function') return;
+          const res = await api.deleteTemplate(currentTpl.templateKey);
+          if (res?.ok) {
+            await loadEvaluatorMetadata(true);
+            showToast('ok', rtT('reqTable.evalTplDeleted'));
+            renderEvalModal();
+          } else {
+            showToast('err', rtT('reqTable.evalFail', { err: res?.error || rtT('common.unknownError') }));
+          }
+        });
+        foot.appendChild(delTplBtn);
+      }
+      const saveTplBtn = doc.createElement('button');
+      saveTplBtn.type = 'button';
+      saveTplBtn.className = 'rt-ann-btn is-active';
+      saveTplBtn.setAttribute('data-rt-eval-tpl-save', 'true');
+      saveTplBtn.textContent = rtT('reqTable.evalTplSave');
+      saveTplBtn.addEventListener('click', async () => {
+        const api = options.annotationsApi;
+        if (!api || typeof api.upsertTemplate !== 'function') return;
+        const res = await api.upsertTemplate({
+          templateKey: keyInp.value,
+          name: nameInp.value,
+          configKey: rubricSel.value,
+          modelSlug: tplModelSel.value,
+          systemPrompt: sysInp.value,
+          userPromptTemplate: userInp.value
+        });
+        if (res?.ok && res.template) {
+          evalSelectedTemplateKey = res.template.templateKey;
+          await loadEvaluatorMetadata(true);
+          showToast('ok', rtT('reqTable.evalTplSaved'));
+          renderEvalModal();
+        } else {
+          showToast('err', rtT('reqTable.evalFail', { err: res?.error || rtT('common.unknownError') }));
+        }
+      });
+      foot.appendChild(saveTplBtn);
+      evalModalBox.appendChild(foot);
+    }
+
+    evalToolbarBtn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      evalModalOpen = true;
+      evalModalBackdrop.hidden = false;
+      await loadEvaluatorMetadata(true);
+      await refreshBatchPreviewCount();
+      if (!state.disposed && evalModalOpen) {
+        renderEvalModal();
+      }
+    });
 
     const filterBarEl = doc.createElement('div');
     filterBarEl.className = 'rt-filter-bar';
@@ -2393,6 +3129,8 @@
       exportBtnLabel.textContent = state.exportBusy ? rtT('reqTable.exporting') : rtT('reqTable.export');
       exportCsvBtn.textContent = rtT('reqTable.exportCsv');
       exportJsonBtn.textContent = rtT('reqTable.exportJson');
+      evalToolbarBtn.textContent = rtT('reqTable.evalToolbarBtn');
+      renderEvalProgressBar();
       refreshBtn.setAttribute('aria-label', rtT('reqTable.refresh'));
       refreshBtn.title = rtT('reqTable.refresh');
       for (const col of COLUMNS) {
@@ -3432,6 +4170,7 @@
       const targetStepIndex = rec?.stepIndex ?? null;
       const targetStepMapKey = makeAnnStepKey(targetCascadeId, targetStepIndex);
       const currentSummary = getRecordAnnotationSummary(rec);
+      const { humanSummary: currentHumanSummary, judgeAnnotations: currentJudgeAnnotations } = splitAnnotationSummaryBySource(currentSummary);
       let recordHydrated = Boolean(currentSummary)
         || (targetCallKey
           ? hydratedAnnotationCallKeys.has(targetCallKey)
@@ -3444,13 +4183,14 @@
       };
       let detailFetchSeq = 0;
       let detailCommitSeq = 0;
+      const draftSource = currentHumanSummary || (!currentJudgeAnnotations.length ? currentSummary : null);
       const draft = {
-        booleanValue: typeof currentSummary?.booleanValue === 'boolean' ? currentSummary.booleanValue : null,
-        numericValue: typeof currentSummary?.numericValue === 'number' && Number.isFinite(currentSummary.numericValue)
-          ? currentSummary.numericValue
+        booleanValue: typeof draftSource?.booleanValue === 'boolean' ? draftSource.booleanValue : null,
+        numericValue: typeof draftSource?.numericValue === 'number' && Number.isFinite(draftSource.numericValue)
+          ? draftSource.numericValue
           : null,
-        labels: Array.isArray(currentSummary?.labels) ? currentSummary.labels.slice() : [],
-        note: String(currentSummary?.note || '')
+        labels: Array.isArray(draftSource?.labels) ? draftSource.labels.slice() : [],
+        note: String(draftSource?.note || '')
       };
 
       const annHead = doc.createElement('div');
@@ -3601,6 +4341,161 @@
       annActions.appendChild(delBtn);
       annActions.appendChild(saveBtn);
       annPanel.appendChild(annActions);
+
+      const evalSection = doc.createElement('div');
+      evalSection.className = 'rt-eval-section';
+      evalSection.setAttribute('data-rt-eval-section', 'true');
+      const evalTitle = doc.createElement('div');
+      evalTitle.className = 'rt-detail-title';
+      evalTitle.textContent = rtT('reqTable.evalSecTitle');
+      evalSection.appendChild(evalTitle);
+
+      const evalControls = doc.createElement('div');
+      evalControls.className = 'rt-eval-controls';
+      const evalTplSel = doc.createElement('select');
+      evalTplSel.className = 'rt-eval-select';
+      evalTplSel.setAttribute('data-rt-eval-template', 'true');
+      const evalModelSel = doc.createElement('select');
+      evalModelSel.className = 'rt-eval-select';
+      evalModelSel.setAttribute('data-rt-eval-model', 'true');
+      const evalRunBtn = doc.createElement('button');
+      evalRunBtn.type = 'button';
+      evalRunBtn.className = 'rt-ann-btn is-active';
+      evalRunBtn.setAttribute('data-rt-eval-run', 'true');
+      evalRunBtn.textContent = rtT('reqTable.evalRunBtn');
+
+      const syncDetailEvalSelectors = () => {
+        evalTplSel.textContent = '';
+        const list = evaluatorTemplates.length > 0
+          ? evaluatorTemplates
+          : [
+              { templateKey: 'builtin_correctness', name: 'Correctness' },
+              { templateKey: 'builtin_hallucination', name: 'Hallucination Detection' },
+              { templateKey: 'builtin_tool_use', name: 'Tool-Use Accuracy' }
+            ];
+        for (const t of list) {
+          const opt = doc.createElement('option');
+          opt.value = t.templateKey;
+          opt.textContent = t.name || t.templateKey;
+          if (t.templateKey === evalSelectedTemplateKey) opt.selected = true;
+          evalTplSel.appendChild(opt);
+        }
+        evalTplSel.value = evalSelectedTemplateKey;
+
+        evalModelSel.textContent = '';
+        const defOpt = doc.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = rtT('reqTable.evalModelDefault');
+        evalModelSel.appendChild(defOpt);
+        for (const m of evaluatorModels) {
+          const opt = doc.createElement('option');
+          opt.value = m.slug || m.id;
+          opt.textContent = m.label || m.slug || m.id;
+          if (opt.value === evalSelectedModelSlug) opt.selected = true;
+          evalModelSel.appendChild(opt);
+        }
+        evalModelSel.value = evalSelectedModelSlug;
+      };
+      syncDetailEvalSelectors();
+      if (!evaluatorMetaLoaded) {
+        const expectedExpandedKey = getRecordKey(rec);
+        void loadEvaluatorMetadata().then(() => {
+          if (!state.disposed && state.expandedCallId === expectedExpandedKey) syncDetailEvalSelectors();
+        });
+      }
+
+      evalControls.appendChild(evalTplSel);
+      evalControls.appendChild(evalModelSel);
+      evalControls.appendChild(evalRunBtn);
+      evalSection.appendChild(evalControls);
+
+      const evalResultsEl = doc.createElement('div');
+      evalResultsEl.className = 'rt-eval-results';
+      evalResultsEl.setAttribute('data-rt-eval-results', 'true');
+      const renderJudgeResultsList = (judgeList) => {
+        evalResultsEl.textContent = '';
+        if (!Array.isArray(judgeList) || judgeList.length === 0) {
+          const empty = doc.createElement('div');
+          empty.className = 'rt-muted';
+          empty.textContent = rtT('reqTable.evalJudgeEmpty');
+          evalResultsEl.appendChild(empty);
+          return;
+        }
+        for (const ja of judgeList) {
+          const card = doc.createElement('div');
+          card.className = 'rt-eval-result-card';
+          card.setAttribute('data-rt-judge-result', ja.scoreName || ja.configKey || 'judge');
+          const head = doc.createElement('div');
+          head.className = 'rt-eval-result-head';
+          const badge = buildJudgeBadgeInfo([ja], rtT);
+          const pill = doc.createElement('span');
+          pill.className = `rt-judge-badge${badge?.sentiment === 'positive' ? ' is-pos' : (badge?.sentiment === 'negative' ? ' is-neg' : '')}`;
+          pill.textContent = badge ? badge.text : rtT('reqTable.evalJudgeBadgePrefix');
+          const nameSpan = doc.createElement('span');
+          nameSpan.textContent = String(ja.scoreName || ja.configKey || 'llm_judge');
+          head.appendChild(pill);
+          head.appendChild(nameSpan);
+          card.appendChild(head);
+          if (ja.note) {
+            const noteEl = doc.createElement('div');
+            noteEl.className = 'rt-eval-result-note';
+            noteEl.textContent = String(ja.note);
+            card.appendChild(noteEl);
+          }
+          evalResultsEl.appendChild(card);
+        }
+      };
+      renderJudgeResultsList(currentJudgeAnnotations);
+      evalSection.appendChild(evalResultsEl);
+
+      evalRunBtn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const api = options.annotationsApi;
+        if (!api || typeof api.evaluateRequest !== 'function') return;
+        evalRunBtn.disabled = true;
+        evalRunBtn.textContent = rtT('reqTable.evalRunning');
+        try {
+          const res = await api.evaluateRequest({
+            callKey: targetCallKey,
+            cascadeId: targetCascadeId,
+            stepIndex: targetStepIndex,
+            templateKey: evalTplSel.value || evalSelectedTemplateKey,
+            modelSlug: evalModelSel.value || '',
+            request: rec
+          });
+          if (state.disposed) return;
+          if (res?.ok) {
+            const nextSummary = res.summary || null;
+            if (nextSummary) {
+              setLocalAnnotationSummary(targetCallKey, targetCascadeId, targetStepIndex, nextSummary);
+              const splitNext = splitAnnotationSummaryBySource(nextSummary);
+              renderJudgeResultsList(splitNext.judgeAnnotations);
+              broadcastAnnotationsUpdated({
+                sourceId: hostEl,
+                callKey: targetCallKey,
+                cascadeId: targetCascadeId,
+                stepIndex: targetStepIndex,
+                summary: nextSummary
+              });
+            }
+            showToast('ok', rtT('reqTable.evalDone'));
+            render({ force: true, preserveScroll: true });
+          } else {
+            showToast('err', rtT('reqTable.evalFail', { err: res?.message || res?.error || rtT('common.unknownError') }));
+          }
+        } catch (err) {
+          if (!state.disposed) {
+            showToast('err', rtT('reqTable.evalFail', { err: err?.message || rtT('common.unknownError') }));
+          }
+        } finally {
+          if (!state.disposed) {
+            evalRunBtn.disabled = false;
+            evalRunBtn.textContent = rtT('reqTable.evalRunBtn');
+          }
+        }
+      });
+
+      annPanel.appendChild(evalSection);
 
       const syncScoreButtons = () => {
         upBtn.classList.toggle('is-active', draft.booleanValue === true);
@@ -4028,15 +4923,26 @@
         mMain.appendChild(effTag);
       }
       const annSummary = getRecordAnnotationSummary(rec);
-      const annBadgeText = buildAnnBadgeText(annSummary, rtT);
+      const { humanSummary, judgeAnnotations } = splitAnnotationSummaryBySource(annSummary);
+      const annBadgeText = buildAnnBadgeText(humanSummary, rtT);
       if (annBadgeText) {
-        const annSentiment = classifyAnnSummarySentiment(annSummary);
+        const annSentiment = classifyAnnSummarySentiment(humanSummary);
         const annBadge = doc.createElement('span');
         annBadge.className = `rt-ann-badge${annSentiment === 'positive' ? ' is-pos' : (annSentiment === 'negative' ? ' is-neg' : '')}`;
         annBadge.setAttribute('data-rt-ann-badge', 'true');
         annBadge.textContent = annBadgeText;
-        if (annSummary?.note) annBadge.title = annSummary.note;
+        if (humanSummary?.note) annBadge.title = humanSummary.note;
         mMain.appendChild(annBadge);
+      }
+      const judgeBadgeInfo = buildJudgeBadgeInfo(judgeAnnotations, rtT);
+      if (judgeBadgeInfo) {
+        const judgeBadge = doc.createElement('span');
+        judgeBadge.className = `rt-judge-badge${judgeBadgeInfo.sentiment === 'positive' ? ' is-pos' : (judgeBadgeInfo.sentiment === 'negative' ? ' is-neg' : '')}`;
+        judgeBadge.setAttribute('data-rt-judge-badge', 'true');
+        if (!annBadgeText) judgeBadge.setAttribute('data-rt-ann-badge', 'true');
+        judgeBadge.textContent = judgeBadgeInfo.text;
+        if (judgeBadgeInfo.title) judgeBadge.title = judgeBadgeInfo.title;
+        mMain.appendChild(judgeBadge);
       }
       mStack.appendChild(mMain);
       if (modelInfo.requestedDiffText) {
@@ -4947,6 +5853,7 @@
         scrollRafId = null;
       }
       try { resizeObserver?.disconnect?.(); } catch { }
+      stopEvalRunPolling();
       try { doc.removeEventListener?.('keydown', onKeyDown, true); } catch { }
       try { doc.removeEventListener?.('pointerdown', onDocumentPointerDown, true); } catch { }
       try { win?.removeEventListener?.('ag:annotations-updated', onExternalAnnotationsUpdated); } catch { }
