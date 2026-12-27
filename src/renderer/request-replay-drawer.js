@@ -966,14 +966,14 @@
     }
 
     async function reloadModels() {
-      if (state.disposed || !state.open || state.loadingContext) return;
+      if (state.disposed || !state.open || state.loadingContext || state.running) return;
       const seq = openSeq;
       const reloadSeq = ++modelsReloadSeq;
       state.loadingModels = true;
       render();
       try {
         const modelsRes = await fetchModelsResult();
-        if (seq !== openSeq || reloadSeq !== modelsReloadSeq || !state.open || state.disposed) {
+        if (seq !== openSeq || reloadSeq !== modelsReloadSeq || !state.open || state.disposed || state.running) {
           return;
         }
         if (modelsRes.ok) {
@@ -986,9 +986,11 @@
           state.selectedModel = '';
         }
       } finally {
-        if (seq === openSeq && reloadSeq === modelsReloadSeq && state.open && !state.disposed) {
+        if (seq === openSeq && reloadSeq === modelsReloadSeq && !state.disposed) {
           state.loadingModels = false;
-          render();
+          if (state.open && !state.running) {
+            render();
+          }
         }
       }
     }
@@ -1365,9 +1367,71 @@
       frag.appendChild(outBox);
 
       const prevScrollTop = Number.isFinite(body.scrollTop) ? body.scrollTop : 0;
+      const focusSnapshot = captureBodyFocusSnapshot();
       body.replaceChildren(frag);
       body.scrollTop = prevScrollTop;
+      restoreBodyFocusSnapshot(focusSnapshot, prevScrollTop);
       if (state.toolCalls.length > 0) renderOutputOnly();
+    }
+
+    function isInsideBody(el) {
+      if (!el) return false;
+      if (typeof body.contains === 'function') return body.contains(el);
+      let cur = el;
+      while (cur) {
+        if (cur === body) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+
+    function captureBodyFocusSnapshot() {
+      const activeEl = (rootNode && rootNode !== doc && rootNode.activeElement) || doc.activeElement || null;
+      if (!isInsideBody(activeEl) || typeof activeEl.getAttribute !== 'function') return null;
+      let selector = '';
+      if (activeEl.getAttribute('data-ag-replay-system') === 'true') {
+        selector = '[data-ag-replay-system="true"]';
+      } else {
+        const msgIdx = activeEl.getAttribute('data-ag-replay-msg-index');
+        if (msgIdx !== null && msgIdx !== '') {
+          selector = `[data-ag-replay-msg-index="${msgIdx}"]`;
+        } else if (activeEl.getAttribute('data-ag-replay-temperature') === 'true') {
+          selector = '[data-ag-replay-temperature="true"]';
+        }
+      }
+      if (!selector) return null;
+      const hasSelection = typeof activeEl.selectionStart === 'number' && typeof activeEl.selectionEnd === 'number';
+      return {
+        selector,
+        hasSelection,
+        selectionStart: hasSelection ? activeEl.selectionStart : 0,
+        selectionEnd: hasSelection ? activeEl.selectionEnd : 0,
+        selectionDirection: hasSelection && typeof activeEl.selectionDirection === 'string' ? activeEl.selectionDirection : 'none'
+      };
+    }
+
+    function restoreBodyFocusSnapshot(snapshot, scrollTop) {
+      if (!snapshot || typeof body.querySelector !== 'function') return;
+      const nextEl = body.querySelector(snapshot.selector);
+      if (!nextEl || nextEl.disabled) return;
+      if (typeof nextEl.focus === 'function') {
+        try {
+          nextEl.focus({ preventScroll: true });
+        } catch {
+          try {
+            nextEl.focus();
+          } catch {}
+        }
+      }
+      if (snapshot.hasSelection && typeof nextEl.setSelectionRange === 'function') {
+        const maxLen = String(nextEl.value || '').length;
+        const start = Math.max(0, Math.min(snapshot.selectionStart, maxLen));
+        const end = Math.max(start, Math.min(snapshot.selectionEnd, maxLen));
+        try {
+          nextEl.setSelectionRange(start, end, snapshot.selectionDirection);
+        } catch {}
+      }
+      body.scrollTop = scrollTop;
     }
 
     async function abortActiveReplay() {
@@ -1466,16 +1530,15 @@
     }
 
     async function close() {
-      const closeSeq = ++openSeq;
+      openSeq += 1;
       if (!state.open) return;
-      if (state.running || state.activeReplayId) {
-        await abortActiveReplay();
-      }
-      if (closeSeq !== openSeq) return;
       state.open = false;
       state.loadingContext = false;
       state.loadingModels = false;
       backdrop.hidden = true;
+      if (state.running || state.activeReplayId) {
+        await abortActiveReplay();
+      }
     }
 
     alertDismissBtn.addEventListener('click', () => {
@@ -1565,6 +1628,8 @@
       openSeq += 1;
       state.disposed = true;
       state.open = false;
+      state.loadingContext = false;
+      state.loadingModels = false;
       if (state.running || state.activeReplayId) {
         void abortActiveReplay();
       }

@@ -1009,6 +1009,21 @@ function createReplayDrawerHarness(options = {}) {
   vm.runInNewContext(drawerSrc, sandbox);
   const mod = sandbox.AGRequestReplayDrawer;
 
+  const fakeDoc = {
+    activeElement: null,
+    head: null,
+    body: null,
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+    })
+  };
+
   function makeEl(tag) {
     const listeners = new Map();
     const attrs = new Map();
@@ -1021,8 +1036,19 @@ function createReplayDrawerHarness(options = {}) {
       disabled: false,
       hidden: false,
       scrollTop: 0,
+      selectionStart: 0,
+      selectionEnd: 0,
+      selectionDirection: 'none',
       children: [],
       style: {},
+      focus() {
+        fakeDoc.activeElement = el;
+      },
+      setSelectionRange(start, end, dir = 'none') {
+        el.selectionStart = start;
+        el.selectionEnd = end;
+        el.selectionDirection = dir;
+      },
       setAttribute(k, v) {
         attrs.set(k, String(v));
       },
@@ -1043,6 +1069,14 @@ function createReplayDrawerHarness(options = {}) {
         return child;
       },
       replaceChildren(...nodes) {
+        let cur = fakeDoc.activeElement;
+        while (cur) {
+          if (cur === el) {
+            fakeDoc.activeElement = fakeDoc.body;
+            break;
+          }
+          cur = cur.parentNode;
+        }
         el.children = [];
         // Simulate browser resetting scrollTop when children are replaced
         el.scrollTop = 0;
@@ -1097,19 +1131,8 @@ function createReplayDrawerHarness(options = {}) {
     return el;
   }
 
-  const fakeDoc = {
-    head: makeEl('head'),
-    body: makeEl('body'),
-    createElement: (tag) => makeEl(tag),
-    createDocumentFragment: () => ({
-      _isFragment: true,
-      children: [],
-      appendChild(c) {
-        this.children.push(c);
-        return c;
-      }
-    })
-  };
+  fakeDoc.head = makeEl('head');
+  fakeDoc.body = makeEl('body');
 
   let eventHandler = null;
   const drawer = mod.createRequestReplayDrawer({
@@ -1457,6 +1480,193 @@ test('renderer replay drawer mounts persistent top alert banner with dismiss and
 
   execCalls[0].resolve({ ok: false, error: 'Upstream 502 Bad Gateway' });
   await runPromise;
+
+  drawer.dispose();
+});
+
+test('renderer replay drawer close() hides synchronously before slow abort, dispose() resets loading flags, and reloadModels() guards state.running', async () => {
+  let listCount = 0;
+  const listDeferreds = [];
+  const abortDeferreds = [];
+  const execDeferreds = [];
+  const { drawer } = createReplayDrawerHarness({
+    listModels: () => {
+      listCount += 1;
+      const d = deferred();
+      listDeferreds.push(d);
+      return d.promise;
+    },
+    executeReplay: () => {
+      const d = deferred();
+      execDeferreds.push(d);
+      return d.promise;
+    },
+    abortReplay: () => {
+      const d = deferred();
+      abortDeferreds.push(d);
+      return d.promise;
+    }
+  });
+
+  // Open drawer with initial model
+  const openP = drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Sys',
+      messages: [{ role: 'user', text: 'Hello' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: {}
+    }
+  });
+  listDeferreds[0].resolve({
+    ok: true,
+    models: [
+      { slug: 'model-initial', id: 'model-initial', upstreamId: 'model-initial', label: 'Initial' }
+    ]
+  });
+  await openP;
+  assert.equal(drawer.getState().selectedModel, 'model-initial');
+  assert.equal(listCount, 1);
+
+  // Start replay -> reloadModels() must be a no-op while state.running is true
+  const runP = drawer.runReplay();
+  assert.equal(drawer.getState().running, true);
+  await drawer.reloadModels();
+  assert.equal(listCount, 1, 'reloadModels must not invoke listModels while replay is running');
+  assert.equal(drawer.getState().selectedModel, 'model-initial');
+
+  // Double-click close() during slow abort: drawer hides synchronously on first call
+  const closeP1 = drawer.close();
+  assert.equal(drawer.getState().open, false);
+  assert.equal(drawer.getState().loadingContext, false);
+  assert.equal(drawer.getState().loadingModels, false);
+  assert.equal(drawer.elements.backdrop.hidden, true);
+  assert.equal(abortDeferreds.length, 1);
+
+  // Second close() while first abort is still pending is a safe no-op
+  await drawer.close();
+  assert.equal(abortDeferreds.length, 1);
+  assert.equal(drawer.getState().open, false);
+  assert.equal(drawer.elements.backdrop.hidden, true);
+
+  // reloadModels() during slow abort is also rejected because state.open is already false
+  await drawer.reloadModels();
+  assert.equal(listCount, 1);
+
+  abortDeferreds[0].resolve({ ok: true, aborted: true });
+  await closeP1;
+  execDeferreds[0].resolve({ ok: false, cancelled: true });
+  await runP;
+
+  // Test in-flight reloadModels() discarded if replay starts before reload resolves
+  const openP2 = drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Sys',
+      messages: [{ role: 'user', text: 'Second run' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: {}
+    }
+  });
+  listDeferreds[1].resolve({
+    ok: true,
+    models: [
+      { slug: 'model-stable', id: 'model-stable', upstreamId: 'model-stable', label: 'Stable' }
+    ]
+  });
+  await openP2;
+
+  const reloadInFlight = drawer.reloadModels();
+  assert.equal(drawer.getState().loadingModels, true);
+  const runP2 = drawer.runReplay();
+  assert.equal(drawer.getState().running, true);
+
+  listDeferreds[2].resolve({
+    ok: true,
+    models: [
+      { slug: 'model-clobber', id: 'model-clobber', upstreamId: 'model-clobber', label: 'Clobber' }
+    ]
+  });
+  await reloadInFlight;
+  assert.equal(drawer.getState().selectedModel, 'model-stable');
+  assert.equal(drawer.getState().models[0].slug, 'model-stable');
+  assert.equal(drawer.getState().loadingModels, false);
+
+  execDeferreds[1].resolve({ ok: true, text: 'Done' });
+  await runP2;
+
+  // Test dispose() synchronously resets loadingContext and loadingModels
+  const pendingHydrate = deferred();
+  const openP3 = drawer.open({
+    source: 'ledger',
+    hydrate: () => pendingHydrate.promise
+  });
+  assert.equal(drawer.getState().loadingContext, true);
+  drawer.dispose();
+  assert.equal(drawer.getState().disposed, true);
+  assert.equal(drawer.getState().open, false);
+  assert.equal(drawer.getState().loadingContext, false);
+  assert.equal(drawer.getState().loadingModels, false);
+
+  listDeferreds[3].resolve({ ok: true, models: [] });
+  pendingHydrate.resolve(null);
+  await openP3;
+});
+
+test('renderer replay drawer preserves textarea focus and cursor selection across async reloadModels() re-renders', async () => {
+  const listDeferreds = [];
+  const { drawer, fakeDoc } = createReplayDrawerHarness({
+    listModels: () => {
+      const d = deferred();
+      listDeferreds.push(d);
+      return d.promise;
+    }
+  });
+
+  const openP = drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'System prompt',
+      messages: [{ role: 'user', text: 'Drafting prompt text' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: {}
+    }
+  });
+  listDeferreds[0].resolve({ ok: false, models: [], error: 'temporary_error' });
+  await openP;
+
+  const { body } = drawer.elements;
+  body.scrollTop = 180;
+
+  // Trigger async reloadModels(), then focus message textarea and set cursor selection while reload is in flight
+  const reloadP = drawer.reloadModels();
+  const msgTa = body.querySelector('[data-ag-replay-msg-index="0"]');
+  assert.ok(msgTa);
+  msgTa.focus();
+  msgTa.setSelectionRange(4, 11, 'forward');
+  assert.equal(fakeDoc.activeElement, msgTa);
+
+  // Resolve reloadModels() -> triggers full render() with body.replaceChildren(frag)
+  listDeferreds[1].resolve({
+    ok: true,
+    models: [{ slug: 'cv-gpt4o', id: 'gpt-4o', upstreamId: 'gpt-4o', label: 'GPT-4o' }]
+  });
+  await reloadP;
+
+  const nextMsgTa = body.querySelector('[data-ag-replay-msg-index="0"]');
+  assert.ok(nextMsgTa);
+  assert.equal(
+    fakeDoc.activeElement,
+    nextMsgTa,
+    'focus must be restored to the re-rendered textarea'
+  );
+  assert.equal(nextMsgTa.selectionStart, 4);
+  assert.equal(nextMsgTa.selectionEnd, 11);
+  assert.equal(nextMsgTa.selectionDirection, 'forward');
+  assert.equal(body.scrollTop, 180);
 
   drawer.dispose();
 });
