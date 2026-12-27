@@ -54,6 +54,22 @@
       errorEmptyMsg: '请至少输入一条非空消息后再运行重放。',
       errorNoModel: '请选择一个已启用的目标模型。',
       errorUnavailable: '当前宿主环境不支持请求重放。',
+      addVariant: '+ 添加对比变体',
+      removeVariant: '移除',
+      variantLabel: '变体 {label}',
+      runAll: '全部运行',
+      cancelAll: '全部取消',
+      runPane: '运行',
+      customPromptToggle: '独立提示词',
+      sharedPromptTitle: '共享提示词',
+      diffToggle: '文本差异对比',
+      diffLeftLabel: '基线',
+      diffRightLabel: '对比',
+      diffIdentical: '两份输出文本完全一致。',
+      diffEmpty: '尚无可对比的输出内容，请先运行重放或选择其他来源。',
+      baselineResponseOption: '原始响应',
+      statusRunningCount: '{n} 个变体运行中…',
+      maxVariantsHint: '最多同时开启 4 个变体',
       modelsLoadError: '加载外部模型列表失败：{error}',
       retryModels: '重试',
       retryingModels: '正在重试…',
@@ -110,6 +126,22 @@
       errorEmptyMsg: '請至少輸入一條非空訊息後再執行重放。',
       errorNoModel: '請選擇一個已啟用的目標模型。',
       errorUnavailable: '目前宿主環境不支援請求重放。',
+      addVariant: '+ 新增對比變體',
+      removeVariant: '移除',
+      variantLabel: '變體 {label}',
+      runAll: '全部執行',
+      cancelAll: '全部取消',
+      runPane: '執行',
+      customPromptToggle: '獨立提示詞',
+      sharedPromptTitle: '共享提示詞',
+      diffToggle: '文字差異對比',
+      diffLeftLabel: '基線',
+      diffRightLabel: '對比',
+      diffIdentical: '兩份輸出文字完全一致。',
+      diffEmpty: '尚無可對比的輸出內容，請先執行重放或選擇其他來源。',
+      baselineResponseOption: '原始回應',
+      statusRunningCount: '{n} 個變體執行中…',
+      maxVariantsHint: '最多同時開啟 4 個變體',
       modelsLoadError: '載入外部模型列表失敗：{error}',
       retryModels: '重試',
       retryingModels: '正在重試…',
@@ -166,12 +198,97 @@
       errorEmptyMsg: 'Enter at least one non-empty message before running replay.',
       errorNoModel: 'Select an active configured model.',
       errorUnavailable: 'Request replay is unavailable in this host.',
+      addVariant: '+ Add Variant',
+      removeVariant: 'Remove',
+      variantLabel: 'Variant {label}',
+      runAll: 'Run All',
+      cancelAll: 'Cancel All',
+      runPane: 'Run',
+      customPromptToggle: 'Custom Prompt',
+      sharedPromptTitle: 'Shared Prompt',
+      diffToggle: 'Inline Diff',
+      diffLeftLabel: 'Base',
+      diffRightLabel: 'Compare',
+      diffIdentical: 'Outputs are identical.',
+      diffEmpty: 'No output text available to compare yet. Run a variant or choose another source.',
+      baselineResponseOption: 'Original Response',
+      statusRunningCount: '{n} running…',
+      maxVariantsHint: 'Maximum 4 variants',
       modelsLoadError: 'Failed to load external models: {error}',
       retryModels: 'Retry',
       retryingModels: 'Retrying…',
       dismissError: 'Dismiss'
     }
   });
+
+  const MAX_VARIANT_PANES = 4;
+  const VARIANT_LETTERS = ['A', 'B', 'C', 'D'];
+
+  function computeLineDiff(leftText, rightText) {
+    const leftRaw = String(leftText ?? '');
+    const rightRaw = String(rightText ?? '');
+    if (!leftRaw && !rightRaw) return [];
+    const a = leftRaw ? leftRaw.split(/\r?\n/) : [];
+    const b = rightRaw ? rightRaw.split(/\r?\n/) : [];
+    const m = a.length;
+    const n = b.length;
+
+    if (m * n > 160000) {
+      let prefix = 0;
+      while (prefix < m && prefix < n && a[prefix] === b[prefix]) prefix += 1;
+      let suffix = 0;
+      while (
+        suffix < m - prefix &&
+        suffix < n - prefix &&
+        a[m - 1 - suffix] === b[n - 1 - suffix]
+      ) {
+        suffix += 1;
+      }
+      const out = [];
+      for (let i = 0; i < prefix; i += 1) out.push({ type: 'eq', text: a[i] });
+      for (let i = prefix; i < m - suffix; i += 1) out.push({ type: 'del', text: a[i] });
+      for (let j = prefix; j < n - suffix; j += 1) out.push({ type: 'add', text: b[j] });
+      for (let i = m - suffix; i < m; i += 1) out.push({ type: 'eq', text: a[i] });
+      return out;
+    }
+
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i -= 1) {
+      for (let j = n - 1; j >= 0; j -= 1) {
+        if (a[i] === b[j]) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+    }
+
+    const diff = [];
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (a[i] === b[j]) {
+        diff.push({ type: 'eq', text: a[i] });
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        diff.push({ type: 'del', text: a[i] });
+        i += 1;
+      } else {
+        diff.push({ type: 'add', text: b[j] });
+        j += 1;
+      }
+    }
+    while (i < m) {
+      diff.push({ type: 'del', text: a[i] });
+      i += 1;
+    }
+    while (j < n) {
+      diff.push({ type: 'add', text: b[j] });
+      j += 1;
+    }
+    return diff;
+  }
 
   function resolveReplayCopy(lang) {
     const g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null);
@@ -486,6 +603,69 @@
     const metadataOnly = messages.length === 0;
     const finalMessages = metadataOnly ? [{ role: 'user', text: '' }] : messages;
 
+    let baselineResponseText = '';
+    const directRespCandidates = [
+      request?.baselineResponseText,
+      request?.assistantResponse,
+      request?.responseText,
+      request?.response
+    ];
+    for (const cand of directRespCandidates) {
+      if (typeof cand === 'string' && cand.trim()) {
+        baselineResponseText = cand.trim();
+        break;
+      }
+    }
+    if (!baselineResponseText && maxStep !== null) {
+      const rawSteps = Array.isArray(turnState?.steps)
+        ? turnState.steps
+        : (Array.isArray(turnState?.tailSteps) ? turnState.tailSteps : []);
+      const stepOffset = parseNonNegInt(turnState?.stepOffset) ?? 0;
+      for (let i = 0; i < rawSteps.length; i += 1) {
+        const st = rawSteps[i];
+        if (!st || typeof st !== 'object') continue;
+        const idx = parseNonNegInt(st.stepIndex) ?? (stepOffset + i);
+        if (idx === maxStep) {
+          const assistantText =
+            (typeof st.plannerResponse?.response === 'string' ? st.plannerResponse.response : '') ||
+            (typeof st.plannerResponse?.modifiedResponse === 'string' ? st.plannerResponse.modifiedResponse : '') ||
+            (typeof st.plannerResponse?.text === 'string' ? st.plannerResponse.text : '') ||
+            ((st.role === 'assistant' || st.role === 'model') && typeof st.text === 'string' ? st.text : '');
+          if (assistantText && assistantText.trim()) {
+            baselineResponseText = assistantText.trim();
+            break;
+          }
+        }
+      }
+    }
+    if (!baselineResponseText && maxStep !== null && Array.isArray(timeline?.recentConversationTurns)) {
+      for (const tr of timeline.recentConversationTurns) {
+        if (!tr || typeof tr !== 'object') continue;
+        const tStep = parseNonNegInt(tr.stepIndex);
+        const role = (tr.role === 'assistant' || tr.role === 'model') ? 'assistant' : 'user';
+        if (tStep === maxStep && role === 'assistant') {
+          const text = String(tr.text || '').trim();
+          if (text) {
+            baselineResponseText = text;
+            break;
+          }
+        }
+      }
+    }
+    if (!baselineResponseText && maxStep !== null && Array.isArray(timeline?.turns)) {
+      for (const t of timeline.turns) {
+        if (!t || typeof t !== 'object') continue;
+        const tStep = parseNonNegInt(t.stepIndex);
+        if (tStep === maxStep) {
+          const resp = String(t.assistantResponse || t.responsePreview || '').trim();
+          if (resp) {
+            baselineResponseText = resp;
+            break;
+          }
+        }
+      }
+    }
+
     const baseline = normalizeReplayBaseline(request);
 
     return {
@@ -494,6 +674,7 @@
       tools,
       metadataOnly,
       stepIndex: maxStep,
+      baselineResponseText,
       baseline
     };
   }
@@ -525,6 +706,10 @@
   --ag-rp-err-border: rgba(229, 83, 83, 0.44);
   --ag-rp-err-fg: #fca5a5;
   --ag-rp-good: #34d399;
+  --ag-rp-diff-add-bg: rgba(52, 211, 153, 0.14);
+  --ag-rp-diff-add-fg: #6ee7b7;
+  --ag-rp-diff-del-bg: rgba(229, 83, 83, 0.16);
+  --ag-rp-diff-del-fg: #fca5a5;
 }
 .ag-replay-backdrop[data-ag-replay-theme="light"] {
   background: rgba(15, 23, 42, 0.32);
@@ -544,6 +729,10 @@
   --ag-rp-err-border: rgba(220, 38, 38, 0.32);
   --ag-rp-err-fg: #991b1b;
   --ag-rp-good: #059669;
+  --ag-rp-diff-add-bg: rgba(5, 150, 105, 0.12);
+  --ag-rp-diff-add-fg: #065f46;
+  --ag-rp-diff-del-bg: rgba(220, 38, 38, 0.10);
+  --ag-rp-diff-del-fg: #991b1b;
 }
 .ag-replay-backdrop[hidden] { display: none; }
 .ag-replay-panel {
@@ -555,7 +744,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform 160ms ease;
+  transition: width 160ms ease, transform 160ms ease;
+}
+.ag-replay-panel--split {
+  width: min(1360px, 96vw);
 }
 .ag-replay-header {
   display: flex;
@@ -565,6 +757,12 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--ag-rp-border);
   background: var(--ag-rp-surface);
+}
+.ag-replay-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .ag-replay-title-wrap {
   display: flex;
@@ -844,6 +1042,143 @@
   color: var(--ag-rp-good);
   margin-bottom: 4px;
 }
+.ag-replay-compare-scroll {
+  overflow-x: auto;
+}
+.ag-replay-diff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ag-rp-border);
+  font-size: 12px;
+  color: var(--ag-rp-muted);
+}
+.ag-replay-diff-select {
+  width: auto;
+  min-width: 132px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.ag-replay-diff-box {
+  margin-top: 8px;
+  border: 1px solid var(--ag-rp-border);
+  border-radius: 7px;
+  background: var(--ag-rp-bg);
+  max-height: 240px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ag-replay-diff-line {
+  padding: 1px 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ag-replay-diff-add {
+  background: var(--ag-rp-diff-add-bg);
+  color: var(--ag-rp-diff-add-fg);
+}
+.ag-replay-diff-del {
+  background: var(--ag-rp-diff-del-bg);
+  color: var(--ag-rp-diff-del-fg);
+}
+.ag-replay-diff-eq {
+  color: var(--ag-rp-muted);
+}
+.ag-replay-diff-empty {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--ag-rp-muted);
+  font-family: inherit;
+}
+.ag-replay-shared-prompt {
+  border: 1px solid var(--ag-rp-border);
+  border-radius: 10px;
+  background: var(--ag-rp-surface);
+  padding: 10px 12px;
+}
+.ag-replay-shared-prompt > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ag-rp-fg);
+}
+.ag-replay-shared-prompt-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ag-replay-panes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.ag-replay-pane {
+  border: 1px solid var(--ag-rp-border);
+  border-radius: 10px;
+  background: var(--ag-rp-surface);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ag-replay-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ag-rp-border);
+  padding-bottom: 8px;
+}
+.ag-replay-pane-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ag-replay-pane-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ag-rp-fg);
+}
+.ag-replay-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--ag-rp-muted);
+}
+.ag-replay-pane-controls {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.8fr) minmax(96px, 1fr) minmax(72px, 0.7fr);
+  gap: 6px;
+  align-items: end;
+}
+.ag-replay-pane-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ag-rp-border);
+}
+@media (max-width: 900px) {
+  .ag-replay-panes-grid {
+    grid-template-columns: 1fr;
+  }
+  .ag-replay-controls,
+  .ag-replay-pane-controls {
+    grid-template-columns: 1fr;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ag-replay-panel {
     transition: none;
@@ -868,6 +1203,40 @@
       styleHost.appendChild(styleEl);
     }
 
+    let paneSeq = 0;
+
+    function cloneMessages(list) {
+      if (!Array.isArray(list) || !list.length) return [{ role: 'user', text: '' }];
+      return list.map((m) => ({
+        role: m && m.role === 'assistant' ? 'assistant' : 'user',
+        text: String(m?.text ?? '')
+      }));
+    }
+
+    function createVariantPane(init = {}) {
+      paneSeq += 1;
+      return {
+        id: String(init.id || `pane_${paneSeq}`),
+        model: String(init.model || ''),
+        effort: String(init.effort || ''),
+        temperature: init.temperature !== undefined && init.temperature !== null ? String(init.temperature) : '',
+        customPromptEnabled: Boolean(init.customPromptEnabled),
+        customPromptInitialized: Boolean(init.customPromptInitialized ?? init.customPromptEnabled),
+        systemInstruction: String(init.systemInstruction || ''),
+        messages: cloneMessages(init.messages),
+        running: false,
+        cancelling: false,
+        activeReplayId: '',
+        streamText: '',
+        streamReasoning: '',
+        toolCalls: [],
+        metrics: null,
+        redactedTotal: 0,
+        errorText: '',
+        statusText: ''
+      };
+    }
+
     const state = {
       open: false,
       lang: options.lang || 'zh-CN',
@@ -878,26 +1247,77 @@
       metadataOnly: false,
       models: [],
       modelsLoadError: '',
-      selectedModel: '',
-      effort: '',
-      temperature: '',
       redactSecrets: true,
-      redactedTotal: 0,
       systemInstruction: '',
       messages: [{ role: 'user', text: '' }],
       tools: [],
       baseline: {},
-      replayedMetrics: null,
-      running: false,
-      cancelling: false,
-      activeReplayId: '',
-      streamText: '',
-      streamReasoning: '',
-      toolCalls: [],
-      errorText: '',
-      statusText: '',
+      baselineResponseText: '',
+      panes: [createVariantPane()],
+      diffEnabled: false,
+      diffLeftKey: '',
+      diffRightKey: '',
       disposed: false
     };
+
+    function getPaneLabel(idx, copy) {
+      const letter = VARIANT_LETTERS[idx] || String(idx + 1);
+      return formatTemplate(copy.variantLabel, { label: letter });
+    }
+
+    function findPaneById(paneId) {
+      if (!paneId) return state.panes[0] || null;
+      return state.panes.find((p) => p.id === paneId) || null;
+    }
+
+    function findPaneByReplayId(replayId) {
+      if (!replayId) return null;
+      return state.panes.find((p) => p.activeReplayId === replayId) || null;
+    }
+
+    function anyPaneRunning() {
+      return state.panes.some((p) => p.running);
+    }
+
+    function anyPaneCancelling() {
+      return state.panes.some((p) => p.cancelling);
+    }
+
+    function ensureValidDiffKeys() {
+      const validKeys = [];
+      if (state.baselineResponseText) validKeys.push('original');
+      for (const p of state.panes) validKeys.push(`pane:${p.id}`);
+
+      if (!validKeys.includes(state.diffLeftKey)) {
+        if (state.panes.length >= 2) {
+          state.diffLeftKey = `pane:${state.panes[0].id}`;
+        } else if (state.baselineResponseText) {
+          state.diffLeftKey = 'original';
+        } else {
+          state.diffLeftKey = validKeys[0] || '';
+        }
+      }
+      if (!validKeys.includes(state.diffRightKey) || state.diffRightKey === state.diffLeftKey) {
+        if (state.panes.length >= 2) {
+          state.diffRightKey =
+            state.diffLeftKey === `pane:${state.panes[0].id}`
+              ? `pane:${state.panes[1].id}`
+              : `pane:${state.panes[0].id}`;
+        } else {
+          const other = validKeys.find((k) => k !== state.diffLeftKey);
+          state.diffRightKey = other || validKeys[0] || '';
+        }
+      }
+    }
+
+    function resolveDiffSourceText(key) {
+      if (key === 'original') return String(state.baselineResponseText || '');
+      if (typeof key === 'string' && key.startsWith('pane:')) {
+        const pane = findPaneById(key.slice(5));
+        return pane ? String(pane.streamText || '') : '';
+      }
+      return '';
+    }
 
     const backdrop = doc.createElement('div');
     backdrop.className = 'ag-replay-backdrop';
@@ -921,12 +1341,20 @@
     sourceBadge.className = 'ag-replay-badge';
     titleWrap.appendChild(titleEl);
     titleWrap.appendChild(sourceBadge);
+    const headerActions = doc.createElement('div');
+    headerActions.className = 'ag-replay-header-actions';
+    const addVariantBtn = doc.createElement('button');
+    addVariantBtn.type = 'button';
+    addVariantBtn.className = 'ag-replay-btn ag-replay-btn-sm';
+    addVariantBtn.setAttribute('data-ag-replay-add-variant', 'true');
     const closeBtn = doc.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ag-replay-btn ag-replay-btn-sm';
     closeBtn.setAttribute('data-ag-replay-close', 'true');
+    headerActions.appendChild(addVariantBtn);
+    headerActions.appendChild(closeBtn);
     header.appendChild(titleWrap);
-    header.appendChild(closeBtn);
+    header.appendChild(headerActions);
     panel.appendChild(header);
 
     const alertBanner = doc.createElement('div');
@@ -958,11 +1386,13 @@
     cancelBtn.type = 'button';
     cancelBtn.className = 'ag-replay-btn ag-replay-btn-danger';
     cancelBtn.setAttribute('data-ag-replay-cancel', 'true');
+    cancelBtn.setAttribute('data-ag-replay-cancel-all', 'true');
     cancelBtn.hidden = true;
     const runBtn = doc.createElement('button');
     runBtn.type = 'button';
     runBtn.className = 'ag-replay-btn ag-replay-btn-primary';
     runBtn.setAttribute('data-ag-replay-run', 'true');
+    runBtn.setAttribute('data-ag-replay-run-all', 'true');
     footerRight.appendChild(cancelBtn);
     footerRight.appendChild(runBtn);
     footer.appendChild(statusEl);
@@ -971,58 +1401,118 @@
 
     mountRoot.appendChild(backdrop);
 
+    const paneDomMap = new Map();
+    let compareWrapEl = null;
+    let diffOutputWrapEl = null;
+    const diffThrottleMs = Number.isFinite(Number(options.diffThrottleMs)) && Number(options.diffThrottleMs) >= 0
+      ? Number(options.diffThrottleMs)
+      : 120;
+    let diffRenderTimer = null;
+    let diffRenderRafId = null;
+    let diffRenderScheduled = false;
+    let diffLastRenderedAt = 0;
+
+    function cancelScheduledDiffRender() {
+      if (diffRenderTimer !== null) {
+        clearTimeout(diffRenderTimer);
+        diffRenderTimer = null;
+      }
+      if (diffRenderRafId !== null && win && typeof win.cancelAnimationFrame === 'function') {
+        try { win.cancelAnimationFrame(diffRenderRafId); } catch {}
+      }
+      diffRenderRafId = null;
+      diffRenderScheduled = false;
+    }
+
+    function flushScheduledDiffRender() {
+      diffRenderTimer = null;
+      diffRenderRafId = null;
+      diffRenderScheduled = false;
+      if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) return;
+      renderDiffBoxContent(resolveReplayCopy(state.lang));
+    }
+
+    function scheduleDiffRender() {
+      if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) return;
+      if (diffRenderScheduled) return;
+      diffRenderScheduled = true;
+      const elapsed = Date.now() - diffLastRenderedAt;
+      const waitMs = Math.max(0, diffThrottleMs - elapsed);
+      const useRaf = Boolean(win && typeof win.requestAnimationFrame === 'function');
+      if (waitMs === 0 && useRaf) {
+        diffRenderRafId = win.requestAnimationFrame(flushScheduledDiffRender);
+      } else {
+        const delay = waitMs > 0 ? waitMs : (diffThrottleMs > 0 ? 16 : 0);
+        diffRenderTimer = setTimeout(() => {
+          diffRenderTimer = null;
+          if (state.disposed || !state.open || !state.diffEnabled || !diffOutputWrapEl) {
+            diffRenderScheduled = false;
+            return;
+          }
+          if (useRaf) {
+            diffRenderRafId = win.requestAnimationFrame(flushScheduledDiffRender);
+          } else {
+            flushScheduledDiffRender();
+          }
+        }, delay);
+      }
+    }
+
     let unsubscribeReplayEvents = null;
     if (typeof options.onReplayEvent === 'function') {
       unsubscribeReplayEvents = options.onReplayEvent((evt) => {
-        if (state.disposed || !evt || !state.activeReplayId || evt.replayId !== state.activeReplayId) {
+        if (state.disposed || !evt || !evt.replayId) {
           return;
         }
+        const pane = findPaneByReplayId(evt.replayId);
+        if (!pane) return;
+
         if (evt.type === 'start') {
-          state.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? 0);
-          renderOutputOnly();
+          pane.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? 0);
+          renderOutputOnly(pane.id);
         } else if (evt.type === 'delta') {
           if (typeof evt.thought === 'string' && evt.thought) {
-            state.streamReasoning += evt.thought;
+            pane.streamReasoning += evt.thought;
           }
           if (typeof evt.text === 'string' && evt.text) {
-            state.streamText += evt.text;
+            pane.streamText += evt.text;
           }
           if (evt.ttftMs != null) {
-            state.replayedMetrics = {
-              ...(state.replayedMetrics || {}),
+            pane.metrics = {
+              ...(pane.metrics || {}),
               ttftMs: evt.ttftMs
             };
           }
-          renderOutputOnly();
+          renderOutputOnly(pane.id);
         } else if (evt.type === 'tool_call' && evt.toolCall) {
-          state.toolCalls.push(evt.toolCall);
-          renderOutputOnly();
+          pane.toolCalls.push(evt.toolCall);
+          renderOutputOnly(pane.id);
         } else if (evt.type === 'done') {
-          state.running = false;
-          state.cancelling = false;
-          state.activeReplayId = '';
-          if (evt.metrics) state.replayedMetrics = evt.metrics;
-          if (typeof evt.text === 'string' && evt.text && !state.streamText) {
-            state.streamText = evt.text;
+          pane.running = false;
+          pane.cancelling = false;
+          pane.activeReplayId = '';
+          if (evt.metrics) pane.metrics = evt.metrics;
+          if (typeof evt.text === 'string' && evt.text && !pane.streamText) {
+            pane.streamText = evt.text;
           }
-          if (typeof evt.reasoning === 'string' && evt.reasoning && !state.streamReasoning) {
-            state.streamReasoning = evt.reasoning;
+          if (typeof evt.reasoning === 'string' && evt.reasoning && !pane.streamReasoning) {
+            pane.streamReasoning = evt.reasoning;
           }
-          if (Array.isArray(evt.toolCalls) && evt.toolCalls.length && !state.toolCalls.length) {
-            state.toolCalls = evt.toolCalls.slice();
+          if (Array.isArray(evt.toolCalls) && evt.toolCalls.length && !pane.toolCalls.length) {
+            pane.toolCalls = evt.toolCalls.slice();
           }
-          state.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? state.redactedTotal ?? 0);
-          state.statusText = resolveReplayCopy(state.lang).statusCompleted;
+          pane.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? pane.redactedTotal ?? 0);
+          pane.statusText = resolveReplayCopy(state.lang).statusCompleted;
           render();
         } else if (evt.type === 'error') {
-          state.running = false;
-          state.cancelling = false;
-          state.activeReplayId = '';
+          pane.running = false;
+          pane.cancelling = false;
+          pane.activeReplayId = '';
           const copy = resolveReplayCopy(state.lang);
           if (evt.cancelled) {
-            state.statusText = copy.statusCancelled;
+            pane.statusText = copy.statusCancelled;
           } else {
-            state.errorText = String(evt.error || 'Replay failed');
+            pane.errorText = String(evt.error || 'Replay failed');
           }
           render();
         }
@@ -1031,11 +1521,6 @@
 
     let openSeq = 0;
     let modelsReloadSeq = 0;
-    let outputPreEl = null;
-    let reasoningPreEl = null;
-    let reasoningDetailsEl = null;
-    let toolCallsWrapEl = null;
-    let compareWrapEl = null;
 
     function pickSelectedModel(list, baseline, currentSelected = '') {
       if (!Array.isArray(list) || list.length === 0) return '';
@@ -1092,49 +1577,70 @@
 
     function renderAlertBanner(copy) {
       const c = copy || resolveReplayCopy(state.lang);
-      const hasErr = Boolean(state.errorText);
+      const isMulti = state.panes.length > 1;
+      const errText = !isMulti ? String(state.panes[0]?.errorText || '') : '';
+      const hasErr = Boolean(errText);
       alertBanner.hidden = !hasErr;
-      alertTextEl.textContent = hasErr ? state.errorText : '';
+      alertTextEl.textContent = hasErr ? errText : '';
       alertDismissBtn.textContent = c.dismissError;
       alertDismissBtn.setAttribute('aria-label', c.dismissError);
     }
 
     async function reloadModels() {
-      if (state.disposed || !state.open || state.loadingContext || state.running) return;
+      if (state.disposed || !state.open || state.loadingContext || anyPaneRunning()) return;
       const seq = openSeq;
       const reloadSeq = ++modelsReloadSeq;
       state.loadingModels = true;
       render();
       try {
         const modelsRes = await fetchModelsResult();
-        if (seq !== openSeq || reloadSeq !== modelsReloadSeq || !state.open || state.disposed || state.running) {
+        if (seq !== openSeq || reloadSeq !== modelsReloadSeq || !state.open || state.disposed || anyPaneRunning()) {
           return;
         }
         if (modelsRes.ok) {
           state.models = modelsRes.models;
           state.modelsLoadError = '';
-          state.selectedModel = pickSelectedModel(modelsRes.models, state.baseline, state.selectedModel);
+          const usedModels = new Set();
+          state.panes.forEach((pane, idx) => {
+            if (idx === 0) {
+              pane.model = pickSelectedModel(modelsRes.models, state.baseline, pane.model);
+            } else if (!pane.model || !modelsRes.models.some((m) => m && m.slug === pane.model)) {
+              const unused = modelsRes.models.find((m) => m && m.slug && !usedModels.has(m.slug));
+              pane.model = unused ? unused.slug : pickSelectedModel(modelsRes.models, state.baseline, '');
+            }
+            if (pane.model) usedModels.add(pane.model);
+          });
         } else {
           state.models = [];
           state.modelsLoadError = modelsRes.error;
-          state.selectedModel = '';
+          for (const pane of state.panes) {
+            pane.model = '';
+          }
         }
       } finally {
         if (seq === openSeq && reloadSeq === modelsReloadSeq && !state.disposed) {
           state.loadingModels = false;
-          if (state.open && !state.running) {
+          if (state.open && !anyPaneRunning()) {
             render();
           }
         }
       }
     }
-
     function buildCompareTable(copy) {
       const table = doc.createElement('table');
       table.className = 'ag-replay-compare-table';
       const thead = doc.createElement('thead');
       const hr = doc.createElement('tr');
-      for (const h of [copy.colMetric, copy.colOriginal, copy.colReplayed]) {
+      const isMulti = state.panes.length > 1;
+      const headers = [copy.colMetric, copy.colOriginal];
+      if (!isMulti) {
+        headers.push(copy.colReplayed);
+      } else {
+        state.panes.forEach((_p, idx) => {
+          headers.push(getPaneLabel(idx, copy));
+        });
+      }
+      for (const h of headers) {
         const th = doc.createElement('th');
         th.textContent = h;
         hr.appendChild(th);
@@ -1144,32 +1650,131 @@
 
       const tbody = doc.createElement('tbody');
       const b = state.baseline || {};
-      const r = state.replayedMetrics || {};
-      const rows = [
-        [copy.metricModel, b.modelLabel || b.model || '—', r.actualModel || r.modelLabel || '—'],
-        [copy.metricTtft, fmtMs(b.ttftMs), fmtMs(r.ttftMs)],
-        [copy.metricDuration, fmtMs(b.durationMs), fmtMs(r.durationMs)],
-        [copy.metricTokens, fmtTokPair(b.inputTokens, b.outputTokens), fmtTokPair(r.inputTokens, r.outputTokens)],
-        [copy.metricCost, fmtUsd(b.costUsd), fmtUsd(r.costUsd)]
+      const rowDefs = [
+        {
+          label: copy.metricModel,
+          orig: b.modelLabel || b.model || '—',
+          getVal: (pane) => {
+            const m = pane.metrics || {};
+            if (m.actualModel || m.modelLabel) return m.actualModel || m.modelLabel;
+            const found = state.models.find((item) => item.slug === pane.model);
+            return found ? found.label : (pane.model || '—');
+          }
+        },
+        {
+          label: copy.metricTtft,
+          orig: fmtMs(b.ttftMs),
+          getVal: (pane) => fmtMs(pane.metrics?.ttftMs)
+        },
+        {
+          label: copy.metricDuration,
+          orig: fmtMs(b.durationMs),
+          getVal: (pane) => fmtMs(pane.metrics?.durationMs)
+        },
+        {
+          label: copy.metricTokens,
+          orig: fmtTokPair(b.inputTokens, b.outputTokens),
+          getVal: (pane) => fmtTokPair(pane.metrics?.inputTokens, pane.metrics?.outputTokens)
+        },
+        {
+          label: copy.metricCost,
+          orig: fmtUsd(b.costUsd),
+          getVal: (pane) => fmtUsd(pane.metrics?.costUsd)
+        }
       ];
-      for (const [label, origVal, repVal] of rows) {
+
+      for (const row of rowDefs) {
         const tr = doc.createElement('tr');
-        const td1 = doc.createElement('td');
-        td1.textContent = label;
-        const td2 = doc.createElement('td');
-        td2.textContent = origVal;
-        const td3 = doc.createElement('td');
-        td3.textContent = repVal;
-        tr.appendChild(td1);
-        tr.appendChild(td2);
-        tr.appendChild(td3);
+        const tdLabel = doc.createElement('td');
+        tdLabel.textContent = row.label;
+        const tdOrig = doc.createElement('td');
+        tdOrig.textContent = row.orig;
+        tr.appendChild(tdLabel);
+        tr.appendChild(tdOrig);
+        for (const pane of state.panes) {
+          const td = doc.createElement('td');
+          td.textContent = row.getVal(pane);
+          tr.appendChild(td);
+        }
         tbody.appendChild(tr);
       }
       table.appendChild(tbody);
       return table;
     }
 
-    function renderOutputOnly() {
+    function renderDiffBoxContent(copy) {
+      if (!diffOutputWrapEl) return;
+      const prevScrollTop = typeof diffOutputWrapEl.scrollTop === 'number' ? diffOutputWrapEl.scrollTop : null;
+      diffLastRenderedAt = Date.now();
+      diffOutputWrapEl.replaceChildren();
+      diffOutputWrapEl.hidden = !state.diffEnabled;
+      if (!state.diffEnabled) return;
+
+      ensureValidDiffKeys();
+      const leftText = resolveDiffSourceText(state.diffLeftKey);
+      const rightText = resolveDiffSourceText(state.diffRightKey);
+      if (!leftText && !rightText) {
+        const emptyEl = doc.createElement('div');
+        emptyEl.className = 'ag-replay-diff-empty';
+        emptyEl.textContent = copy.diffEmpty;
+        diffOutputWrapEl.appendChild(emptyEl);
+        if (prevScrollTop !== null) diffOutputWrapEl.scrollTop = prevScrollTop;
+        return;
+      }
+      const lines = computeLineDiff(leftText, rightText);
+      const hasChanges = lines.some((ln) => ln.type !== 'eq');
+      if (!hasChanges) {
+        const sameEl = doc.createElement('div');
+        sameEl.className = 'ag-replay-diff-empty';
+        sameEl.textContent = copy.diffIdentical;
+        diffOutputWrapEl.appendChild(sameEl);
+        if (prevScrollTop !== null) diffOutputWrapEl.scrollTop = prevScrollTop;
+        return;
+      }
+      for (const ln of lines) {
+        const row = doc.createElement('div');
+        const prefix = ln.type === 'add' ? '+ ' : (ln.type === 'del' ? '- ' : '  ');
+        row.className =
+          ln.type === 'add'
+            ? 'ag-replay-diff-line ag-replay-diff-add'
+            : (ln.type === 'del' ? 'ag-replay-diff-line ag-replay-diff-del' : 'ag-replay-diff-line ag-replay-diff-eq');
+        row.textContent = `${prefix}${ln.text}`;
+        diffOutputWrapEl.appendChild(row);
+      }
+      if (prevScrollTop !== null) {
+        diffOutputWrapEl.scrollTop = prevScrollTop;
+      }
+    }
+
+    function renderPaneToolCalls(wrapEl, toolCalls, copy) {
+      if (!wrapEl) return;
+      wrapEl.replaceChildren();
+      wrapEl.hidden = toolCalls.length === 0;
+      if (toolCalls.length === 0) return;
+      const ttl = doc.createElement('div');
+      ttl.className = 'ag-replay-sec-title';
+      ttl.textContent = formatTemplate(copy.toolCallsTitle, { n: toolCalls.length });
+      wrapEl.appendChild(ttl);
+      for (const tc of toolCalls) {
+        const card = doc.createElement('div');
+        card.className = 'ag-replay-tool-card';
+        const nm = doc.createElement('div');
+        nm.className = 'ag-replay-tool-name';
+        nm.textContent = String(tc.name || 'tool');
+        const pre = doc.createElement('pre');
+        pre.className = 'ag-replay-pre';
+        try {
+          pre.textContent = JSON.stringify(tc.args || {}, null, 2);
+        } catch {
+          pre.textContent = '{}';
+        }
+        card.appendChild(nm);
+        card.appendChild(pre);
+        wrapEl.appendChild(card);
+      }
+    }
+
+    function renderOutputOnly(paneId) {
       const copy = resolveReplayCopy(state.lang);
       if (compareWrapEl) {
         const oldTable = compareWrapEl.querySelector('table');
@@ -1177,61 +1782,256 @@
         if (oldTable) oldTable.replaceWith(nextTable);
         else compareWrapEl.appendChild(nextTable);
       }
-      if (reasoningDetailsEl && reasoningPreEl) {
-        reasoningDetailsEl.hidden = !state.streamReasoning;
-        reasoningPreEl.textContent = state.streamReasoning;
+      const targetPanes = paneId ? [findPaneById(paneId)].filter(Boolean) : state.panes;
+      for (const pane of targetPanes) {
+        const refs = paneDomMap.get(pane.id);
+        if (!refs) continue;
+        if (refs.reasoningDetailsEl && refs.reasoningPreEl) {
+          refs.reasoningDetailsEl.hidden = !pane.streamReasoning;
+          refs.reasoningPreEl.textContent = pane.streamReasoning;
+        }
+        if (refs.outputPreEl) {
+          refs.outputPreEl.textContent = pane.streamText || (pane.running ? copy.running : copy.outputEmpty);
+        }
+        if (refs.toolCallsWrapEl) {
+          renderPaneToolCalls(refs.toolCallsWrapEl, pane.toolCalls, copy);
+        }
       }
-      if (outputPreEl) {
-        outputPreEl.textContent = state.streamText || (state.running ? copy.running : copy.outputEmpty);
-      }
-      if (toolCallsWrapEl) {
-        toolCallsWrapEl.replaceChildren();
-        toolCallsWrapEl.hidden = state.toolCalls.length === 0;
-        if (state.toolCalls.length > 0) {
-          const ttl = doc.createElement('div');
-          ttl.className = 'ag-replay-sec-title';
-          ttl.textContent = formatTemplate(copy.toolCallsTitle, { n: state.toolCalls.length });
-          toolCallsWrapEl.appendChild(ttl);
-          for (const tc of state.toolCalls) {
-            const card = doc.createElement('div');
-            card.className = 'ag-replay-tool-card';
-            const nm = doc.createElement('div');
-            nm.className = 'ag-replay-tool-name';
-            nm.textContent = String(tc.name || 'tool');
-            const pre = doc.createElement('pre');
-            pre.className = 'ag-replay-pre';
-            try {
-              pre.textContent = JSON.stringify(tc.args || {}, null, 2);
-            } catch {
-              pre.textContent = '{}';
-            }
-            card.appendChild(nm);
-            card.appendChild(pre);
-            toolCallsWrapEl.appendChild(card);
-          }
+      if (state.diffEnabled) {
+        const affectsDiff = !paneId ||
+          state.diffLeftKey === `pane:${paneId}` ||
+          state.diffRightKey === `pane:${paneId}`;
+        if (affectsDiff) {
+          scheduleDiffRender();
         }
       }
     }
 
-    function render() {
-      const copy = resolveReplayCopy(state.lang);
-      backdrop.setAttribute('data-ag-replay-theme', state.theme);
-      titleEl.textContent = copy.title;
-      sourceBadge.textContent = state.source === 'trace' ? copy.sourceTrace : copy.sourceLedger;
-      closeBtn.textContent = copy.close;
+    function buildPromptEditor(targetObj, disabled, copy, isPaneOverride) {
+      const wrap = doc.createElement('div');
+      wrap.className = isPaneOverride ? 'ag-replay-pane-prompt' : 'ag-replay-shared-prompt-body';
 
-      runBtn.textContent = state.running ? copy.running : copy.run;
-      runBtn.disabled = state.running || state.loadingContext || state.models.length === 0;
-      cancelBtn.hidden = !state.running;
-      cancelBtn.disabled = state.cancelling;
-      cancelBtn.textContent = state.cancelling ? copy.cancelling : copy.cancel;
-      statusEl.textContent = state.loadingContext
-        ? copy.loadingContext
-        : (state.statusText || (state.redactedTotal > 0 ? formatTemplate(copy.redactedCount, { n: state.redactedTotal }) : ''));
-      renderAlertBanner(copy);
+      const sysField = doc.createElement('div');
+      sysField.className = 'ag-replay-field';
+      const sysLbl = doc.createElement('label');
+      sysLbl.textContent = copy.systemLabel;
+      const sysTa = doc.createElement('textarea');
+      sysTa.className = 'ag-replay-textarea';
+      if (!isPaneOverride) sysTa.setAttribute('data-ag-replay-system', 'true');
+      else sysTa.setAttribute('data-ag-replay-pane-system', targetObj.id);
+      sysTa.placeholder = copy.systemPlaceholder;
+      sysTa.value = targetObj.systemInstruction;
+      sysTa.disabled = disabled;
+      sysTa.addEventListener('input', () => {
+        targetObj.systemInstruction = sysTa.value;
+      });
+      sysField.appendChild(sysLbl);
+      sysField.appendChild(sysTa);
+      wrap.appendChild(sysField);
 
-      const frag = doc.createDocumentFragment();
+      const msgSec = doc.createElement('div');
+      const msgHeader = doc.createElement('div');
+      msgHeader.className = 'ag-replay-sec-title';
+      const msgTitle = doc.createElement('span');
+      msgTitle.textContent = copy.messagesLabel;
+      const addMsgBtn = doc.createElement('button');
+      addMsgBtn.type = 'button';
+      addMsgBtn.className = 'ag-replay-btn ag-replay-btn-sm';
+      if (!isPaneOverride) addMsgBtn.setAttribute('data-ag-replay-add-msg', 'true');
+      addMsgBtn.textContent = copy.addMessage;
+      addMsgBtn.disabled = disabled;
+      addMsgBtn.addEventListener('click', () => {
+        const lastRole = targetObj.messages.length ? targetObj.messages[targetObj.messages.length - 1].role : 'assistant';
+        targetObj.messages.push({ role: lastRole === 'user' ? 'assistant' : 'user', text: '' });
+        render();
+      });
+      msgHeader.appendChild(msgTitle);
+      msgHeader.appendChild(addMsgBtn);
+      msgSec.appendChild(msgHeader);
 
+      const msgList = doc.createElement('div');
+      msgList.className = 'ag-replay-msg-list';
+      targetObj.messages.forEach((msg, idx) => {
+        const card = doc.createElement('div');
+        card.className = 'ag-replay-msg-card';
+        const head = doc.createElement('div');
+        head.className = 'ag-replay-msg-head';
+
+        const roleSel = doc.createElement('select');
+        roleSel.className = 'ag-replay-select ag-replay-msg-role';
+        roleSel.disabled = disabled;
+        for (const [rVal, rLbl] of [['user', copy.roleUser], ['assistant', copy.roleAssistant]]) {
+          const opt = doc.createElement('option');
+          opt.value = rVal;
+          opt.textContent = rLbl;
+          if (msg.role === rVal) opt.selected = true;
+          roleSel.appendChild(opt);
+        }
+        roleSel.addEventListener('change', () => {
+          targetObj.messages[idx].role = roleSel.value;
+        });
+        head.appendChild(roleSel);
+
+        if (targetObj.messages.length > 1) {
+          const rmBtn = doc.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'ag-replay-btn ag-replay-btn-sm';
+          rmBtn.textContent = copy.removeMessage;
+          rmBtn.disabled = disabled;
+          rmBtn.addEventListener('click', () => {
+            targetObj.messages.splice(idx, 1);
+            render();
+          });
+          head.appendChild(rmBtn);
+        }
+        card.appendChild(head);
+
+        const ta = doc.createElement('textarea');
+        ta.className = 'ag-replay-textarea';
+        if (!isPaneOverride) ta.setAttribute('data-ag-replay-msg-index', String(idx));
+        else ta.setAttribute('data-ag-replay-pane-msg-index', `${targetObj.id}:${idx}`);
+        ta.placeholder = copy.messagePlaceholder;
+        ta.value = msg.text;
+        ta.disabled = disabled;
+        ta.addEventListener('input', () => {
+          targetObj.messages[idx].text = ta.value;
+        });
+        card.appendChild(ta);
+        msgList.appendChild(card);
+      });
+      msgSec.appendChild(msgList);
+      wrap.appendChild(msgSec);
+      return wrap;
+    }
+
+    function buildModelControls(pane, copy, isMulti) {
+      const controls = doc.createElement('div');
+      controls.className = isMulti ? 'ag-replay-pane-controls' : 'ag-replay-controls';
+
+      const modelField = doc.createElement('div');
+      modelField.className = 'ag-replay-field';
+      const modelLbl = doc.createElement('label');
+      modelLbl.textContent = copy.modelLabel;
+      const modelSel = doc.createElement('select');
+      modelSel.className = 'ag-replay-select';
+      modelSel.setAttribute('data-ag-replay-model', isMulti ? pane.id : 'true');
+      modelSel.disabled = pane.running || state.models.length === 0;
+      for (const m of state.models) {
+        const opt = doc.createElement('option');
+        opt.value = m.slug;
+        opt.textContent = m.providerName ? `${m.label} (${m.providerName})` : m.label;
+        if (m.slug === pane.model) opt.selected = true;
+        modelSel.appendChild(opt);
+      }
+      modelSel.addEventListener('change', () => {
+        pane.model = modelSel.value;
+        if (compareWrapEl) {
+          const oldTable = compareWrapEl.querySelector('table');
+          const nextTable = buildCompareTable(resolveReplayCopy(state.lang));
+          if (oldTable) oldTable.replaceWith(nextTable);
+        }
+      });
+      modelField.appendChild(modelLbl);
+      modelField.appendChild(modelSel);
+
+      const effortField = doc.createElement('div');
+      effortField.className = 'ag-replay-field';
+      const effortLbl = doc.createElement('label');
+      effortLbl.textContent = copy.effortLabel;
+      const effortSel = doc.createElement('select');
+      effortSel.className = 'ag-replay-select';
+      effortSel.setAttribute('data-ag-replay-effort', isMulti ? pane.id : 'true');
+      effortSel.disabled = pane.running;
+      const effortOpts = [
+        ['', copy.effortAuto],
+        ['none', copy.effortNone],
+        ['low', copy.effortLow],
+        ['medium', copy.effortMedium],
+        ['high', copy.effortHigh],
+        ['max', copy.effortMax]
+      ];
+      for (const [val, lbl] of effortOpts) {
+        const opt = doc.createElement('option');
+        opt.value = val;
+        opt.textContent = lbl;
+        if (val === pane.effort) opt.selected = true;
+        effortSel.appendChild(opt);
+      }
+      effortSel.addEventListener('change', () => {
+        pane.effort = effortSel.value;
+      });
+      effortField.appendChild(effortLbl);
+      effortField.appendChild(effortSel);
+
+      const tempField = doc.createElement('div');
+      tempField.className = 'ag-replay-field';
+      const tempLbl = doc.createElement('label');
+      tempLbl.textContent = copy.tempLabel;
+      const tempInput = doc.createElement('input');
+      tempInput.type = 'number';
+      tempInput.min = '0';
+      tempInput.max = '2';
+      tempInput.step = '0.1';
+      tempInput.className = 'ag-replay-input';
+      tempInput.setAttribute('data-ag-replay-temperature', isMulti ? pane.id : 'true');
+      tempInput.placeholder = copy.tempPlaceholder;
+      tempInput.value = pane.temperature;
+      tempInput.disabled = pane.running;
+      tempInput.addEventListener('input', () => {
+        pane.temperature = tempInput.value;
+      });
+      tempField.appendChild(tempLbl);
+      tempField.appendChild(tempInput);
+
+      controls.appendChild(modelField);
+      controls.appendChild(effortField);
+      controls.appendChild(tempField);
+      return controls;
+    }
+
+    function buildOutputBox(pane, copy, isMulti) {
+      const outBox = doc.createElement('div');
+      outBox.className = 'ag-replay-output-box';
+      const outTitle = doc.createElement('div');
+      outTitle.className = 'ag-replay-sec-title';
+      outTitle.textContent = copy.outputTitle;
+      outBox.appendChild(outTitle);
+
+      const reasoningDetailsEl = doc.createElement('details');
+      reasoningDetailsEl.className = 'ag-replay-reasoning';
+      reasoningDetailsEl.hidden = !pane.streamReasoning;
+      const rSum = doc.createElement('summary');
+      rSum.textContent = copy.reasoningTitle;
+      const reasoningPreEl = doc.createElement('pre');
+      reasoningPreEl.className = 'ag-replay-pre';
+      reasoningPreEl.textContent = pane.streamReasoning;
+      reasoningDetailsEl.appendChild(rSum);
+      reasoningDetailsEl.appendChild(reasoningPreEl);
+      outBox.appendChild(reasoningDetailsEl);
+
+      const outputPreEl = doc.createElement('pre');
+      outputPreEl.className = 'ag-replay-pre';
+      outputPreEl.setAttribute('data-ag-replay-output', isMulti ? pane.id : 'true');
+      outputPreEl.textContent = pane.streamText || (pane.running ? copy.running : copy.outputEmpty);
+      outBox.appendChild(outputPreEl);
+
+      const toolCallsWrapEl = doc.createElement('div');
+      toolCallsWrapEl.hidden = pane.toolCalls.length === 0;
+      outBox.appendChild(toolCallsWrapEl);
+      if (pane.toolCalls.length > 0) {
+        renderPaneToolCalls(toolCallsWrapEl, pane.toolCalls, copy);
+      }
+
+      paneDomMap.set(pane.id, {
+        outputPreEl,
+        reasoningDetailsEl,
+        reasoningPreEl,
+        toolCallsWrapEl
+      });
+      return outBox;
+    }
+
+    function buildCompareSection(copy) {
       compareWrapEl = doc.createElement('div');
       compareWrapEl.className = 'ag-replay-compare';
       compareWrapEl.setAttribute('data-ag-replay-compare', 'true');
@@ -1239,8 +2039,144 @@
       cmpTitle.className = 'ag-replay-sec-title';
       cmpTitle.textContent = copy.baselineTitle;
       compareWrapEl.appendChild(cmpTitle);
-      compareWrapEl.appendChild(buildCompareTable(copy));
-      frag.appendChild(compareWrapEl);
+
+      const tableScroll = doc.createElement('div');
+      tableScroll.className = 'ag-replay-compare-scroll';
+      tableScroll.appendChild(buildCompareTable(copy));
+      compareWrapEl.appendChild(tableScroll);
+
+      const canDiff = state.panes.length > 1 || Boolean(state.baselineResponseText);
+      if (canDiff) {
+        ensureValidDiffKeys();
+        const diffBar = doc.createElement('div');
+        diffBar.className = 'ag-replay-diff-toolbar';
+
+        const toggleLbl = doc.createElement('label');
+        toggleLbl.className = 'ag-replay-redact-label';
+        const toggleCb = doc.createElement('input');
+        toggleCb.type = 'checkbox';
+        toggleCb.checked = state.diffEnabled;
+        toggleCb.setAttribute('data-ag-replay-diff-toggle', 'true');
+        toggleCb.addEventListener('change', () => {
+          state.diffEnabled = toggleCb.checked;
+          render();
+        });
+        const toggleTxt = doc.createElement('span');
+        toggleTxt.textContent = copy.diffToggle;
+        toggleLbl.appendChild(toggleCb);
+        toggleLbl.appendChild(toggleTxt);
+        diffBar.appendChild(toggleLbl);
+
+        if (state.diffEnabled) {
+          const sourceOpts = [];
+          if (state.baselineResponseText) {
+            sourceOpts.push(['original', copy.baselineResponseOption]);
+          }
+          state.panes.forEach((p, idx) => {
+            sourceOpts.push([`pane:${p.id}`, getPaneLabel(idx, copy)]);
+          });
+
+          const leftLbl = doc.createElement('span');
+          leftLbl.textContent = `${copy.diffLeftLabel}:`;
+          const leftSel = doc.createElement('select');
+          leftSel.className = 'ag-replay-select ag-replay-diff-select';
+          leftSel.setAttribute('data-ag-replay-diff-left', 'true');
+          for (const [val, lbl] of sourceOpts) {
+            const opt = doc.createElement('option');
+            opt.value = val;
+            opt.textContent = lbl;
+            if (val === state.diffLeftKey) opt.selected = true;
+            leftSel.appendChild(opt);
+          }
+          leftSel.addEventListener('change', () => {
+            state.diffLeftKey = leftSel.value;
+            renderDiffBoxContent(resolveReplayCopy(state.lang));
+          });
+
+          const rightLbl = doc.createElement('span');
+          rightLbl.textContent = `${copy.diffRightLabel}:`;
+          const rightSel = doc.createElement('select');
+          rightSel.className = 'ag-replay-select ag-replay-diff-select';
+          rightSel.setAttribute('data-ag-replay-diff-right', 'true');
+          for (const [val, lbl] of sourceOpts) {
+            const opt = doc.createElement('option');
+            opt.value = val;
+            opt.textContent = lbl;
+            if (val === state.diffRightKey) opt.selected = true;
+            rightSel.appendChild(opt);
+          }
+          rightSel.addEventListener('change', () => {
+            state.diffRightKey = rightSel.value;
+            renderDiffBoxContent(resolveReplayCopy(state.lang));
+          });
+
+          diffBar.appendChild(leftLbl);
+          diffBar.appendChild(leftSel);
+          diffBar.appendChild(rightLbl);
+          diffBar.appendChild(rightSel);
+        }
+
+        compareWrapEl.appendChild(diffBar);
+
+        diffOutputWrapEl = doc.createElement('div');
+        diffOutputWrapEl.className = 'ag-replay-diff-box';
+        diffOutputWrapEl.setAttribute('data-ag-replay-diff-output', 'true');
+        diffOutputWrapEl.hidden = !state.diffEnabled;
+        compareWrapEl.appendChild(diffOutputWrapEl);
+        if (state.diffEnabled) {
+          renderDiffBoxContent(copy);
+        }
+      } else {
+        diffOutputWrapEl = null;
+      }
+
+      return compareWrapEl;
+    }
+
+    function render() {
+      cancelScheduledDiffRender();
+      const prevDiffScrollTop = diffOutputWrapEl && typeof diffOutputWrapEl.scrollTop === 'number'
+        ? diffOutputWrapEl.scrollTop
+        : null;
+      const copy = resolveReplayCopy(state.lang);
+      const isMulti = state.panes.length > 1;
+      const runningCount = state.panes.filter((p) => p.running).length;
+      const anyRunning = runningCount > 0;
+      const allRunning = runningCount === state.panes.length;
+      const anyCancelling = anyPaneCancelling();
+
+      backdrop.setAttribute('data-ag-replay-theme', state.theme);
+      panel.className = isMulti ? 'ag-replay-panel ag-replay-panel--split' : 'ag-replay-panel';
+      panel.setAttribute('data-ag-replay-pane-count', String(state.panes.length));
+
+      titleEl.textContent = copy.title;
+      sourceBadge.textContent = state.source === 'trace' ? copy.sourceTrace : copy.sourceLedger;
+      addVariantBtn.textContent = copy.addVariant;
+      addVariantBtn.disabled = state.loadingContext || state.panes.length >= MAX_VARIANT_PANES;
+      addVariantBtn.title = state.panes.length >= MAX_VARIANT_PANES ? copy.maxVariantsHint : '';
+      closeBtn.textContent = copy.close;
+
+      runBtn.textContent = isMulti
+        ? (allRunning ? copy.running : copy.runAll)
+        : (anyRunning ? copy.running : copy.run);
+      runBtn.disabled = allRunning || state.loadingContext || state.models.length === 0;
+      cancelBtn.hidden = !anyRunning;
+      cancelBtn.disabled = anyCancelling;
+      cancelBtn.textContent = anyCancelling ? copy.cancelling : (isMulti ? copy.cancelAll : copy.cancel);
+
+      const primaryPane = state.panes[0];
+      const totalRedacted = state.panes.reduce((sum, p) => sum + Number(p.redactedTotal || 0), 0);
+      statusEl.textContent = state.loadingContext
+        ? copy.loadingContext
+        : (isMulti && runningCount > 0
+            ? formatTemplate(copy.statusRunningCount, { n: runningCount })
+            : (primaryPane?.statusText || (totalRedacted > 0 ? formatTemplate(copy.redactedCount, { n: totalRedacted }) : '')));
+      renderAlertBanner(copy);
+
+      paneDomMap.clear();
+      const frag = doc.createDocumentFragment();
+
+      frag.appendChild(buildCompareSection(copy));
 
       if (state.metadataOnly && !state.loadingContext) {
         const notice = doc.createElement('div');
@@ -1262,7 +2198,7 @@
         retryBtn.className = 'ag-replay-btn ag-replay-btn-sm';
         retryBtn.setAttribute('data-ag-replay-retry-models', 'true');
         retryBtn.textContent = state.loadingModels ? copy.retryingModels : copy.retryModels;
-        retryBtn.disabled = state.running || state.loadingModels;
+        retryBtn.disabled = anyRunning || state.loadingModels;
         retryBtn.addEventListener('click', () => {
           void reloadModels();
         });
@@ -1277,235 +2213,165 @@
         frag.appendChild(noMod);
       }
 
-      const controls = doc.createElement('div');
-      controls.className = 'ag-replay-controls';
-
-      const modelField = doc.createElement('div');
-      modelField.className = 'ag-replay-field';
-      const modelLbl = doc.createElement('label');
-      modelLbl.textContent = copy.modelLabel;
-      const modelSel = doc.createElement('select');
-      modelSel.className = 'ag-replay-select';
-      modelSel.setAttribute('data-ag-replay-model', 'true');
-      modelSel.disabled = state.running || state.models.length === 0;
-      for (const m of state.models) {
-        const opt = doc.createElement('option');
-        opt.value = m.slug;
-        opt.textContent = m.providerName ? `${m.label} (${m.providerName})` : m.label;
-        if (m.slug === state.selectedModel) opt.selected = true;
-        modelSel.appendChild(opt);
-      }
-      modelSel.addEventListener('change', () => {
-        state.selectedModel = modelSel.value;
-      });
-      modelField.appendChild(modelLbl);
-      modelField.appendChild(modelSel);
-
-      const effortField = doc.createElement('div');
-      effortField.className = 'ag-replay-field';
-      const effortLbl = doc.createElement('label');
-      effortLbl.textContent = copy.effortLabel;
-      const effortSel = doc.createElement('select');
-      effortSel.className = 'ag-replay-select';
-      effortSel.setAttribute('data-ag-replay-effort', 'true');
-      effortSel.disabled = state.running;
-      const effortOpts = [
-        ['', copy.effortAuto],
-        ['none', copy.effortNone],
-        ['low', copy.effortLow],
-        ['medium', copy.effortMedium],
-        ['high', copy.effortHigh],
-        ['max', copy.effortMax]
-      ];
-      for (const [val, lbl] of effortOpts) {
-        const opt = doc.createElement('option');
-        opt.value = val;
-        opt.textContent = lbl;
-        if (val === state.effort) opt.selected = true;
-        effortSel.appendChild(opt);
-      }
-      effortSel.addEventListener('change', () => {
-        state.effort = effortSel.value;
-      });
-      effortField.appendChild(effortLbl);
-      effortField.appendChild(effortSel);
-
-      const tempField = doc.createElement('div');
-      tempField.className = 'ag-replay-field';
-      const tempLbl = doc.createElement('label');
-      tempLbl.textContent = copy.tempLabel;
-      const tempInput = doc.createElement('input');
-      tempInput.type = 'number';
-      tempInput.min = '0';
-      tempInput.max = '2';
-      tempInput.step = '0.1';
-      tempInput.className = 'ag-replay-input';
-      tempInput.setAttribute('data-ag-replay-temperature', 'true');
-      tempInput.placeholder = copy.tempPlaceholder;
-      tempInput.value = state.temperature;
-      tempInput.disabled = state.running;
-      tempInput.addEventListener('input', () => {
-        state.temperature = tempInput.value;
-      });
-      tempField.appendChild(tempLbl);
-      tempField.appendChild(tempInput);
-
-      controls.appendChild(modelField);
-      controls.appendChild(effortField);
-      controls.appendChild(tempField);
-      frag.appendChild(controls);
-
-      const redactRow = doc.createElement('div');
-      redactRow.className = 'ag-replay-redact-row';
-      const redactLbl = doc.createElement('label');
-      redactLbl.className = 'ag-replay-redact-label';
-      const redactCb = doc.createElement('input');
-      redactCb.type = 'checkbox';
-      redactCb.checked = state.redactSecrets;
-      redactCb.disabled = state.running;
-      redactCb.setAttribute('data-ag-replay-redact', 'true');
-      redactCb.addEventListener('change', () => {
-        state.redactSecrets = redactCb.checked;
-      });
-      const redactTxt = doc.createElement('span');
-      redactTxt.textContent = copy.redactLabel;
-      redactLbl.appendChild(redactCb);
-      redactLbl.appendChild(redactTxt);
-      redactRow.appendChild(redactLbl);
-      if (state.tools.length > 0) {
-        const toolsBadge = doc.createElement('span');
-        toolsBadge.className = 'ag-replay-badge';
-        toolsBadge.setAttribute('data-ag-replay-tools-count', String(state.tools.length));
-        toolsBadge.textContent = formatTemplate(copy.toolsBadge, { n: state.tools.length });
-        redactRow.appendChild(toolsBadge);
-      }
-      frag.appendChild(redactRow);
-
-      const sysField = doc.createElement('div');
-      sysField.className = 'ag-replay-field';
-      const sysLbl = doc.createElement('label');
-      sysLbl.textContent = copy.systemLabel;
-      const sysTa = doc.createElement('textarea');
-      sysTa.className = 'ag-replay-textarea';
-      sysTa.setAttribute('data-ag-replay-system', 'true');
-      sysTa.placeholder = copy.systemPlaceholder;
-      sysTa.value = state.systemInstruction;
-      sysTa.disabled = state.running;
-      sysTa.addEventListener('input', () => {
-        state.systemInstruction = sysTa.value;
-      });
-      sysField.appendChild(sysLbl);
-      sysField.appendChild(sysTa);
-      frag.appendChild(sysField);
-
-      const msgSec = doc.createElement('div');
-      const msgHeader = doc.createElement('div');
-      msgHeader.className = 'ag-replay-sec-title';
-      const msgTitle = doc.createElement('span');
-      msgTitle.textContent = copy.messagesLabel;
-      const addMsgBtn = doc.createElement('button');
-      addMsgBtn.type = 'button';
-      addMsgBtn.className = 'ag-replay-btn ag-replay-btn-sm';
-      addMsgBtn.setAttribute('data-ag-replay-add-msg', 'true');
-      addMsgBtn.textContent = copy.addMessage;
-      addMsgBtn.disabled = state.running;
-      addMsgBtn.addEventListener('click', () => {
-        const lastRole = state.messages.length ? state.messages[state.messages.length - 1].role : 'assistant';
-        state.messages.push({ role: lastRole === 'user' ? 'assistant' : 'user', text: '' });
-        render();
-      });
-      msgHeader.appendChild(msgTitle);
-      msgHeader.appendChild(addMsgBtn);
-      msgSec.appendChild(msgHeader);
-
-      const msgList = doc.createElement('div');
-      msgList.className = 'ag-replay-msg-list';
-      state.messages.forEach((msg, idx) => {
-        const card = doc.createElement('div');
-        card.className = 'ag-replay-msg-card';
-        const head = doc.createElement('div');
-        head.className = 'ag-replay-msg-head';
-
-        const roleSel = doc.createElement('select');
-        roleSel.className = 'ag-replay-select ag-replay-msg-role';
-        roleSel.disabled = state.running;
-        for (const [rVal, rLbl] of [['user', copy.roleUser], ['assistant', copy.roleAssistant]]) {
-          const opt = doc.createElement('option');
-          opt.value = rVal;
-          opt.textContent = rLbl;
-          if (msg.role === rVal) opt.selected = true;
-          roleSel.appendChild(opt);
-        }
-        roleSel.addEventListener('change', () => {
-          state.messages[idx].role = roleSel.value;
+      const buildRedactRow = () => {
+        const redactRow = doc.createElement('div');
+        redactRow.className = 'ag-replay-redact-row';
+        const redactLbl = doc.createElement('label');
+        redactLbl.className = 'ag-replay-redact-label';
+        const redactCb = doc.createElement('input');
+        redactCb.type = 'checkbox';
+        redactCb.checked = state.redactSecrets;
+        redactCb.disabled = anyRunning;
+        redactCb.setAttribute('data-ag-replay-redact', 'true');
+        redactCb.addEventListener('change', () => {
+          state.redactSecrets = redactCb.checked;
         });
-        head.appendChild(roleSel);
+        const redactTxt = doc.createElement('span');
+        redactTxt.textContent = copy.redactLabel;
+        redactLbl.appendChild(redactCb);
+        redactLbl.appendChild(redactTxt);
+        redactRow.appendChild(redactLbl);
+        if (state.tools.length > 0) {
+          const toolsBadge = doc.createElement('span');
+          toolsBadge.className = 'ag-replay-badge';
+          toolsBadge.setAttribute('data-ag-replay-tools-count', String(state.tools.length));
+          toolsBadge.textContent = formatTemplate(copy.toolsBadge, { n: state.tools.length });
+          redactRow.appendChild(toolsBadge);
+        }
+        return redactRow;
+      };
 
-        if (state.messages.length > 1) {
-          const rmBtn = doc.createElement('button');
-          rmBtn.type = 'button';
-          rmBtn.className = 'ag-replay-btn ag-replay-btn-sm';
-          rmBtn.textContent = copy.removeMessage;
-          rmBtn.disabled = state.running;
-          rmBtn.addEventListener('click', () => {
-            state.messages.splice(idx, 1);
+      if (!isMulti && primaryPane) {
+        frag.appendChild(buildModelControls(primaryPane, copy, false));
+        frag.appendChild(buildRedactRow());
+        frag.appendChild(buildPromptEditor(state, primaryPane.running, copy, false));
+        frag.appendChild(buildOutputBox(primaryPane, copy, false));
+      } else {
+        frag.appendChild(buildRedactRow());
+
+        const sharedDetails = doc.createElement('details');
+        sharedDetails.className = 'ag-replay-shared-prompt';
+        sharedDetails.open = true;
+        const sharedSummary = doc.createElement('summary');
+        sharedSummary.textContent = copy.sharedPromptTitle;
+        sharedDetails.appendChild(sharedSummary);
+        sharedDetails.appendChild(buildPromptEditor(state, anyRunning, copy, false));
+        frag.appendChild(sharedDetails);
+
+        const grid = doc.createElement('div');
+        grid.className = 'ag-replay-panes-grid';
+        grid.setAttribute('data-ag-replay-panes-grid', 'true');
+
+        state.panes.forEach((pane, idx) => {
+          const card = doc.createElement('div');
+          card.className = 'ag-replay-pane';
+          card.setAttribute('data-ag-replay-pane-id', pane.id);
+          card.setAttribute('data-ag-replay-pane-index', String(idx));
+
+          const pHead = doc.createElement('div');
+          pHead.className = 'ag-replay-pane-head';
+          const pTitleWrap = doc.createElement('div');
+          pTitleWrap.className = 'ag-replay-pane-title-wrap';
+          const pTitle = doc.createElement('span');
+          pTitle.className = 'ag-replay-pane-title';
+          pTitle.textContent = getPaneLabel(idx, copy);
+          pTitleWrap.appendChild(pTitle);
+
+          const paneStatus = pane.running
+            ? copy.running
+            : (pane.statusText || (pane.redactedTotal > 0 ? formatTemplate(copy.redactedCount, { n: pane.redactedTotal }) : ''));
+          if (paneStatus) {
+            const pBadge = doc.createElement('span');
+            pBadge.className = 'ag-replay-badge';
+            pBadge.textContent = paneStatus;
+            pTitleWrap.appendChild(pBadge);
+          }
+
+          const pActions = doc.createElement('div');
+          pActions.className = 'ag-replay-pane-actions';
+
+          const promptLbl = doc.createElement('label');
+          promptLbl.className = 'ag-replay-redact-label';
+          const promptCb = doc.createElement('input');
+          promptCb.type = 'checkbox';
+          promptCb.checked = pane.customPromptEnabled;
+          promptCb.disabled = pane.running || state.loadingContext;
+          promptCb.setAttribute('data-ag-replay-pane-prompt-toggle', pane.id);
+          promptCb.addEventListener('change', () => {
+            pane.customPromptEnabled = promptCb.checked;
+            if (pane.customPromptEnabled && !pane.customPromptInitialized) {
+              pane.systemInstruction = state.systemInstruction;
+              pane.messages = cloneMessages(state.messages);
+              pane.customPromptInitialized = true;
+            }
             render();
           });
-          head.appendChild(rmBtn);
-        }
-        card.appendChild(head);
+          const promptTxt = doc.createElement('span');
+          promptTxt.textContent = copy.customPromptToggle;
+          promptLbl.appendChild(promptCb);
+          promptLbl.appendChild(promptTxt);
+          pActions.appendChild(promptLbl);
 
-        const ta = doc.createElement('textarea');
-        ta.className = 'ag-replay-textarea';
-        ta.setAttribute('data-ag-replay-msg-index', String(idx));
-        ta.placeholder = copy.messagePlaceholder;
-        ta.value = msg.text;
-        ta.disabled = state.running;
-        ta.addEventListener('input', () => {
-          state.messages[idx].text = ta.value;
+          const pRunBtn = doc.createElement('button');
+          pRunBtn.type = 'button';
+          pRunBtn.className = 'ag-replay-btn ag-replay-btn-sm ag-replay-btn-primary';
+          pRunBtn.setAttribute('data-ag-replay-pane-run', pane.id);
+          pRunBtn.textContent = pane.running ? copy.running : copy.runPane;
+          pRunBtn.disabled = pane.running || state.loadingContext || state.models.length === 0;
+          pRunBtn.addEventListener('click', () => { void runPane(pane.id); });
+          pActions.appendChild(pRunBtn);
+
+          const pCancelBtn = doc.createElement('button');
+          pCancelBtn.type = 'button';
+          pCancelBtn.className = 'ag-replay-btn ag-replay-btn-sm ag-replay-btn-danger';
+          pCancelBtn.setAttribute('data-ag-replay-pane-cancel', pane.id);
+          pCancelBtn.textContent = pane.cancelling ? copy.cancelling : copy.cancel;
+          pCancelBtn.hidden = !pane.running;
+          pCancelBtn.disabled = pane.cancelling;
+          pCancelBtn.addEventListener('click', () => { void abortPane(pane.id); });
+          pActions.appendChild(pCancelBtn);
+
+          const pRmBtn = doc.createElement('button');
+          pRmBtn.type = 'button';
+          pRmBtn.className = 'ag-replay-btn ag-replay-btn-sm';
+          pRmBtn.setAttribute('data-ag-replay-pane-remove', pane.id);
+          pRmBtn.textContent = copy.removeVariant;
+          pRmBtn.disabled = state.loadingContext;
+          pRmBtn.addEventListener('click', () => { void removeVariantPane(pane.id); });
+          pActions.appendChild(pRmBtn);
+
+          pHead.appendChild(pTitleWrap);
+          pHead.appendChild(pActions);
+          card.appendChild(pHead);
+
+          card.appendChild(buildModelControls(pane, copy, true));
+
+          if (pane.customPromptEnabled) {
+            card.appendChild(buildPromptEditor(pane, pane.running, copy, true));
+          }
+
+          if (pane.errorText) {
+            const errBox = doc.createElement('div');
+            errBox.className = 'ag-replay-error';
+            errBox.setAttribute('data-ag-replay-error', pane.id);
+            errBox.textContent = pane.errorText;
+            card.appendChild(errBox);
+          }
+
+          card.appendChild(buildOutputBox(pane, copy, true));
+          grid.appendChild(card);
         });
-        card.appendChild(ta);
-        msgList.appendChild(card);
-      });
-      msgSec.appendChild(msgList);
-      frag.appendChild(msgSec);
-
-      const outBox = doc.createElement('div');
-      outBox.className = 'ag-replay-output-box';
-      const outTitle = doc.createElement('div');
-      outTitle.className = 'ag-replay-sec-title';
-      outTitle.textContent = copy.outputTitle;
-      outBox.appendChild(outTitle);
-
-      reasoningDetailsEl = doc.createElement('details');
-      reasoningDetailsEl.className = 'ag-replay-reasoning';
-      reasoningDetailsEl.hidden = !state.streamReasoning;
-      const rSum = doc.createElement('summary');
-      rSum.textContent = copy.reasoningTitle;
-      reasoningPreEl = doc.createElement('pre');
-      reasoningPreEl.className = 'ag-replay-pre';
-      reasoningPreEl.textContent = state.streamReasoning;
-      reasoningDetailsEl.appendChild(rSum);
-      reasoningDetailsEl.appendChild(reasoningPreEl);
-      outBox.appendChild(reasoningDetailsEl);
-
-      outputPreEl = doc.createElement('pre');
-      outputPreEl.className = 'ag-replay-pre';
-      outputPreEl.setAttribute('data-ag-replay-output', 'true');
-      outputPreEl.textContent = state.streamText || (state.running ? copy.running : copy.outputEmpty);
-      outBox.appendChild(outputPreEl);
-
-      toolCallsWrapEl = doc.createElement('div');
-      toolCallsWrapEl.hidden = state.toolCalls.length === 0;
-      outBox.appendChild(toolCallsWrapEl);
-      frag.appendChild(outBox);
+        frag.appendChild(grid);
+      }
 
       const prevScrollTop = Number.isFinite(body.scrollTop) ? body.scrollTop : 0;
       const focusSnapshot = captureBodyFocusSnapshot();
       body.replaceChildren(frag);
       body.scrollTop = prevScrollTop;
       restoreBodyFocusSnapshot(focusSnapshot, prevScrollTop);
-      if (state.toolCalls.length > 0) renderOutputOnly();
+      if (diffOutputWrapEl && prevDiffScrollTop !== null) {
+        diffOutputWrapEl.scrollTop = prevDiffScrollTop;
+      }
     }
 
     function isInsideBody(el) {
@@ -1568,101 +2434,186 @@
       body.scrollTop = scrollTop;
     }
 
-    async function abortActiveReplay() {
-      if (!state.running && !state.activeReplayId) return;
-      const targetId = state.activeReplayId;
-      state.cancelling = true;
+    function addVariantPane(initOpts = {}) {
+      if (state.panes.length >= MAX_VARIANT_PANES) return null;
+      const prevPane = state.panes[state.panes.length - 1];
+      let nextModel = initOpts.model || '';
+      if (!nextModel && state.models.length > 0) {
+        const usedModels = new Set(state.panes.map((p) => p.model));
+        const unused = state.models.find((m) => !usedModels.has(m.slug));
+        nextModel = unused ? unused.slug : (prevPane?.model || state.models[0].slug);
+      }
+      const hasCustomPrompt = Boolean(initOpts.customPromptEnabled);
+      const pane = createVariantPane({
+        ...initOpts,
+        model: nextModel,
+        effort: initOpts.effort ?? prevPane?.effort ?? '',
+        temperature: initOpts.temperature ?? prevPane?.temperature ?? '',
+        customPromptEnabled: hasCustomPrompt,
+        customPromptInitialized: hasCustomPrompt,
+        systemInstruction: hasCustomPrompt ? (initOpts.systemInstruction ?? state.systemInstruction) : '',
+        messages: hasCustomPrompt ? cloneMessages(initOpts.messages || state.messages) : [{ role: 'user', text: '' }]
+      });
+      state.panes.push(pane);
+      ensureValidDiffKeys();
+      render();
+      return pane;
+    }
+
+    async function removeVariantPane(paneId) {
+      if (state.panes.length <= 1) return false;
+      const idx = state.panes.findIndex((p) => p.id === paneId);
+      if (idx < 0) return false;
+      const pane = state.panes[idx];
+      if (pane.running || pane.activeReplayId) {
+        await abortPane(pane.id);
+      }
+      if (state.disposed || state.panes.length <= 1) return false;
+      const currentIdx = state.panes.indexOf(pane);
+      if (currentIdx < 0) return false;
+      state.panes.splice(currentIdx, 1);
+      ensureValidDiffKeys();
+      render();
+      return true;
+    }
+
+    async function abortPane(paneId) {
+      const pane = findPaneById(paneId);
+      if (!pane || (!pane.running && !pane.activeReplayId)) return;
+      const targetId = pane.activeReplayId;
+      pane.cancelling = true;
       render();
       try {
         if (typeof options.abortReplay === 'function') {
           await options.abortReplay({ replayId: targetId });
         }
       } catch {}
-      if (!targetId || state.activeReplayId === targetId) {
-        state.running = false;
-        state.cancelling = false;
-        state.activeReplayId = '';
-        state.statusText = resolveReplayCopy(state.lang).statusCancelled;
+      if (!targetId || pane.activeReplayId === targetId) {
+        pane.running = false;
+        pane.cancelling = false;
+        pane.activeReplayId = '';
+        pane.statusText = resolveReplayCopy(state.lang).statusCancelled;
         render();
       }
     }
 
-    async function runReplay() {
-      if (state.running) return;
+    async function abortAllPanes() {
+      const activePanes = state.panes.filter((p) => p.running || p.activeReplayId);
+      if (!activePanes.length) return;
+      await Promise.all(activePanes.map((p) => abortPane(p.id)));
+    }
+
+    async function abortActiveReplay(paneId) {
+      if (paneId) {
+        await abortPane(paneId);
+      } else {
+        await abortAllPanes();
+      }
+    }
+
+    async function runPane(paneId) {
+      const pane = findPaneById(paneId);
+      if (!pane || pane.running) return;
       const copy = resolveReplayCopy(state.lang);
-      state.errorText = '';
-      state.statusText = '';
-      const validMessages = state.messages
+      pane.errorText = '';
+      pane.statusText = '';
+
+      const rawMessages = pane.customPromptEnabled ? pane.messages : state.messages;
+      const systemInstruction = pane.customPromptEnabled ? pane.systemInstruction : state.systemInstruction;
+      const validMessages = rawMessages
         .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: String(m.text || '').trim() }))
         .filter((m) => m.text.length > 0);
       if (!validMessages.length) {
-        state.errorText = copy.errorEmptyMsg;
+        pane.errorText = copy.errorEmptyMsg;
         render();
         return;
       }
-      if (!state.selectedModel) {
-        state.errorText = copy.errorNoModel;
+      if (!pane.model) {
+        pane.errorText = copy.errorNoModel;
         render();
         return;
       }
       if (typeof options.executeReplay !== 'function') {
-        state.errorText = copy.errorUnavailable;
+        pane.errorText = copy.errorUnavailable;
         render();
         return;
       }
 
       const replayId = `rp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      state.running = true;
-      state.cancelling = false;
-      state.activeReplayId = replayId;
-      state.streamText = '';
-      state.streamReasoning = '';
-      state.toolCalls = [];
-      state.replayedMetrics = null;
-      state.redactedTotal = 0;
+      pane.running = true;
+      pane.cancelling = false;
+      pane.activeReplayId = replayId;
+      pane.streamText = '';
+      pane.streamReasoning = '';
+      pane.toolCalls = [];
+      pane.metrics = null;
+      pane.redactedTotal = 0;
       render();
 
       try {
-        const tempVal = state.temperature !== '' ? Number(state.temperature) : null;
+        const tempVal = pane.temperature !== '' ? Number(pane.temperature) : null;
         const res = await options.executeReplay({
           replayId,
-          modelRef: state.selectedModel,
-          systemInstruction: state.systemInstruction,
+          modelRef: pane.model,
+          systemInstruction,
           messages: validMessages,
           tools: state.tools,
-          effort: state.effort || undefined,
+          effort: pane.effort || undefined,
           temperature: Number.isFinite(tempVal) ? tempVal : undefined,
           redactSecrets: state.redactSecrets
         });
-        if (state.activeReplayId === replayId) {
-          state.running = false;
-          state.cancelling = false;
-          state.activeReplayId = '';
+        if (pane.activeReplayId === replayId) {
+          pane.running = false;
+          pane.cancelling = false;
+          pane.activeReplayId = '';
           if (res && res.ok) {
-            if (res.metrics) state.replayedMetrics = res.metrics;
-            if (typeof res.text === 'string' && !state.streamText) state.streamText = res.text;
-            if (typeof res.reasoning === 'string' && !state.streamReasoning) state.streamReasoning = res.reasoning;
-            if (Array.isArray(res.toolCalls) && !state.toolCalls.length) state.toolCalls = res.toolCalls.slice();
-            state.redactedTotal = Number(res.redactionStats?.total ?? res.redactionStats?.totalRedacted ?? state.redactedTotal ?? 0);
-            state.statusText = copy.statusCompleted;
+            if (res.metrics) pane.metrics = res.metrics;
+            if (typeof res.text === 'string' && !pane.streamText) pane.streamText = res.text;
+            if (typeof res.reasoning === 'string' && !pane.streamReasoning) pane.streamReasoning = res.reasoning;
+            if (Array.isArray(res.toolCalls) && !pane.toolCalls.length) pane.toolCalls = res.toolCalls.slice();
+            pane.redactedTotal = Number(res.redactionStats?.total ?? res.redactionStats?.totalRedacted ?? pane.redactedTotal ?? 0);
+            pane.statusText = copy.statusCompleted;
           } else if (res && res.cancelled) {
-            state.statusText = copy.statusCancelled;
+            pane.statusText = copy.statusCancelled;
           } else {
-            state.errorText = String(res?.error || 'Replay failed');
+            pane.errorText = String(res?.error || 'Replay failed');
           }
           render();
         }
       } catch (err) {
-        if (state.activeReplayId === replayId) {
-          state.running = false;
-          state.cancelling = false;
-          state.activeReplayId = '';
-          state.errorText = String(err?.message || 'Replay failed');
+        if (pane.activeReplayId === replayId) {
+          pane.running = false;
+          pane.cancelling = false;
+          pane.activeReplayId = '';
+          pane.errorText = String(err?.message || 'Replay failed');
           render();
         }
       }
     }
 
+    async function runAllPanes() {
+      const idlePanes = state.panes.filter((p) => !p.running);
+      if (!idlePanes.length) return;
+      await Promise.all(idlePanes.map((p) => runPane(p.id)));
+    }
+
+    async function runReplay(paneId) {
+      if (paneId) {
+        return runPane(paneId);
+      }
+      if (state.panes.length === 1) {
+        return runPane(state.panes[0].id);
+      }
+      return runAllPanes();
+    }
+
+    function setDiffConfig({ enabled, leftKey, rightKey } = {}) {
+      if (typeof enabled === 'boolean') state.diffEnabled = enabled;
+      if (typeof leftKey === 'string') state.diffLeftKey = leftKey;
+      if (typeof rightKey === 'string') state.diffRightKey = rightKey;
+      ensureValidDiffKeys();
+      render();
+    }
     const isCurrentOpen = (seq) => seq === openSeq && state.open && !state.disposed;
 
     async function close() {
@@ -1672,18 +2623,26 @@
       state.loadingContext = false;
       state.loadingModels = false;
       backdrop.hidden = true;
-      if (state.running || state.activeReplayId) {
-        await abortActiveReplay();
+      cancelScheduledDiffRender();
+      if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
+        await abortAllPanes();
       }
     }
 
+    addVariantBtn.addEventListener('click', () => { addVariantPane(); });
     alertDismissBtn.addEventListener('click', () => {
-      state.errorText = '';
+      if (state.panes[0]) state.panes[0].errorText = '';
       renderAlertBanner();
     });
     closeBtn.addEventListener('click', () => { void close(); });
-    cancelBtn.addEventListener('click', () => { void abortActiveReplay(); });
-    runBtn.addEventListener('click', () => { void runReplay(); });
+    cancelBtn.addEventListener('click', () => { void abortAllPanes(); });
+    runBtn.addEventListener('click', () => {
+      if (state.panes.length > 1) {
+        void runAllPanes();
+      } else {
+        void runPane(state.panes[0]?.id);
+      }
+    });
     backdrop.addEventListener('click', (ev) => {
       if (ev.target === backdrop) void close();
     });
@@ -1700,8 +2659,8 @@
     async function open(openOpts = {}) {
       if (state.disposed) return;
       const seq = ++openSeq;
-      if (state.running || state.activeReplayId) {
-        await abortActiveReplay();
+      if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
+        await abortAllPanes();
         if (seq !== openSeq || state.disposed) return;
       }
       state.open = true;
@@ -1715,14 +2674,12 @@
       state.systemInstruction = '';
       state.messages = [{ role: 'user', text: '' }];
       state.tools = [];
-      state.replayedMetrics = null;
-      state.streamText = '';
-      state.streamReasoning = '';
-      state.toolCalls = [];
-      state.errorText = '';
-      state.statusText = '';
-      state.redactedTotal = 0;
       state.baseline = normalizeReplayBaseline(openOpts.baseline || {});
+      state.baselineResponseText = String(openOpts.baselineResponseText || '');
+      state.panes = [createVariantPane()];
+      state.diffEnabled = false;
+      state.diffLeftKey = '';
+      state.diffRightKey = '';
       body.scrollTop = 0;
       backdrop.hidden = false;
       render();
@@ -1748,10 +2705,15 @@
           state.tools = Array.isArray(hydrated.tools) ? hydrated.tools : [];
           state.metadataOnly = Boolean(hydrated.metadataOnly);
           if (hydrated.baseline) state.baseline = mergeReplayBaseline(state.baseline, hydrated.baseline);
+          if (typeof hydrated.baselineResponseText === 'string' && hydrated.baselineResponseText) {
+            state.baselineResponseText = hydrated.baselineResponseText;
+          }
         } else {
           state.metadataOnly = true;
         }
-        state.selectedModel = pickSelectedModel(state.models, state.baseline);
+        state.panes[0].model = pickSelectedModel(state.models, state.baseline);
+        state.panes[0].systemInstruction = state.systemInstruction;
+        state.panes[0].messages = cloneMessages(state.messages);
       } finally {
         if (isCurrentOpen(seq)) {
           state.loadingContext = false;
@@ -1766,8 +2728,9 @@
       state.open = false;
       state.loadingContext = false;
       state.loadingModels = false;
-      if (state.running || state.activeReplayId) {
-        void abortActiveReplay();
+      cancelScheduledDiffRender();
+      if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
+        void abortAllPanes();
       }
       if (typeof unsubscribeReplayEvents === 'function') {
         try { unsubscribeReplayEvents(); } catch {}
@@ -1778,20 +2741,56 @@
       backdrop.remove();
     }
 
+    function getState() {
+      const p0 = state.panes[0] || {};
+      const firstRunning = state.panes.find((p) => p.running) || p0;
+      return {
+        ...state,
+        panes: state.panes.map((p) => ({
+          ...p,
+          messages: cloneMessages(p.messages),
+          toolCalls: p.toolCalls.slice(),
+          metrics: p.metrics ? { ...p.metrics } : null
+        })),
+        selectedModel: p0.model || '',
+        effort: p0.effort || '',
+        temperature: p0.temperature || '',
+        redactedTotal: state.panes.reduce((sum, p) => sum + Number(p.redactedTotal || 0), 0),
+        replayedMetrics: p0.metrics ? { ...p0.metrics } : null,
+        running: anyPaneRunning(),
+        cancelling: anyPaneCancelling(),
+        activeReplayId: p0.activeReplayId || firstRunning.activeReplayId || '',
+        streamText: p0.streamText || '',
+        streamReasoning: p0.streamReasoning || '',
+        toolCalls: Array.isArray(p0.toolCalls) ? p0.toolCalls.slice() : [],
+        errorText: p0.errorText || '',
+        statusText: p0.statusText || ''
+      };
+    }
+
     return {
       open,
       close,
+      addVariantPane,
+      removeVariantPane,
+      runPane,
+      runAllPanes,
+      abortPane,
+      abortAllPanes,
       abortActiveReplay,
       reloadModels,
       runReplay,
+      setDiffConfig,
       dispose,
-      getState: () => ({ ...state }),
-      elements: { backdrop, panel, alertBanner, body, runBtn, cancelBtn, closeBtn }
+      getState,
+      elements: { backdrop, panel, alertBanner, body, runBtn, cancelBtn, closeBtn, addVariantBtn }
     };
   }
 
   const api = {
     REPLAY_DRAWER_I18N,
+    MAX_VARIANT_PANES,
+    computeLineDiff,
     hydrateReplayPayloadFromData,
     buildReplayDrawerCss,
     createRequestReplayDrawer
