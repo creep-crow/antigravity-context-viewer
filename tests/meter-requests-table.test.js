@@ -7,9 +7,18 @@ const core = require('../lib/meter-core.js');
 
 function createMockDom() {
   class MockClassList {
-    constructor(el) { this.el = el; this.set = new Set(); }
-    add(...cls) { cls.forEach(c => c && this.set.add(c)); this.sync(); }
-    remove(...cls) { cls.forEach(c => this.set.delete(c)); this.sync(); }
+    constructor(el) {
+      this.el = el;
+      this.set = new Set();
+    }
+    add(...cls) {
+      cls.forEach((c) => c && this.set.add(c));
+      this.sync();
+    }
+    remove(...cls) {
+      cls.forEach((c) => this.set.delete(c));
+      this.sync();
+    }
     toggle(c, force) {
       if (force === true) this.set.add(c);
       else if (force === false) this.set.delete(c);
@@ -18,10 +27,18 @@ function createMockDom() {
       this.sync();
       return this.set.has(c);
     }
-    contains(c) { return this.set.has(c); }
-    sync() { this.el._className = Array.from(this.set).join(' '); }
+    contains(c) {
+      return this.set.has(c);
+    }
+    sync() {
+      this.el._className = Array.from(this.set).join(' ');
+    }
     setFromString(s) {
-      this.set = new Set(String(s || '').split(/\s+/).filter(Boolean));
+      this.set = new Set(
+        String(s || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
       this.el._className = Array.from(this.set).join(' ');
     }
   }
@@ -50,23 +67,41 @@ function createMockDom() {
       this.shadowRoot = null;
       this.host = null;
     }
-    get id() { return this.attrs.get('id') || ''; }
-    set id(v) { this.attrs.set('id', String(v || '')); }
-    get className() { return this._className; }
-    set className(v) { this.classList.setFromString(v); }
+    get id() {
+      return this.attrs.get('id') || '';
+    }
+    set id(v) {
+      this.attrs.set('id', String(v || ''));
+    }
+    get className() {
+      return this._className;
+    }
+    set className(v) {
+      this.classList.setFromString(v);
+    }
     get textContent() {
       if (this.children.length === 0) return this._textContent;
-      return this.children.map(c => c.textContent).join('');
+      return this.children.map((c) => c.textContent).join('');
     }
     set textContent(v) {
       this.children = [];
       this._textContent = v == null ? '' : String(v);
     }
-    get firstChild() { return this.children[0] || null; }
-    get lastElementChild() { return this.children[this.children.length - 1] || null; }
-    setAttribute(k, v) { this.attrs.set(k, String(v)); }
-    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
-    removeAttribute(k) { this.attrs.delete(k); }
+    get firstChild() {
+      return this.children[0] || null;
+    }
+    get lastElementChild() {
+      return this.children[this.children.length - 1] || null;
+    }
+    setAttribute(k, v) {
+      this.attrs.set(k, String(v));
+    }
+    getAttribute(k) {
+      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    }
+    removeAttribute(k) {
+      this.attrs.delete(k);
+    }
     attachShadow() {
       const sh = new MockNode('#shadow-root', this.ownerDocument, 11);
       sh.host = this;
@@ -107,7 +142,10 @@ function createMockDom() {
       return newNode;
     }
     replaceChildren(...nodes) {
-      for (const ch of this.children) { ch.parentNode = null; ch.parentElement = null; }
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch.parentElement = null;
+      }
       this.children = [];
       for (const n of nodes) this.appendChild(n);
     }
@@ -126,7 +164,9 @@ function createMockDom() {
       }
       return false;
     }
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+      this.ownerDocument.activeElement = this;
+    }
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
@@ -141,12 +181,19 @@ function createMockDom() {
         target: ev.target || this,
         stopped: false,
         defaultPrevented: false,
-        preventDefault() { this.defaultPrevented = true; },
-        stopPropagation() { this.stopped = true; },
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        stopPropagation() {
+          this.stopped = true;
+        },
         composedPath() {
           const p = [];
           let cur = this.target;
-          while (cur) { p.push(cur); cur = cur.parentNode || cur.host || null; }
+          while (cur) {
+            p.push(cur);
+            cur = cur.parentNode || cur.host || null;
+          }
           return p;
         }
       };
@@ -164,7 +211,10 @@ function createMockDom() {
       this.dispatchEvent({ type: 'click', target: this });
     }
     matches(selector) {
-      return String(selector).split(',').map(s => s.trim()).some(sel => matchSingle(this, sel));
+      return String(selector)
+        .split(',')
+        .map((s) => s.trim())
+        .some((sel) => matchSingle(this, sel));
     }
     querySelectorAll(selector) {
       const out = [];
@@ -177,7 +227,9 @@ function createMockDom() {
       walk(this);
       return out;
     }
-    querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
   }
 
   function matchSingle(el, sel) {
@@ -227,15 +279,25 @@ function createMockDom() {
     activeElement: null,
     head: null,
     body: null,
-    createElement(tag) { return new MockNode(tag, doc, 1); },
-    createElementNS(_ns, tag) { return new MockNode(tag, doc, 1); },
-    createDocumentFragment() { return new MockNode('#fragment', doc, 11); },
-    getElementById(id) { return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`); },
+    createElement(tag) {
+      return new MockNode(tag, doc, 1);
+    },
+    createElementNS(_ns, tag) {
+      return new MockNode(tag, doc, 1);
+    },
+    createDocumentFragment() {
+      return new MockNode('#fragment', doc, 11);
+    },
+    getElementById(id) {
+      return doc.head.querySelector(`#${id}`) || doc.body.querySelector(`#${id}`);
+    },
     addEventListener(t, fn) {
       if (!docListeners.has(t)) docListeners.set(t, new Set());
       docListeners.get(t).add(fn);
     },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
     dispatchEvent(ev) {
       for (const fn of Array.from(docListeners.get(ev.type) || [])) fn(ev);
     }
@@ -400,10 +462,16 @@ test('7 种排序下拉菜单在 Shadow Root 内弹出、切换生效且按钮�
   doc.body.appendChild(box);
 
   const records = makeSampleRecords();
-  const prices = { 'gemini-4-neon': { inputPerMillion: 2, cacheReadPerMillion: 0.2, outputPerMillion: 12 } };
+  const prices = {
+    'gemini-4-neon': { inputPerMillion: 2, cacheReadPerMillion: 0.2, outputPerMillion: 12 }
+  };
   const calcCost = (rec) => {
     const p = prices[rec.modelKey];
-    const costUSD = (rec.inputTokens * p.inputPerMillion + rec.cacheReadTokens * p.cacheReadPerMillion + rec.outputTokens * p.outputPerMillion) / 1e6;
+    const costUSD =
+      (rec.inputTokens * p.inputPerMillion +
+        rec.cacheReadTokens * p.cacheReadPerMillion +
+        rec.outputTokens * p.outputPerMillion) /
+      1e6;
     return { isPriced: true, costUSD, matchedTier: p };
   };
 
@@ -427,14 +495,25 @@ test('7 种排序下拉菜单在 Shadow Root 内弹出、切换生效且按钮�
   const optionBtns = menu.querySelectorAll('[data-req-sort]');
   assert.equal(optionBtns.length, 7, '必须提供 7 个排序选项');
 
-  const getRowKeys = () => t.shadow.querySelectorAll('tr.rt-row').map(r => r.getAttribute('data-rt-row-key'));
+  const getRowKeys = () =>
+    t.shadow.querySelectorAll('tr.rt-row').map((r) => r.getAttribute('data-rt-row-key'));
 
-  assert.deepEqual(getRowKeys(), ['call-1-new', 'call-2-zero-cache', 'call-4-anomaly-speed', 'call-3-fast-old']);
+  assert.deepEqual(getRowKeys(), [
+    'call-1-new',
+    'call-2-zero-cache',
+    'call-4-anomaly-speed',
+    'call-3-fast-old'
+  ]);
 
   menu.querySelector('[data-req-sort="time_asc"]').click();
   assert.equal(menu.hidden, true);
   assert.match(trigger.querySelector('.ag-req-sort-label').textContent, /最早优先/);
-  assert.deepEqual(getRowKeys(), ['call-3-fast-old', 'call-4-anomaly-speed', 'call-2-zero-cache', 'call-1-new']);
+  assert.deepEqual(getRowKeys(), [
+    'call-3-fast-old',
+    'call-4-anomaly-speed',
+    'call-2-zero-cache',
+    'call-1-new'
+  ]);
 
   trigger.click();
   menu.querySelector('[data-req-sort="tokens_desc"]').click();
@@ -575,7 +654,11 @@ test('定时刷新保留排序、筛选、展开行、滚动位置，且新记�
 
   const rowsAfter = t.shadow.querySelectorAll('tr.rt-row');
   assert.equal(rowsAfter.length, 5);
-  assert.equal(rowsAfter[0].getAttribute('data-rt-row-key'), 'call-0-brand-new', '新数据应插到顶部');
+  assert.equal(
+    rowsAfter[0].getAttribute('data-rt-row-key'),
+    'call-0-brand-new',
+    '新数据应插到顶部'
+  );
   assert.ok(rowsAfter[1] === existingRow1, '原有 DOM 行节点应原位保留而不销毁重建');
   assert.equal(t.getState().expandedCallId, oldExpandedKey, '展开行状态必须保留');
   assert.equal(scrollWrap.scrollTop, 140, '滚动位置必须保留');
@@ -603,7 +686,8 @@ test('同步价格后费用列与汇总条立即按新价格重算，刷新与�
       const inpU = 2 * unitMult;
       const cacheU = 0.2 * unitMult;
       const outU = 12 * unitMult;
-      const costUSD = (rec.inputTokens * inpU + rec.cacheReadTokens * cacheU + rec.outputTokens * outU) / 1e6;
+      const costUSD =
+        (rec.inputTokens * inpU + rec.cacheReadTokens * cacheU + rec.outputTokens * outU) / 1e6;
       return {
         isPriced: true,
         costUSD,
@@ -612,13 +696,18 @@ test('同步价格后费用列与汇总条立即按新价格重算，刷新与�
     },
     onSyncPricing: async () => {
       unitMult = 2;
-      catalogVer = { updatedAt: '2026-12-01T12:30:00Z', sources: ['models.dev', 'LiteLLM'], modelCount: 42 };
+      catalogVer = {
+        updatedAt: '2026-12-01T12:30:00Z',
+        sources: ['models.dev', 'LiteLLM'],
+        modelCount: 42
+      };
       return { ok: true, modelCount: 42 };
     },
     onRefresh: async () => ({ ok: true })
   });
 
-  const getFirstCostText = () => t.shadow.querySelector('tr.rt-row td[data-col="cost"]').textContent;
+  const getFirstCostText = () =>
+    t.shadow.querySelector('tr.rt-row td[data-col="cost"]').textContent;
   const beforeCost = getFirstCostText();
   assert.equal(beforeCost, '$0.065');
 
@@ -632,8 +721,14 @@ test('同步价格后费用列与汇总条立即按新价格重算，刷新与�
   assert.equal(syncBtn.textContent, '同步价格');
   const afterCost = getFirstCostText();
   assert.equal(afterCost, '$0.130');
-  assert.match(t.shadow.querySelector('[data-rt-toast="true"]').textContent, /价格已同步 · 更新了 42 个模型/);
-  assert.match(t.shadow.querySelector('[data-rt-pricing-footer="true"]').textContent, /models\.dev \+ LiteLLM/);
+  assert.match(
+    t.shadow.querySelector('[data-rt-toast="true"]').textContent,
+    /价格已同步 · 更新了 42 个模型/
+  );
+  assert.match(
+    t.shadow.querySelector('[data-rt-pricing-footer="true"]').textContent,
+    /models\.dev \+ LiteLLM/
+  );
 
   await t.triggerRefresh();
   assert.match(t.shadow.querySelector('[data-rt-toast="true"]').textContent, /已经是最新/);
@@ -662,13 +757,19 @@ test('时间格式化（非今日 MM-DD HH:MM、provisional 加 ≈ 提示）、
   const box = doc.createElement('div');
   doc.body.appendChild(box);
 
-  const today = new Date('2026-12-01T15:00:00+08:00');
-  const yesterday = new Date('2026-11-30T09:05:12+08:00').getTime();
-  const tOld = requestsTable.formatTableTime({ timestamp: yesterday, dateSource: 'transcript', dateIsProvisional: false }, today);
+  const today = new Date(2026, 11, 1, 15, 0, 0);
+  const yesterday = new Date(2026, 10, 30, 9, 5, 12).getTime();
+  const tOld = requestsTable.formatTableTime(
+    { timestamp: yesterday, dateSource: 'transcript', dateIsProvisional: false },
+    today
+  );
   assert.equal(tOld.text, '11-30 09:05');
 
-  const todayRecTs = new Date('2026-12-01T14:20:30+08:00').getTime();
-  const tProv = requestsTable.formatTableTime({ timestamp: todayRecTs, dateSource: 'provisional', dateIsProvisional: true }, today);
+  const todayRecTs = new Date(2026, 11, 1, 14, 20, 30).getTime();
+  const tProv = requestsTable.formatTableTime(
+    { timestamp: todayRecTs, dateSource: 'provisional', dateIsProvisional: true },
+    today
+  );
   assert.equal(tProv.text, '≈14:20:30');
   assert.match(tProv.tooltip, /未获取到原始请求时间/);
 
@@ -696,18 +797,29 @@ test('时间格式化（非今日 MM-DD HH:MM、provisional 加 ≈ 提示）、
   });
 
   assert.equal(t.shadow.querySelectorAll('tr.rt-row').length, 100);
-  assert.equal(t.shadow.querySelector('[data-rt-pager="true"]').textContent, '显示 1-100 / 共 320 条（最多加载前 300 条）');
+  assert.equal(
+    t.shadow.querySelector('[data-rt-pager="true"]').textContent,
+    '显示 1-100 / 共 320 条（最多加载前 300 条）'
+  );
   assert.equal(t.getState().totalFilteredCount, 320);
-  const acctText = t.shadow.querySelectorAll('tr.rt-row')[1].querySelector('td[data-col="account"]').textContent;
+  const acctText = t.shadow
+    .querySelectorAll('tr.rt-row')[1]
+    .querySelector('td[data-col="account"]').textContent;
   assert.equal(acctText, '—');
   assert.doesNotMatch(t.shadow.textContent, /本地会话/);
 
   t.loadNextPage();
   assert.equal(t.shadow.querySelectorAll('tr.rt-row').length, 200);
-  assert.equal(t.shadow.querySelector('[data-rt-pager="true"]').textContent, '显示 1-200 / 共 320 条（最多加载前 300 条）');
+  assert.equal(
+    t.shadow.querySelector('[data-rt-pager="true"]').textContent,
+    '显示 1-200 / 共 320 条（最多加载前 300 条）'
+  );
   t.loadNextPage();
   assert.equal(t.shadow.querySelectorAll('tr.rt-row').length, 300);
-  assert.equal(t.shadow.querySelector('[data-rt-pager="true"]').textContent, '显示 1-300 / 共 320 条（最多加载前 300 条）');
+  assert.equal(
+    t.shadow.querySelector('[data-rt-pager="true"]').textContent,
+    '显示 1-300 / 共 320 条（最多加载前 300 条）'
+  );
 
   t.setScope({ source: 'cli', accountScope: 'all' });
   assert.equal(t.getState().sourceFilter, 'cli');
@@ -716,7 +828,10 @@ test('时间格式化（非今日 MM-DD HH:MM、provisional 加 ≈ 提示）、
   t.setScope({ source: 'all', accountScope: 'acct_a' });
   assert.equal(t.getState().accountScope, 'acct_a');
   assert.equal(t.getState().totalFilteredCount, 160);
-  assert.equal(t.shadow.querySelector('[data-rt-pager="true"]').textContent, '显示 1-100 / 共 160 条');
+  assert.equal(
+    t.shadow.querySelector('[data-rt-pager="true"]').textContent,
+    '显示 1-100 / 共 160 条'
+  );
 
   t.destroy();
 });
@@ -767,9 +882,20 @@ test('超过 300 条匹配记录时汇总栏按全量筛选结果统计、跨排
   assert.equal(pagerEl.textContent, 'Showing 1-100 of 450 (top 300 rows loaded)');
 
   const baselineSummary = summaryEl.textContent;
-  for (const mode of ['time_asc', 'tokens_desc', 'cost_desc', 'duration_desc', 'cache_hit_asc', 'time_desc']) {
+  for (const mode of [
+    'time_asc',
+    'tokens_desc',
+    'cost_desc',
+    'duration_desc',
+    'cache_hit_asc',
+    'time_desc'
+  ]) {
     t.setSortBy(mode);
-    assert.equal(summaryEl.textContent, baselineSummary, `sortBy=${mode} should preserve full filtered summary`);
+    assert.equal(
+      summaryEl.textContent,
+      baselineSummary,
+      `sortBy=${mode} should preserve full filtered summary`
+    );
   }
 
   t.setLang('zh-CN');
@@ -835,7 +961,11 @@ test('异构记录跨排序模式与未定价记录汇总守恒，且未超上�
 
   for (const mode of ['time_asc', 'tokens_desc', 'cost_desc', 'duration_desc', 'cache_hit_asc']) {
     t.setSortBy(mode);
-    assert.equal(summaryEl.textContent, initialSummary, `heterogeneous sortBy=${mode} should not alter summary`);
+    assert.equal(
+      summaryEl.textContent,
+      initialSummary,
+      `heterogeneous sortBy=${mode} should not alter summary`
+    );
   }
 
   t.setStatusFilter('error');

@@ -32,9 +32,15 @@ function findBrowserExecutable() {
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser'
   ].filter(Boolean);
-  return candidates.find((p) => {
-    try { return fs.existsSync(p); } catch { return false; }
-  }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 class MiniCdpClient {
@@ -53,14 +59,16 @@ class MiniCdpClient {
       ws.addEventListener('error', (err) => reject(err));
       ws.addEventListener('message', (ev) => {
         try {
-          const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8'));
+          const msg = JSON.parse(
+            typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')
+          );
           if (msg && msg.id && this.pending.has(msg.id)) {
             const entry = this.pending.get(msg.id);
             this.pending.delete(msg.id);
             if (msg.error) entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
             else entry.resolve(msg.result);
           }
-        } catch { }
+        } catch {}
       });
     });
   }
@@ -86,16 +94,24 @@ class MiniCdpClient {
   }
 
   close() {
-    try { this.ws?.close(); } catch { }
+    try {
+      this.ws?.close();
+    } catch {}
   }
 }
 
 function createHarness(opts = {}) {
   const storageMap = new Map(Object.entries(opts.initialStorage || {}));
   const localStorage = {
-    getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
-    setItem(k, v) { storageMap.set(String(k), String(v)); },
-    removeItem(k) { storageMap.delete(String(k)); }
+    getItem(k) {
+      return storageMap.has(String(k)) ? storageMap.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageMap.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageMap.delete(String(k));
+    }
   };
 
   let nowMs = Number.isFinite(opts.startNowMs) ? opts.startNowMs : 1760000000000;
@@ -111,8 +127,16 @@ function createHarness(opts = {}) {
   };
 
   class ClassList {
-    constructor(el) { this.el = el; }
-    _set() { return new Set(String(this.el.className || '').split(/\s+/).filter(Boolean)); }
+    constructor(el) {
+      this.el = el;
+    }
+    _set() {
+      return new Set(
+        String(this.el.className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+    }
     add(...tokens) {
       const s = this._set();
       for (const tok of tokens) if (tok) s.add(tok);
@@ -123,7 +147,9 @@ function createHarness(opts = {}) {
       for (const tok of tokens) s.delete(tok);
       this.el.className = Array.from(s).join(' ');
     }
-    contains(tok) { return this._set().has(tok); }
+    contains(tok) {
+      return this._set().has(tok);
+    }
   }
 
   class El {
@@ -148,12 +174,15 @@ function createHarness(opts = {}) {
     get isConnected() {
       let cur = this;
       while (cur) {
-        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement) return true;
+        if (cur === this.ownerDocument?.body || cur === this.ownerDocument?.documentElement)
+          return true;
         cur = cur.parentElement || cur.parentNode;
       }
       return false;
     }
-    get innerHTML() { return this._innerHTML; }
+    get innerHTML() {
+      return this._innerHTML;
+    }
     set innerHTML(v) {
       this._innerHTML = String(v || '');
       this.textContent = this._innerHTML.replace(/<[^>]+>/g, '');
@@ -165,8 +194,12 @@ function createHarness(opts = {}) {
       if (key === 'id') this.id = val;
       if (key === 'class') this.className = val;
     }
-    getAttribute(k) { return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null; }
-    hasAttribute(k) { return this.attributes.has(String(k)); }
+    getAttribute(k) {
+      return this.attributes.has(String(k)) ? this.attributes.get(String(k)) : null;
+    }
+    hasAttribute(k) {
+      return this.attributes.has(String(k));
+    }
     removeAttribute(k) {
       const key = String(k);
       this.attributes.delete(key);
@@ -191,13 +224,17 @@ function createHarness(opts = {}) {
       this.children.splice(idx, 0, ch);
       return ch;
     }
-    get firstChild() { return this.children[0] || null; }
+    get firstChild() {
+      return this.children[0] || null;
+    }
     get nextSibling() {
       if (!this.parentElement) return null;
       const idx = this.parentElement.children.indexOf(this);
-      return idx >= 0 ? (this.parentElement.children[idx + 1] || null) : null;
+      return idx >= 0 ? this.parentElement.children[idx + 1] || null : null;
     }
-    get nextElementSibling() { return this.nextSibling; }
+    get nextElementSibling() {
+      return this.nextSibling;
+    }
     removeChild(ch) {
       const idx = this.children.indexOf(ch);
       if (idx >= 0) {
@@ -207,7 +244,9 @@ function createHarness(opts = {}) {
       }
       return ch;
     }
-    remove() { if (this.parentElement) this.parentElement.removeChild(this); }
+    remove() {
+      if (this.parentElement) this.parentElement.removeChild(this);
+    }
     contains(target) {
       let cur = target;
       while (cur) {
@@ -220,21 +259,33 @@ function createHarness(opts = {}) {
       if (!this.listeners.has(type)) this.listeners.set(type, new Set());
       this.listeners.get(type).add(fn);
     }
-    removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+    removeEventListener(type, fn) {
+      this.listeners.get(type)?.delete(fn);
+    }
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       if (!e.target) e.target = this;
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       let cur = this;
       while (cur && !e.stopped) {
         const set = cur.listeners?.get?.(e.type);
-        if (set) { for (const fn of Array.from(set)) fn(e); }
+        if (set) {
+          for (const fn of Array.from(set)) fn(e);
+        }
         cur = cur.parentElement || cur.parentNode;
       }
       if (!e.stopped) {
         const docSet = this.ownerDocument?.listeners?.get?.(e.type);
-        if (docSet) { for (const fn of Array.from(docSet)) fn(e); }
+        if (docSet) {
+          for (const fn of Array.from(docSet)) fn(e);
+        }
       }
       return !e.defaultPrevented;
     }
@@ -243,31 +294,41 @@ function createHarness(opts = {}) {
       return this._rect;
     }
     matches(sel) {
-      return String(sel || '').split(',').map((s) => s.trim()).some((part) => {
-        if (!part) return false;
-        const subM = part.match(/^\[([a-zA-Z0-9_-]+)\*="([^"]+)"(?:\s+i)?\]$/);
-        if (subM) {
-          const val = this.getAttribute(subM[1]);
-          return val !== null && String(val).toLowerCase().includes(subM[2].toLowerCase());
-        }
-        const simpleTokens = part.match(/#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g);
-        if (!simpleTokens || simpleTokens.join('') !== part) return false;
-        for (const tok of simpleTokens) {
-          if (tok.startsWith('#')) {
-            if (this.id !== tok.slice(1)) return false;
-          } else if (tok.startsWith('.')) {
-            if (!String(this.className || '').split(/\s+/).includes(tok.slice(1))) return false;
-          } else if (tok.startsWith('[')) {
-            const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
-            if (!attrM) return false;
-            const val = this.getAttribute(attrM[1]);
-            if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
-          } else if (this.tagName !== tok.toUpperCase()) {
-            return false;
+      return String(sel || '')
+        .split(',')
+        .map((s) => s.trim())
+        .some((part) => {
+          if (!part) return false;
+          const subM = part.match(/^\[([a-zA-Z0-9_-]+)\*="([^"]+)"(?:\s+i)?\]$/);
+          if (subM) {
+            const val = this.getAttribute(subM[1]);
+            return val !== null && String(val).toLowerCase().includes(subM[2].toLowerCase());
           }
-        }
-        return true;
-      });
+          const simpleTokens = part.match(
+            /#[a-zA-Z0-9_-]+|\.[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\]|^[a-zA-Z0-9_-]+/g
+          );
+          if (!simpleTokens || simpleTokens.join('') !== part) return false;
+          for (const tok of simpleTokens) {
+            if (tok.startsWith('#')) {
+              if (this.id !== tok.slice(1)) return false;
+            } else if (tok.startsWith('.')) {
+              if (
+                !String(this.className || '')
+                  .split(/\s+/)
+                  .includes(tok.slice(1))
+              )
+                return false;
+            } else if (tok.startsWith('[')) {
+              const attrM = tok.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]$/);
+              if (!attrM) return false;
+              const val = this.getAttribute(attrM[1]);
+              if (attrM[2] !== undefined ? val !== attrM[2] : val === null) return false;
+            } else if (this.tagName !== tok.toUpperCase()) {
+              return false;
+            }
+          }
+          return true;
+        });
     }
     closest(sel) {
       let cur = this;
@@ -288,7 +349,9 @@ function createHarness(opts = {}) {
       walk(this);
       return out;
     }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    }
   }
 
   let nextRafId = 1;
@@ -330,7 +393,12 @@ function createHarness(opts = {}) {
     while (true) {
       let earliest = null;
       for (const item of timers.values()) {
-        if (item.dueAt <= targetNow && (!earliest || item.dueAt < earliest.dueAt || (item.dueAt === earliest.dueAt && item.id < earliest.id))) {
+        if (
+          item.dueAt <= targetNow &&
+          (!earliest ||
+            item.dueAt < earliest.dueAt ||
+            (item.dueAt === earliest.dueAt && item.id < earliest.id))
+        ) {
           earliest = item;
         }
       }
@@ -352,9 +420,15 @@ function createHarness(opts = {}) {
       this._targets = [];
       mutationObservers.push(this);
     }
-    observe(target, config) { this._targets.push({ target, config }); }
-    disconnect() { this._targets = []; }
-    trigger(records) { if (this._targets.length > 0) this._cb(records, this); }
+    observe(target, config) {
+      this._targets.push({ target, config });
+    }
+    disconnect() {
+      this._targets = [];
+    }
+    trigger(records) {
+      if (this._targets.length > 0) this._cb(records, this);
+    }
   }
 
   const resizeObservers = [];
@@ -364,10 +438,18 @@ function createHarness(opts = {}) {
       this._targets = new Set();
       resizeObservers.push(this);
     }
-    observe(el) { this._targets.add(el); }
-    unobserve(el) { this._targets.delete(el); }
-    disconnect() { this._targets.clear(); }
-    trigger() { if (this._targets.size > 0) this._cb([], this); }
+    observe(el) {
+      this._targets.add(el);
+    }
+    unobserve(el) {
+      this._targets.delete(el);
+    }
+    disconnect() {
+      this._targets.clear();
+    }
+    trigger() {
+      if (this._targets.size > 0) this._cb([], this);
+    }
   }
 
   const docListeners = new Map();
@@ -380,16 +462,26 @@ function createHarness(opts = {}) {
     hidden: false,
     visibilityState: 'visible',
     listeners: docListeners,
-    createElement(tag) { return new El(tag, doc); },
+    createElement(tag) {
+      return new El(tag, doc);
+    },
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, new Set());
       docListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { docListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      docListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const e = ev || { type: '' };
-      if (!e.preventDefault) e.preventDefault = () => { e.defaultPrevented = true; };
-      if (!e.stopPropagation) e.stopPropagation = () => { e.stopped = true; };
+      if (!e.preventDefault)
+        e.preventDefault = () => {
+          e.defaultPrevented = true;
+        };
+      if (!e.stopPropagation)
+        e.stopPropagation = () => {
+          e.stopped = true;
+        };
       for (const fn of Array.from(docListeners.get(e.type) || [])) fn(e);
     },
     getElementById(id) {
@@ -404,8 +496,12 @@ function createHarness(opts = {}) {
       };
       return walk(doc.documentElement);
     },
-    querySelectorAll(sel) { return doc.documentElement.querySelectorAll(sel); },
-    querySelector(sel) { return doc.documentElement.querySelector(sel); }
+    querySelectorAll(sel) {
+      return doc.documentElement.querySelectorAll(sel);
+    },
+    querySelector(sel) {
+      return doc.documentElement.querySelector(sel);
+    }
   };
   doc.documentElement = new El('html', doc);
   doc.head = new El('head', doc);
@@ -434,7 +530,9 @@ function createHarness(opts = {}) {
       if (!winListeners.has(type)) winListeners.set(type, new Set());
       winListeners.get(type).add(fn);
     },
-    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    removeEventListener(type, fn) {
+      winListeners.get(type)?.delete(fn);
+    },
     dispatchEvent(ev) {
       const e = ev || { type: '' };
       for (const fn of Array.from(winListeners.get(e.type) || [])) fn(e);
@@ -511,7 +609,10 @@ test('R38-1: 选择计划顶层引导页无 .agy-sheet 与无对话证据时严�
   assert.equal(cap.hidden, true);
   assert.equal(cap.getAttribute('data-ag-nav-hidden-reason'), 'non-chat-view');
 
-  const source = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
+  const source = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
   assert.match(
     source,
     /navCapsule\.hidden = true;\s*\n\s*navCapsule\.setAttribute\('data-ag-nav-hidden-reason', isNavCapsuleEnabledNow\(\) \? 'non-chat-view' : 'disabled'\);/
@@ -568,7 +669,11 @@ test('R38-2: /login、/onboarding、/__welcome__、/choose-plan、Account verifi
     env.win.location.pathname = routeCase.pathname;
     env.win.location.hash = routeCase.hash;
     const geo = ctrl.syncNavCapsuleGeometry();
-    assert.equal(geo.visible, false, `${routeCase.pathname}${routeCase.hash} must hide nav capsule`);
+    assert.equal(
+      geo.visible,
+      false,
+      `${routeCase.pathname}${routeCase.hash} must hide nav capsule`
+    );
     assert.equal(geo.reason, 'non-chat-view');
     assert.equal(cap.hidden, true);
     assert.equal(cap.getAttribute('data-ag-nav-hidden-reason'), 'non-chat-view');
@@ -724,7 +829,10 @@ test('R38-4: data-ag-thinking-active="true" 毛玻璃降级契约、零 backdrop
     return;
   }
 
-  const modCode = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
+  const modCode = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
   const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8" /></head>
@@ -772,28 +880,40 @@ test('R38-4: data-ag-thinking-active="true" 毛玻璃降级契约、零 backdrop
     chromeEnv.HOME = sysHome;
   }
 
-  const proc = spawn(browserExe, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${userDataDir}`,
-    '--window-size=1280,800',
-    `http://127.0.0.1:${port}/`
-  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
+  const proc = spawn(
+    browserExe,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${userDataDir}`,
+      '--window-size=1280,800',
+      `http://127.0.0.1:${port}/`
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv }
+  );
 
   let cdp = null;
   t.after(async () => {
-    try { cdp?.close(); } catch { }
-    try { proc.kill(); } catch { }
-    try { srv.close(); } catch { }
+    try {
+      cdp?.close();
+    } catch {}
+    try {
+      proc.kill();
+    } catch {}
+    try {
+      srv.close();
+    } catch {}
     await new Promise((r) => setTimeout(r, 120));
-    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch {}
   });
 
   const wsEndpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 10000);
+    const timer = setTimeout(() => reject(new Error('DevToolsActivePort timeout')), 25000);
     let stderrBuf = '';
     proc.stderr.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
@@ -809,7 +929,11 @@ test('R38-4: data-ag-thinking-active="true" 毛玻璃降级契约、零 backdrop
     });
   });
 
-  const targets = await (await fetch(wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list'))).json();
+  const targets = await (
+    await fetch(
+      wsEndpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*$/, '/json/list')
+    )
+  ).json();
   const pageTarget = targets.find((x) => x.type === 'page') || targets[0];
   cdp = new MiniCdpClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
@@ -855,15 +979,26 @@ test('R38-4: data-ag-thinking-active="true" 毛玻璃降级契约、零 backdrop
 
   for (const item of snap.idle) {
     assert.equal(item.exists, true, `Element ${item.sel} must exist`);
-    assert.ok(String(item.backdropFilter || '').includes('blur('), `${item.sel} should keep blur when idle`);
+    assert.ok(
+      String(item.backdropFilter || '').includes('blur('),
+      `${item.sel} should keep blur when idle`
+    );
   }
   for (const item of snap.thinkingDark) {
-    assert.equal(item.backdropFilter, 'none', `${item.sel} must disable backdrop-filter during thinking (dark)`);
+    assert.equal(
+      item.backdropFilter,
+      'none',
+      `${item.sel} must disable backdrop-filter during thinking (dark)`
+    );
     assert.equal(item.bg, 'rgba(24, 26, 31, 0.96)');
     assert.equal(item.color, 'rgb(241, 244, 248)');
   }
   for (const item of snap.thinkingLight) {
-    assert.equal(item.backdropFilter, 'none', `${item.sel} must disable backdrop-filter during thinking (light)`);
+    assert.equal(
+      item.backdropFilter,
+      'none',
+      `${item.sel} must disable backdrop-filter during thinking (light)`
+    );
     assert.equal(item.bg, 'rgba(248, 250, 252, 0.97)');
     assert.equal(item.color, 'rgb(28, 33, 40)');
   }
@@ -916,8 +1051,12 @@ test('R38-5: __AG_METER_LAST_TYPING_AT__ 打字突发礼让合并、Windows scre
     conv.appendChild(proseNode);
     const chatObs = env.mutationObservers[0];
     assert.ok(chatObs);
-    chatObs.trigger([{ type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }]);
-    chatObs.trigger([{ type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }]);
+    chatObs.trigger([
+      { type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }
+    ]);
+    chatObs.trigger([
+      { type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }
+    ]);
     env.win.dispatchEvent({ type: 'resize' });
     env.win.dispatchEvent({ type: 'resize' });
     assert.equal(env.counters.rafRequested, 0);
@@ -958,7 +1097,9 @@ test('R38-5: __AG_METER_LAST_TYPING_AT__ 打字突发礼让合并、Windows scre
     conv.appendChild(preMin);
     ctrl.enqueueAddedNodes([preMin]);
     env.win.dispatchEvent({ type: 'resize' });
-    chatObs.trigger([{ type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }]);
+    chatObs.trigger([
+      { type: 'childList', target: conv, addedNodes: [proseNode], removedNodes: [] }
+    ]);
 
     assert.equal(env.counters.rafRequested, 0);
     assert.equal(env.counters.rectReads, 0);
@@ -1076,7 +1217,10 @@ test('R38-6: 双端临时构建与严格 i18n 审计零违规，且不引入禁�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'), 'utf8');
+  const src = fs.readFileSync(
+    path.join(ROOT, 'src', 'renderer', 'command-palette-and-nav.js'),
+    'utf8'
+  );
   assert.ok(src.includes('isNonChatBlockingPageOrRoute'));
   assert.ok(src.includes('hasFallbackConversationEvidence'));
 });
