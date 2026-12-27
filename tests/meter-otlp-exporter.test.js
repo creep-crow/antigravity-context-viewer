@@ -1721,3 +1721,1296 @@ test('Orphaned otlp_export_state rows are pruned when calls are deleted or archi
     cleanupTempDir(tmpDir);
   }
 });
+
+test('Capped backlog exceeding maxBatchesPerFlush schedules continuation flush and drains all remaining calls automatically', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  let resolveDrained;
+  const drainedPromise = new Promise((resolve) => {
+    resolveDrained = resolve;
+  });
+
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+      if (exportedCallIds.length >= 4 && resolveDrained) {
+        resolveDrained();
+        resolveDrained = null;
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  const exporter = new otlp.OtlpBatchExporter({ debounceMs: 10, maxBatchesPerFlush: 2 });
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1735910000000;
+    const calls = ['call_cap_1', 'call_cap_2', 'call_cap_3', 'call_cap_4'].map((callId, idx) => ({
+      callId,
+      cascadeId: 'sess_cap',
+      model: 'gemini-2.5-pro',
+      status: 'final',
+      outcomeStatus: 'success',
+      timestampMs: baseTs + idx * 1000,
+      inputTokens: 100 + idx,
+      outputTokens: 40 + idx,
+      durationMs: 300
+    }));
+
+    const writeRes = await collector.recordModelCallsAsync(calls, {
+      agDir: tmpDir,
+      disableOtlpExport: true
+    });
+    assert.equal(writeRes.ok, true);
+
+    const flushOpts = {
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: {
+        enabled: true,
+        endpoint: mockServer.baseUrl,
+        batchSize: 1,
+        maxRetries: 0,
+        timeoutMs: 2000
+      },
+      env: {}
+    };
+
+    const firstRes = await exporter.flushPendingCalls(flushOpts);
+    assert.equal(firstRes.ok, true);
+    assert.equal(firstRes.exportedCalls, 2);
+    assert.deepEqual(exportedCallIds, ['call_cap_1', 'call_cap_2']);
+    assert.ok(
+      exporter._flushTimer,
+      'continuation timer must be scheduled when backlog hits maxBatchesPerFlush'
+    );
+
+    await Promise.race([
+      drainedPromise,
+      new Promise((_r, rej) =>
+        setTimeout(() => rej(new Error('Timed out waiting for continuation flush to drain')), 3000)
+      )
+    ]);
+
+    if (exporter._activeFlushPromise) {
+      await exporter._activeFlushPromise;
+    }
+
+    assert.deepEqual(exportedCallIds, ['call_cap_1', 'call_cap_2', 'call_cap_3', 'call_cap_4']);
+    assert.equal(exporter._flushTimer, null);
+    assert.deepEqual(exporter._scanCursor, {
+      lastTimestamp: baseTs + 3000,
+      lastCallKey: 'call_cap_4'
+    });
+    const diag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(diag.exportedCallsCount, 4);
+    assert.equal(diag.consecutiveFailures, 0);
+  } finally {
+    exporter.resetForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Non-retryable HTTP 400 drop schedules continuation flush for remaining pending calls and skips continuation on SQLite write failure', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  let resolveContinued;
+  const continuedPromise = new Promise((resolve) => {
+    resolveContinued = resolve;
+  });
+
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      const callIds = spans.map((s) => getAttrMap(s.attributes)['antigravity.call_id']);
+      if (callIds.includes('call_400_bad_1') || callIds.includes('call_400_disk_fail')) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ message: 'bad span payload' }));
+        return;
+      }
+      exportedCallIds.push(...callIds);
+      if (exportedCallIds.includes('call_400_good_2') && resolveContinued) {
+        resolveContinued();
+        resolveContinued = null;
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  const exporter = new otlp.OtlpBatchExporter({ debounceMs: 10, maxBatchesPerFlush: 5 });
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1735920000000;
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_400_bad_1',
+          cascadeId: 'sess_400_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs,
+          inputTokens: 120,
+          outputTokens: 30,
+          durationMs: 250
+        },
+        {
+          callId: 'call_400_good_2',
+          cascadeId: 'sess_400_cont',
+          model: 'gemini-2.5-flash',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 1000,
+          inputTokens: 200,
+          outputTokens: 50,
+          durationMs: 300
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+
+    const flushOpts = {
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      storedConfig: {
+        enabled: true,
+        endpoint: mockServer.baseUrl,
+        batchSize: 1,
+        maxRetries: 0,
+        timeoutMs: 2000
+      },
+      env: {}
+    };
+
+    const dropRes = await exporter.flushPendingCalls(flushOpts);
+    assert.equal(dropRes.ok, false);
+    assert.equal(dropRes.statusCode, 400);
+    const dropDiag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(dropDiag.droppedBatchCount, 1);
+    assert.equal(dropDiag.nextRetryAt, null);
+    assert.ok(
+      exporter._flushTimer,
+      'continuation timer must be scheduled when more pending calls remain after a 400 drop'
+    );
+
+    await Promise.race([
+      continuedPromise,
+      new Promise((_r, rej) =>
+        setTimeout(() => rej(new Error('Timed out waiting for post-400 continuation flush')), 3000)
+      )
+    ]);
+
+    if (exporter._activeFlushPromise) {
+      await exporter._activeFlushPromise;
+    }
+
+    assert.deepEqual(exportedCallIds, ['call_400_good_2']);
+    assert.equal(exporter._flushTimer, null);
+    const recoveredDiag = exporter.getDiagnostics(flushOpts.storedConfig, {});
+    assert.equal(recoveredDiag.consecutiveFailures, 0);
+    assert.equal(recoveredDiag.exportedCallsCount, 1);
+
+    // When SQLite fails to persist the dropped status, do NOT schedule a continuation timer
+    await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_400_disk_fail',
+          cascadeId: 'sess_400_disk_fail',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 2000,
+          inputTokens: 100,
+          outputTokens: 20,
+          durationMs: 200
+        },
+        {
+          callId: 'call_400_disk_fail_next',
+          cascadeId: 'sess_400_disk_fail',
+          model: 'gemini-2.5-flash',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 3000,
+          inputTokens: 100,
+          outputTokens: 20,
+          durationMs: 200
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+
+    const diskFailRes = await exporter.flushPendingCalls({
+      ...flushOpts,
+      markOtlpCallsExportedSync: () => ({ ok: false, reason: 'disk full' })
+    });
+    assert.equal(diskFailRes.ok, false);
+    assert.equal(diskFailRes.code, 'sqlite_write_failed');
+    assert.equal(
+      exporter._flushTimer,
+      null,
+      'must not schedule continuation timer when persisting dropped status fails'
+    );
+  } finally {
+    exporter.resetForTest();
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('querySqliteLedgerPendingOtlpCallsSync uses idx_calls_ts_key with no COALESCE, table scan, or temp B-tree sort', async () => {
+  const tmpDir = createTempDir();
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1736000000000;
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_plan_001',
+          cascadeId: 'sess_plan',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs,
+          inputTokens: 100,
+          outputTokens: 50,
+          durationMs: 300
+        },
+        {
+          callId: 'call_plan_002',
+          cascadeId: 'sess_plan',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 1000,
+          inputTokens: 120,
+          outputTokens: 60,
+          durationMs: 350
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+    const migRes = storage.ensureSqliteLedgerMigratedSync(ledgerPath, {
+      agDir: tmpDir,
+      force: true,
+      readOnly: false
+    });
+    assert.equal(migRes.ok, true);
+
+    const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerPath);
+    const DatabaseSync = storage.resolveSqliteDatabaseSync();
+    const rawDb = new DatabaseSync(sqlitePath, { readOnly: true });
+    try {
+      const idxRow = rawDb
+        .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_calls_ts_key'")
+        .get();
+      assert.ok(idxRow && typeof idxRow.sql === 'string', 'idx_calls_ts_key must exist');
+      assert.match(idxRow.sql, /\(\s*timestamp\s*,\s*call_key\s*\)/i);
+
+      const capturedSql = [];
+      const proxyDb = {
+        exec: (sql) => rawDb.exec(sql),
+        prepare: (sql) => {
+          if (/FROM\s+calls/i.test(sql)) {
+            capturedSql.push(sql);
+          }
+          return rawDb.prepare(sql);
+        }
+      };
+
+      const queryRes = storage.querySqliteLedgerPendingOtlpCallsSync(
+        ledgerPath,
+        {
+          limit: 50,
+          afterCursor: { lastTimestamp: baseTs, lastCallKey: 'call_plan_001' }
+        },
+        { agDir: tmpDir, db: proxyDb }
+      );
+      assert.equal(queryRes.ok, true);
+      assert.equal(queryRes.rows.length, 1);
+      assert.equal(queryRes.rows[0].callKey, 'call_plan_002');
+      assert.equal(capturedSql.length, 1);
+
+      const executedSql = capturedSql[0];
+      assert.equal(
+        /COALESCE\s*\(/i.test(executedSql),
+        false,
+        'cursor query must not wrap timestamp in COALESCE'
+      );
+
+      const planRows = rawDb
+        .prepare(`EXPLAIN QUERY PLAN ${executedSql}`)
+        .all(baseTs, 'call_plan_001', 51);
+      const planDetails = planRows.map((r) => String(r.detail || '')).join('\n');
+      assert.match(
+        planDetails,
+        /SEARCH c USING INDEX idx_calls_ts_key/i,
+        `expected indexed seek on idx_calls_ts_key, got:\n${planDetails}`
+      );
+      assert.equal(
+        /\bSCAN c\b/i.test(planDetails),
+        false,
+        `unexpected full table scan in query plan:\n${planDetails}`
+      );
+      assert.equal(
+        /USE TEMP B-TREE FOR ORDER BY/i.test(planDetails),
+        false,
+        `unexpected temp B-tree sort in query plan:\n${planDetails}`
+      );
+    } finally {
+      rawDb.close();
+    }
+  } finally {
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Legacy SQLite DB without idx_calls_ts_key or otlp_scan_high_water_v1 and with NULL timestamps upgrades automatically', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerPath);
+    const DatabaseSync = storage.resolveSqliteDatabaseSync();
+
+    // Create a legacy DB lacking idx_calls_ts_key and otlp_scan_high_water_v1, with a NULL timestamp row
+    const legacyDb = new DatabaseSync(sqlitePath);
+    try {
+      legacyDb.exec(`
+        CREATE TABLE ledger_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE calls (
+          call_key TEXT PRIMARY KEY,
+          response_id TEXT,
+          cascade_id_lower TEXT,
+          step_index INTEGER,
+          source TEXT,
+          account_scope_key TEXT,
+          date TEXT,
+          timestamp INTEGER,
+          model_exact_id TEXT,
+          payload TEXT NOT NULL
+        );
+        CREATE INDEX idx_calls_ts ON calls(timestamp);
+        CREATE TABLE otlp_export_state (
+          call_key TEXT PRIMARY KEY,
+          status TEXT NOT NULL DEFAULT 'exported',
+          exported_at_ms INTEGER NOT NULL,
+          rejected_count INTEGER NOT NULL DEFAULT 0
+        );
+      `);
+      legacyDb
+        .prepare('INSERT INTO ledger_meta (key, value) VALUES (?, ?)')
+        .run('schema_version', '1');
+      legacyDb
+        .prepare('INSERT INTO ledger_meta (key, value) VALUES (?, ?)')
+        .run('otlp_export_state_seeded_v1', '1');
+      const legacyPayload = JSON.stringify({
+        callId: 'call_legacy_null_ts',
+        cascadeId: 'sess_legacy',
+        model: 'gemini-2.5-pro',
+        status: 'final',
+        outcomeStatus: 'success',
+        inputTokens: 150,
+        outputTokens: 45,
+        durationMs: 400
+      });
+      legacyDb
+        .prepare(
+          'INSERT INTO calls (call_key, response_id, cascade_id_lower, step_index, source, account_scope_key, date, timestamp, model_exact_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(
+          'call_legacy_null_ts',
+          'call_legacy_null_ts',
+          'sess_legacy',
+          0,
+          'desktop',
+          null,
+          '',
+          null,
+          'gemini-2.5-pro',
+          legacyPayload
+        );
+    } finally {
+      legacyDb.close();
+    }
+
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flushRes = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env: { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl }
+    });
+    assert.equal(flushRes.ok, true);
+    assert.equal(flushRes.exportedCalls, 1);
+    assert.deepEqual(exportedCallIds, ['call_legacy_null_ts']);
+
+    const verifyRes = storage.withPricingDatabaseSync(
+      ledgerPath,
+      true,
+      (db) => {
+        const idx = db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_calls_ts_key'"
+          )
+          .get();
+        const nullCount = Number(
+          db.prepare('SELECT COUNT(*) AS cnt FROM calls WHERE timestamp IS NULL').get()?.cnt || 0
+        );
+        const tsVal = db
+          .prepare('SELECT timestamp FROM calls WHERE call_key = ?')
+          .get('call_legacy_null_ts')?.timestamp;
+        return { hasIndex: Boolean(idx?.name === 'idx_calls_ts_key'), nullCount, tsVal };
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(verifyRes.hasIndex, true);
+    assert.equal(verifyRes.nullCount, 0);
+    assert.equal(verifyRes.tsVal, 0);
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Persistent high-water cursor stays at tail across idle flushes and rewinds on out-of-order writes', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl };
+    const baseTs = 1736100000000;
+
+    // Before OTLP ever runs, writes must not create otlp_scan_high_water_v1
+    const write1 = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_hw_001',
+          cascadeId: 'sess_hw',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 10000,
+          inputTokens: 200,
+          outputTokens: 80,
+          durationMs: 500
+        },
+        {
+          callId: 'call_hw_002',
+          cascadeId: 'sess_hw',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 20000,
+          inputTokens: 250,
+          outputTokens: 90,
+          durationMs: 550
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(write1.ok, true);
+    const migRes = storage.ensureSqliteLedgerMigratedSync(ledgerPath, {
+      agDir: tmpDir,
+      force: true,
+      readOnly: false
+    });
+    assert.equal(migRes.ok, true);
+    const hwBefore = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.equal(hwBefore.ok, true);
+    assert.equal(hwBefore.cursor, null);
+
+    // Flush 1 exports both and persists high-water cursor at tail
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flush1 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env
+    });
+    assert.equal(flush1.ok, true);
+    assert.equal(flush1.exportedCalls, 2);
+
+    const hwAfter1 = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwAfter1.cursor, {
+      lastTimestamp: baseTs + 20000,
+      lastCallKey: 'call_hw_002'
+    });
+    assert.deepEqual(exporter._scanCursor, hwAfter1.cursor);
+
+    // Repeated idle flushes (including across exporter restart) keep cursor at tail
+    const idle1 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env
+    });
+    assert.equal(idle1.ok, true);
+    assert.equal(idle1.exportedCalls, 0);
+    assert.deepEqual(exporter._scanCursor, hwAfter1.cursor);
+
+    const restartedExporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const idle2 = await restartedExporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env
+    });
+    assert.equal(idle2.ok, true);
+    assert.equal(idle2.exportedCalls, 0);
+    assert.deepEqual(restartedExporter._scanCursor, hwAfter1.cursor);
+
+    // Updating an already-exported call must NOT rewind high-water cursor
+    const reUpsertExported = storage.upsertSqliteLedgerCallsSync(
+      ledgerPath,
+      {
+        upserts: [
+          {
+            key: 'call_hw_001',
+            value: {
+              callId: 'call_hw_001',
+              cascadeId: 'sess_hw',
+              model: 'gemini-2.5-pro',
+              status: 'final',
+              outcomeStatus: 'success',
+              timestampMs: baseTs + 10000,
+              inputTokens: 200,
+              outputTokens: 80,
+              durationMs: 500
+            }
+          }
+        ]
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(reUpsertExported.ok, true);
+    const hwAfterExportedUpsert = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, {
+      agDir: tmpDir
+    });
+    assert.deepEqual(hwAfterExportedUpsert.cursor, hwAfter1.cursor);
+
+    // Inserting an unexported out-of-order call behind high-water rewinds the cursor
+    const lateTs = baseTs + 5000;
+    const backfillRes = storage.upsertSqliteLedgerCallsSync(
+      ledgerPath,
+      {
+        upserts: [
+          {
+            key: 'call_hw_000_late',
+            value: {
+              callId: 'call_hw_000_late',
+              cascadeId: 'sess_hw',
+              model: 'gemini-2.5-pro',
+              status: 'final',
+              outcomeStatus: 'success',
+              timestampMs: lateTs,
+              inputTokens: 150,
+              outputTokens: 40,
+              durationMs: 300
+            }
+          }
+        ]
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(backfillRes.ok, true);
+    const hwRewound = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwRewound.cursor, { lastTimestamp: lateTs - 1, lastCallKey: '' });
+
+    // Next flush picks up the late call and advances high-water back to the tail
+    const flushBackfill = await restartedExporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env
+    });
+    assert.equal(flushBackfill.ok, true);
+    assert.equal(flushBackfill.exportedCalls, 1);
+    assert.deepEqual(exportedCallIds, ['call_hw_001', 'call_hw_002', 'call_hw_000_late']);
+
+    const hwRestored = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwRestored.cursor, {
+      lastTimestamp: baseTs + 20000,
+      lastCallKey: 'call_hw_002'
+    });
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('High-water cursor advances up to finalized rows before a streaming row, never past the streaming row', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      for (const s of spans) {
+        exportedCallIds.push(getAttrMap(s.attributes)['antigravity.call_id']);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl };
+    const baseTs = 1736200000000;
+
+    const writeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_mix_1_final',
+          cascadeId: 'sess_mix',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 1000,
+          inputTokens: 100,
+          outputTokens: 50,
+          durationMs: 300
+        },
+        {
+          callId: 'call_mix_2_streaming',
+          cascadeId: 'sess_mix',
+          model: 'gemini-2.5-pro',
+          status: 'streaming',
+          outcomeStatus: 'streaming',
+          timestampMs: baseTs + 2000,
+          inputTokens: 120,
+          outputTokens: 10
+        },
+        {
+          callId: 'call_mix_3_final',
+          cascadeId: 'sess_mix',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 3000,
+          inputTokens: 180,
+          outputTokens: 70,
+          durationMs: 450
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeRes.ok, true);
+
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 5 });
+    const flush1 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      nowMs: baseTs + 5000
+    });
+    assert.equal(flush1.ok, true);
+    assert.equal(flush1.exportedCalls, 2);
+    assert.equal(flush1.skippedStreamingCount, 1);
+    assert.deepEqual(exportedCallIds, ['call_mix_1_final', 'call_mix_3_final']);
+
+    // High-water must stop at call_mix_1_final (before streaming call_mix_2_streaming)
+    const hw1 = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hw1.cursor, {
+      lastTimestamp: baseTs + 1000,
+      lastCallKey: 'call_mix_1_final'
+    });
+
+    // Finalize call_mix_2_streaming -> next flush exports it and advances high-water to call_mix_3_final
+    const finalizeRes = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_mix_2_streaming',
+          cascadeId: 'sess_mix',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 2000,
+          inputTokens: 120,
+          outputTokens: 90,
+          durationMs: 800
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(finalizeRes.ok, true);
+
+    const flush2 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      nowMs: baseTs + 10000
+    });
+    assert.equal(flush2.ok, true);
+    assert.equal(flush2.exportedCalls, 1);
+    assert.equal(flush2.skippedStreamingCount, 0);
+    assert.deepEqual(exportedCallIds, [
+      'call_mix_1_final',
+      'call_mix_3_final',
+      'call_mix_2_streaming'
+    ]);
+
+    const hw2 = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hw2.cursor, {
+      lastTimestamp: baseTs + 3000,
+      lastCallKey: 'call_mix_3_final'
+    });
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Idle high-water cursor and persistent streaming rows do not schedule continuation; capped backlog and 4xx drops continue cleanly', async () => {
+  const tmpDir = createTempDir();
+  const exportedCallIds = [];
+  let failBatchCallId = null;
+  let requestCount = 0;
+  const mockServer = await startMockOtlpServer((req, res, { body }) => {
+    if (req.url === '/v1/traces') {
+      requestCount += 1;
+      const spans = body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans || [];
+      const ids = spans.map((s) => getAttrMap(s.attributes)['antigravity.call_id']);
+      if (failBatchCallId && ids.includes(failBatchCallId)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'bad_request' }));
+        return;
+      }
+      exportedCallIds.push(...ids);
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ partialSuccess: {} }));
+  });
+
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const env = { OTEL_EXPORTER_OTLP_ENDPOINT: mockServer.baseUrl };
+    const baseTs = 1736300000000;
+
+    // 1. Caught-up idle flush with non-null persistedHighWater must NOT schedule continuation
+    const write1 = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_cont_01',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 1000,
+          inputTokens: 100,
+          outputTokens: 50,
+          durationMs: 300
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(write1.ok, true);
+
+    const exporter = new otlp.OtlpBatchExporter({ debounceMs: 15, maxBatchesPerFlush: 1 });
+    const flush1 = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 1 }
+    });
+    assert.equal(flush1.ok, true);
+    assert.equal(flush1.exportedCalls, 1);
+    assert.ok(exporter._scanCursor !== null);
+    assert.equal(exporter._flushTimer, null);
+    assert.equal(exporter._pendingContinuation, false);
+
+    // Explicit idle flush must also NOT schedule continuation or issue requests
+    const reqCountBeforeIdle = requestCount;
+    const idleFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 1 }
+    });
+    assert.equal(idleFlush.ok, true);
+    assert.equal(idleFlush.exportedCalls, 0);
+    assert.equal(exporter._flushTimer, null);
+    assert.equal(exporter._pendingContinuation, false);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(requestCount, reqCountBeforeIdle);
+    assert.equal(exporter._flushTimer, null);
+
+    // 2. Single persistent streaming row at tail must NOT spin continuation
+    const writeStream = await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_cont_stream',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'streaming',
+          outcomeStatus: 'streaming',
+          timestampMs: baseTs + 2000,
+          inputTokens: 80,
+          outputTokens: 5
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    assert.equal(writeStream.ok, true);
+
+    const streamFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 10 },
+      nowMs: baseTs + 2500
+    });
+    assert.equal(streamFlush.ok, true);
+    assert.equal(streamFlush.exportedCalls, 0);
+    assert.equal(streamFlush.skippedStreamingCount, 1);
+    assert.equal(exporter._flushTimer, null);
+    assert.equal(exporter._pendingContinuation, false);
+
+    // Finalize the streaming row before testing capped backlog + 4xx continuation
+    await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_cont_stream',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 2000,
+          inputTokens: 80,
+          outputTokens: 40,
+          durationMs: 400
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+    await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 10 }
+    });
+
+    // 3. Capped backlog (3 calls, batchSize=1, maxBatchesPerFlush=1) MUST schedule continuation and drain
+    await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_cont_02',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 3000,
+          inputTokens: 100,
+          outputTokens: 30,
+          durationMs: 250
+        },
+        {
+          callId: 'call_cont_03',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 4000,
+          inputTokens: 100,
+          outputTokens: 30,
+          durationMs: 250
+        },
+        {
+          callId: 'call_cont_04',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 5000,
+          inputTokens: 100,
+          outputTokens: 30,
+          durationMs: 250
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+
+    const firstCapped = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 1 }
+    });
+    assert.equal(firstCapped.ok, true);
+    assert.equal(firstCapped.exportedCalls, 1);
+    assert.ok(exporter._flushTimer !== null);
+
+    // Wait for debounced continuations to drain all remaining calls and then stop
+    for (let i = 0; i < 40 && !exportedCallIds.includes('call_cont_04'); i++) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(exportedCallIds.includes('call_cont_02'));
+    assert.ok(exportedCallIds.includes('call_cont_03'));
+    assert.ok(exportedCallIds.includes('call_cont_04'));
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(exporter._flushTimer, null);
+
+    // 4. Non-retryable 4xx drop with remaining calls schedules continuation and exports next call
+    failBatchCallId = 'call_cont_05_bad';
+    await collector.recordModelCallsAsync(
+      [
+        {
+          callId: 'call_cont_05_bad',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 6000,
+          inputTokens: 100,
+          outputTokens: 30,
+          durationMs: 250
+        },
+        {
+          callId: 'call_cont_06_good',
+          cascadeId: 'sess_cont',
+          model: 'gemini-2.5-pro',
+          status: 'final',
+          outcomeStatus: 'success',
+          timestampMs: baseTs + 7000,
+          inputTokens: 100,
+          outputTokens: 30,
+          durationMs: 250
+        }
+      ],
+      { agDir: tmpDir, disableOtlpExport: true }
+    );
+
+    const dropFlush = await exporter.flushPendingCalls({
+      agDir: tmpDir,
+      ledgerJsonPath: ledgerPath,
+      env,
+      storedConfig: { batchSize: 1 }
+    });
+    assert.equal(dropFlush.ok, false);
+    assert.equal(dropFlush.statusCode, 400);
+    assert.ok(exporter._flushTimer !== null);
+
+    for (let i = 0; i < 40 && !exportedCallIds.includes('call_cont_06_good'); i++) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(exportedCallIds.includes('call_cont_06_good'));
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(exporter._flushTimer, null);
+    exporter.resetForTest();
+  } finally {
+    await mockServer.close();
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Direct read-only querySqliteLedgerPendingOtlpCallsSync on pre-upgrade DB includes NULL timestamp rows', () => {
+  const tmpDir = createTempDir();
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const sqlitePath = storage.getPricingLedgerSqlitePath(ledgerPath);
+    const { DatabaseSync } = require('node:sqlite');
+
+    const db = new DatabaseSync(sqlitePath);
+    try {
+      db.exec(`
+        CREATE TABLE ledger_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE calls (
+          call_key TEXT PRIMARY KEY,
+          response_id TEXT,
+          cascade_id_lower TEXT,
+          step_index INTEGER,
+          source TEXT,
+          account_scope_key TEXT,
+          date TEXT,
+          timestamp INTEGER,
+          model_exact_id TEXT,
+          payload TEXT NOT NULL
+        );
+        CREATE TABLE otlp_export_state (
+          call_key TEXT PRIMARY KEY,
+          status TEXT NOT NULL DEFAULT 'exported',
+          exported_at_ms INTEGER NOT NULL,
+          rejected_count INTEGER NOT NULL DEFAULT 0
+        );
+      `);
+      db.prepare('INSERT INTO ledger_meta (key, value) VALUES (?, ?)').run('schema_version', '1');
+      db.prepare('INSERT INTO ledger_meta (key, value) VALUES (?, ?)').run(
+        'otlp_export_state_seeded_v1',
+        '1'
+      );
+      const payload = JSON.stringify({
+        callId: 'call_pre_null',
+        cascadeId: 'sess_pre',
+        model: 'gemini-2.5-pro',
+        status: 'final',
+        outcomeStatus: 'success',
+        inputTokens: 100,
+        outputTokens: 40,
+        durationMs: 200
+      });
+      db.prepare(
+        `INSERT INTO calls (call_key, response_id, cascade_id_lower, step_index, source, account_scope_key, date, timestamp, model_exact_id, payload)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        'call_pre_null',
+        '',
+        'sess_pre',
+        0,
+        'desktop',
+        null,
+        '',
+        null,
+        'gemini-2.5-pro',
+        payload
+      );
+    } finally {
+      db.close();
+    }
+
+    // Direct read-only queries BEFORE ensureSqliteOtlpExportStateInitializedSync must not drop NULL timestamp rows
+    const q1 = storage.querySqliteLedgerPendingOtlpCallsSync(
+      ledgerPath,
+      { limit: 10, afterCursor: { lastTimestamp: 0, lastCallKey: '' } },
+      { agDir: tmpDir }
+    );
+    assert.equal(q1.ok, true);
+    assert.deepEqual(
+      q1.rows.map((r) => r.callKey),
+      ['call_pre_null']
+    );
+
+    const q2 = storage.querySqliteLedgerPendingOtlpCallsSync(
+      ledgerPath,
+      { limit: 10, afterCursor: null },
+      { agDir: tmpDir }
+    );
+    assert.equal(q2.ok, true);
+    assert.deepEqual(
+      q2.rows.map((r) => r.callKey),
+      ['call_pre_null']
+    );
+  } finally {
+    cleanupTempDir(tmpDir);
+  }
+});
+
+test('Write-path rewind tracker handles writeSqliteLedgerAllSync, syncExternalJsonIntoSqliteDb, ensureSqliteLedgerMigratedSync, and UTF-8 cursor order', () => {
+  const tmpDir = createTempDir();
+  try {
+    const ledgerPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = 1736400000000;
+    const makeRec = (callId, ts) => ({
+      callId,
+      cascadeId: 'sess_rw',
+      model: 'gemini-2.5-pro',
+      status: 'final',
+      outcomeStatus: 'success',
+      timestampMs: ts,
+      inputTokens: 100,
+      outputTokens: 50,
+      durationMs: 300
+    });
+
+    // Seed initial DB and set high-water cursor at baseTs + 20000
+    const initWrite = storage.writeSqliteLedgerAllSync(
+      ledgerPath,
+      {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 20000).toISOString(),
+        calls: {
+          call_rw_20: makeRec('call_rw_20', baseTs + 20000)
+        }
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(initWrite.ok, true);
+    assert.equal(
+      storage.markSqliteOtlpCallsExportedSync(
+        ledgerPath,
+        [{ callKey: 'call_rw_20', status: 'exported', exportedAtMs: baseTs + 21000 }],
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    const adv1 = storage.advanceSqliteOtlpScanHighWaterSync(
+      ledgerPath,
+      { lastTimestamp: baseTs + 20000, lastCallKey: 'call_rw_20' },
+      null,
+      { agDir: tmpDir }
+    );
+    assert.equal(adv1.ok, true);
+    assert.equal(adv1.advanced, true);
+
+    // 1. writeSqliteLedgerAllSync with an unexported earlier call must rewind high-water
+    const writeAllRes = storage.writeSqliteLedgerAllSync(
+      ledgerPath,
+      {
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 22000).toISOString(),
+        calls: {
+          call_rw_05: makeRec('call_rw_05', baseTs + 5000),
+          call_rw_20: makeRec('call_rw_20', baseTs + 20000)
+        }
+      },
+      { agDir: tmpDir }
+    );
+    assert.equal(writeAllRes.ok, true);
+    const hwAfterWriteAll = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwAfterWriteAll.cursor, { lastTimestamp: baseTs + 5000 - 1, lastCallKey: '' });
+
+    // Restore high-water to baseTs + 20000
+    assert.equal(
+      storage.markSqliteOtlpCallsExportedSync(
+        ledgerPath,
+        [{ callKey: 'call_rw_05', status: 'exported', exportedAtMs: baseTs + 22000 }],
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    assert.equal(
+      storage.advanceSqliteOtlpScanHighWaterSync(
+        ledgerPath,
+        { lastTimestamp: baseTs + 20000, lastCallKey: 'call_rw_20' },
+        hwAfterWriteAll.cursor,
+        { agDir: tmpDir }
+      ).advanced,
+      true
+    );
+
+    // 2. syncExternalJsonIntoSqliteDb (triggered via ensureSqliteLedgerMigratedSync when external JSON changes) must rewind
+    fs.writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        version: '1.0.0',
+        updatedAt: new Date(baseTs + 23000).toISOString(),
+        calls: {
+          call_rw_03_ext: makeRec('call_rw_03_ext', baseTs + 3000),
+          call_rw_20: makeRec('call_rw_20', baseTs + 20000)
+        }
+      }),
+      'utf8'
+    );
+    const extSyncRes = storage.ensureSqliteLedgerMigratedSync(ledgerPath, {
+      agDir: tmpDir,
+      force: true,
+      readOnly: false
+    });
+    assert.equal(extSyncRes.ok, true);
+    assert.equal(extSyncRes.syncedExternalJson, true);
+    const hwAfterExtSync = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwAfterExtSync.cursor, { lastTimestamp: baseTs + 3000 - 1, lastCallKey: '' });
+
+    // 3. ensureSqliteLedgerMigratedSync initial migration (when schema_version != '1' but high-water exists) must rewind
+    const migDir = createTempDir();
+    try {
+      const migLedgerPath = path.join(migDir, 'pricing_ledger_v1.json');
+      const migSqlitePath = storage.getPricingLedgerSqlitePath(migLedgerPath);
+      fs.writeFileSync(
+        migLedgerPath,
+        JSON.stringify({
+          version: '1.0.0',
+          updatedAt: new Date(baseTs + 24000).toISOString(),
+          calls: {
+            call_mig_01: makeRec('call_mig_01', baseTs + 4000)
+          }
+        }),
+        'utf8'
+      );
+      const { DatabaseSync } = require('node:sqlite');
+      const preDb = new DatabaseSync(migSqlitePath);
+      try {
+        preDb.exec(`
+          CREATE TABLE ledger_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+          INSERT INTO ledger_meta (key, value) VALUES ('otlp_scan_high_water_v1', '${JSON.stringify(
+            {
+              lastTimestamp: baseTs + 20000,
+              lastCallKey: 'call_mig_99'
+            }
+          )}');
+        `);
+      } finally {
+        preDb.close();
+      }
+      const migRes = storage.ensureSqliteLedgerMigratedSync(migLedgerPath, {
+        agDir: migDir,
+        force: true,
+        readOnly: false
+      });
+      assert.equal(migRes.ok, true);
+      assert.equal(migRes.migrated, true);
+      const hwAfterMig = storage.readSqliteOtlpScanHighWaterSync(migLedgerPath, { agDir: migDir });
+      assert.deepEqual(hwAfterMig.cursor, { lastTimestamp: baseTs + 4000 - 1, lastCallKey: '' });
+    } finally {
+      cleanupTempDir(migDir);
+    }
+
+    // 4. UTF-8 byte-order parity with SQLite BINARY for supplementary chars (U+1F600 > U+E000 in UTF-8, opposite in UTF-16)
+    const utf8Ts = baseTs + 30000;
+    const highKey = 'call_\u{1F600}'; // UTF-8 starts with 0xF0
+    const lowerKey = 'call_\uE000'; // UTF-8 starts with 0xEE (< 0xF0 in SQLite BINARY, > 0xD83D in JS UTF-16)
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(
+        ledgerPath,
+        { upserts: [{ key: highKey, value: makeRec(highKey, utf8Ts) }] },
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    assert.equal(
+      storage.markSqliteOtlpCallsExportedSync(
+        ledgerPath,
+        [{ callKey: highKey, status: 'exported', exportedAtMs: utf8Ts + 1000 }],
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    const currentHw = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir }).cursor;
+    assert.equal(
+      storage.advanceSqliteOtlpScanHighWaterSync(
+        ledgerPath,
+        { lastTimestamp: utf8Ts, lastCallKey: highKey },
+        currentHw,
+        { agDir: tmpDir }
+      ).advanced,
+      true
+    );
+
+    // Inserting lowerKey at same utf8Ts is < highKey in SQLite UTF-8 BINARY order, so it MUST rewind!
+    assert.equal(
+      storage.upsertSqliteLedgerCallsSync(
+        ledgerPath,
+        { upserts: [{ key: lowerKey, value: makeRec(lowerKey, utf8Ts) }] },
+        { agDir: tmpDir }
+      ).ok,
+      true
+    );
+    const hwAfterUtf8 = storage.readSqliteOtlpScanHighWaterSync(ledgerPath, { agDir: tmpDir });
+    assert.deepEqual(hwAfterUtf8.cursor, { lastTimestamp: utf8Ts - 1, lastCallKey: '' });
+  } finally {
+    cleanupTempDir(tmpDir);
+  }
+});

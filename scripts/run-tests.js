@@ -504,6 +504,7 @@ const TEST_FILES = [
   'tests/rsi-r36-live-cdp-frozen-backdrop-skip.test.js',
   'tests/meter-session-search-async-pool.test.js',
   'tests/meter-fsp-card01-hit-sparkline-compaction-count.test.js',
+  'tests/meter-outbound-http.test.js',
   'tests/meter-otlp-exporter.test.js',
   'tests/runtime-utils.test.js',
   'tests/check-dead-functions.test.js',
@@ -512,7 +513,8 @@ const TEST_FILES = [
   'tests/meter-request-replay.test.js',
   'tests/meter-model-speed-compare-v1072.test.js',
   'tests/rsi-w6-pro6-predictor-tab-ime-and-plan-wheel.test.js',
-  'tests/check-changed-format.test.js'
+  'tests/check-changed-format.test.js',
+  'tests/meter-sqlite-model-ts-speed-pruning.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
