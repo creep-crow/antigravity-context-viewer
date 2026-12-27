@@ -12,7 +12,9 @@ const {
   isTestRuntimeEnv,
   sleepSyncMs,
   sleepSyncBrief,
-  isLoopbackHost
+  isLoopbackHost,
+  previewConfigBundleNonBlocking,
+  resolveRecordCallsAttributionOptions
 } = require('../lib/runtime-utils');
 const customModels = require('../lib/custom-models');
 const meterProxy = require('../lib/meter-proxy');
@@ -269,4 +271,169 @@ test('meter-main isLocalMainFrameSender preserves strict localhost/127.0.0.1 IPC
     null,
     'expected non-main subframe rejected even on 127.0.0.1'
   );
+});
+
+test('host entrypoints re-export shared runtime-utils helpers by reference', () => {
+  assert.equal(liveHost.resolveRecordCallsAttributionOptions, resolveRecordCallsAttributionOptions);
+  assert.equal(
+    meterMain.resolveRecordCallsAttributionOptions,
+    resolveRecordCallsAttributionOptions
+  );
+  assert.equal(liveHost.previewConfigBundleNonBlocking, previewConfigBundleNonBlocking);
+});
+
+test('resolveRecordCallsAttributionOptions handles invalid mgr, heartbeat cooldown, timeout, and switch-in-flight', async () => {
+  assert.deepEqual(await resolveRecordCallsAttributionOptions(null), {});
+  assert.deepEqual(await resolveRecordCallsAttributionOptions({}), {});
+
+  const email = 'user@example.com';
+  const t0 = 1_700_000_000_000;
+  let currentNowMs = t0 + 180_000;
+  let detectCalls = 0;
+  const state = {
+    activeAccountEmail: email,
+    switchInProgress: false,
+    accountSessions: [{ email, startAtMs: t0, lastVerifiedAtMs: t0, endAtMs: null }]
+  };
+  const mgr = {
+    isSwitchInFlight: () => state.switchInProgress,
+    getOverviewState: () => ({
+      activeAccountEmail: state.activeAccountEmail,
+      switchInProgress: state.switchInProgress,
+      accountSessions: state.accountSessions.map((s) => ({ ...s }))
+    }),
+    detectCurrentActiveAccount: async () => {
+      detectCalls += 1;
+      state.accountSessions[0].lastVerifiedAtMs = currentNowMs;
+      return { email };
+    }
+  };
+
+  // First call: session is stale -> triggers heartbeat
+  const first = await resolveRecordCallsAttributionOptions(mgr, { nowFn: () => currentNowMs });
+  assert.equal(detectCalls, 1);
+  assert.equal(first.confirmedAccountEmail, email);
+  assert.equal(first.liveConfirmedAccount.verifiedAtMs, currentNowMs);
+  assert.equal(first.liveConfirmedAccount.sessionStartMs, t0);
+
+  // Second call within cooldown: does not re-trigger heartbeat
+  currentNowMs += 20_000;
+  const second = await resolveRecordCallsAttributionOptions(mgr, { nowFn: () => currentNowMs });
+  assert.equal(detectCalls, 1);
+  assert.equal(second.liveConfirmedAccount.verifiedAtMs, currentNowMs);
+
+  // Third call after stale + cooldown: triggers heartbeat again
+  currentNowMs += 130_000;
+  const third = await resolveRecordCallsAttributionOptions(mgr, { nowFn: () => currentNowMs });
+  assert.equal(detectCalls, 2);
+  assert.equal(third.liveConfirmedAccount.verifiedAtMs, currentNowMs);
+
+  // Switch in progress suppresses confirmedAccountEmail and heartbeat
+  const switchingMgr = {
+    isSwitchInFlight: () => true,
+    getOverviewState: () => ({
+      activeAccountEmail: email,
+      switchInProgress: true,
+      accountSessions: state.accountSessions
+    }),
+    detectCurrentActiveAccount: async () => {
+      throw new Error('should not be called while switch is in flight');
+    }
+  };
+  const switchingRes = await resolveRecordCallsAttributionOptions(switchingMgr, {
+    nowFn: () => currentNowMs
+  });
+  assert.equal(switchingRes.confirmedAccountEmail, undefined);
+  assert.equal(switchingRes.liveConfirmedAccount, undefined);
+
+  // Hanging detectCurrentActiveAccount respects timeoutMs
+  const hangingMgr = {
+    getOverviewState: () => ({
+      activeAccountEmail: email,
+      switchInProgress: false,
+      accountSessions: [{ email, startAtMs: t0, lastVerifiedAtMs: t0, endAtMs: null }]
+    }),
+    detectCurrentActiveAccount: () => new Promise(() => {})
+  };
+  const tStart = Date.now();
+  const timeoutRes = await resolveRecordCallsAttributionOptions(hangingMgr, {
+    nowFn: () => currentNowMs,
+    timeoutMs: 30
+  });
+  assert.ok(Date.now() - tStart < 1000);
+  assert.equal(timeoutRes.confirmedAccountEmail, email);
+});
+
+test('previewConfigBundleNonBlocking delegates to previewConfigBundleAsync and supports sync+decrypt fallback', async () => {
+  const configSyncPath = require.resolve('../lib/meter-config-sync');
+  const origModule = require.cache[configSyncPath];
+  try {
+    // 1. Direct delegation when previewConfigBundleAsync exists
+    const calls = [];
+    require.cache[configSyncPath] = {
+      id: configSyncPath,
+      filename: configSyncPath,
+      loaded: true,
+      exports: {
+        previewConfigBundleAsync: async (raw, opts) => {
+          calls.push({ raw, opts });
+          return { ok: true, delegated: true };
+        }
+      }
+    };
+    const delegated = await previewConfigBundleNonBlocking({ a: 1 }, { passphrase: 'secret' });
+    assert.deepEqual(delegated, { ok: true, delegated: true });
+    assert.deepEqual(calls, [{ raw: { a: 1 }, opts: { passphrase: 'secret' } }]);
+
+    // 2. Fallback path when previewConfigBundleAsync is absent
+    require.cache[configSyncPath] = {
+      id: configSyncPath,
+      filename: configSyncPath,
+      loaded: true,
+      exports: {
+        previewConfigBundle: (raw) => {
+          if (raw && raw.plain) {
+            return { ok: true, requiresPassphrase: false, meta: { version: 1 } };
+          }
+          return { ok: true, requiresPassphrase: true, meta: { version: 1 } };
+        },
+        decryptConfigBundleAsync: async (envObj, passphrase) => {
+          if (passphrase !== 'good-pass') {
+            return { ok: false, code: 'ERR_BAD_PASSPHRASE', error: 'bad pass' };
+          }
+          return { ok: true, bundle: { plain: true, fromEnv: envObj } };
+        }
+      }
+    };
+
+    // Invalid JSON string returns ERR_INVALID_BUNDLE
+    const invalidJson = await previewConfigBundleNonBlocking('{not-json', {
+      passphrase: 'good-pass'
+    });
+    assert.equal(invalidJson.ok, false);
+    assert.equal(invalidJson.code, 'ERR_INVALID_BUNDLE');
+
+    // Wrong passphrase returns decrypt error
+    const badPass = await previewConfigBundleNonBlocking('{"enc":true}', {
+      passphrase: 'wrong-pass'
+    });
+    assert.equal(badPass.ok, false);
+    assert.equal(badPass.code, 'ERR_BAD_PASSPHRASE');
+
+    // Valid passphrase decrypts and marks meta.encrypted = true
+    const decrypted = await previewConfigBundleNonBlocking('{"enc":true}', {
+      passphrase: 'good-pass'
+    });
+    assert.deepEqual(decrypted, {
+      ok: true,
+      requiresPassphrase: false,
+      meta: { version: 1, encrypted: true }
+    });
+  } finally {
+    if (origModule) {
+      require.cache[configSyncPath] = origModule;
+    } else {
+      delete require.cache[configSyncPath];
+    }
+  }
 });

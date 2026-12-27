@@ -513,7 +513,8 @@ const TEST_FILES = [
   'tests/meter-request-replay.test.js',
   'tests/meter-model-speed-compare-v1072.test.js',
   'tests/rsi-w6-pro6-predictor-tab-ime-and-plan-wheel.test.js',
-  'tests/check-changed-format.test.js'
+  'tests/check-changed-format.test.js',
+  'tests/meter-sqlite-model-ts-speed-pruning.test.js'
 ];
 
 const extraArgs = process.argv.slice(2);
