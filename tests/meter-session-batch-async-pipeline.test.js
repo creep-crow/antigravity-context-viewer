@@ -20,6 +20,7 @@ const {
   getSessionBatchState,
   verifyBackupIntegrityAsync,
   batchDeleteSessionsWithBackupAsync,
+  batchExportSessions,
   batchUpdateTags,
   undoBatchTransaction,
   undoBatchTransactionAsync
@@ -3327,5 +3328,448 @@ test('undoBatchTransactionAsync compensates manifest.json on post_verify read-ba
     );
     assert.equal(retryRes.ok, true);
     assert.equal(fs.existsSync(sP.sessionDir), true);
+  }
+});
+
+function seedExportTranscriptSession(sandbox, sessionId, idx, turnsCount = 12) {
+  const sessionDir = path.join(sandbox.brainDir, sessionId);
+  const logsDir = path.join(sessionDir, '.system_generated', 'logs');
+  fs.mkdirSync(logsDir, { recursive: true });
+  const lines = [];
+  let stepIndex = 1;
+  for (let t = 0; t < turnsCount; t += 1) {
+    lines.push(
+      JSON.stringify({
+        step_index: stepIndex++,
+        type: 'USER_INPUT',
+        created_at: `2026-12-28T10:${String(t % 60).padStart(2, '0')}:00.000Z`,
+        content: `<USER_REQUEST>\nSession ${idx} turn ${t}: token sk-proj-SampleOpenAiKey1234567890 path /Users/alice/p-${idx}/f-${t}.js ${'x'.repeat(120)}\n</USER_REQUEST>`
+      }),
+      JSON.stringify({
+        step_index: stepIndex++,
+        type: 'PLANNER_RESPONSE',
+        created_at: `2026-12-28T10:${String(t % 60).padStart(2, '0')}:05.000Z`,
+        model: 'gemini-2.5-pro',
+        thinking: `Thinking ${idx}-${t} dev${idx}@example.org ${'y'.repeat(80)}`,
+        tool_calls: [
+          {
+            name: 'read_file',
+            args: {
+              path: `/Users/alice/p-${idx}/src/mod_${t}.js`,
+              api_key: 'sk-ant-secretvalue1234567890'
+            }
+          }
+        ],
+        content: `Response ${idx}-${t}:\n\n\`\`\`js\nconst v = ${t};\n\`\`\`\n${'z'.repeat(140)}`
+      })
+    );
+  }
+  const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+  fs.writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+  return { sessionId, sessionDir, transcriptPath };
+}
+
+test('async batch export: lock-free routing allows concurrent pin without lock starvation, keeps event-loop lag bounded, and verifies SHA-256 asynchronously', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-export-lockfree-');
+  const sessionIds = [];
+  for (let i = 0; i < 20; i += 1) {
+    const sid = `aa100000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`;
+    sessionIds.push(sid);
+    seedExportTranscriptSession(sandbox, sid, i + 1, 15);
+  }
+
+  // 1. Verify all three export action aliases bypass withBatchStateLock while in-flight
+  for (const action of ['export', 'export_sessions', 'batch_export']) {
+    const outDir = path.join(sandbox.rootDir, `out-alias-${action}`);
+    let exportFinished = false;
+    const delayedFs = Object.create(fs);
+    const delayedPromises = Object.create(fs.promises);
+    delayedPromises.lstat = async (targetPath, ...rest) => {
+      if (typeof targetPath === 'string' && targetPath.includes(sessionIds[0])) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      return fs.promises.lstat(targetPath, ...rest);
+    };
+    Object.defineProperty(delayedFs, 'promises', {
+      value: delayedPromises,
+      enumerable: true,
+      configurable: true
+    });
+
+    const exportPromise = dispatchSessionBatchAction(
+      {
+        action,
+        sessionIds: sessionIds.slice(0, 4),
+        format: 'html',
+        outputDir: outDir,
+        bundle: true
+      },
+      { ...sandbox.opts, fs: delayedFs }
+    ).then((res) => {
+      exportFinished = true;
+      return res;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const pinStart = performance.now();
+    const pinRes = await dispatchSessionBatchAction(
+      { action: 'pin', sessionIds: [sessionIds[0]], pinned: true },
+      sandbox.opts
+    );
+    const pinElapsedMs = performance.now() - pinStart;
+    assert.equal(pinRes.ok, true, `${action}: concurrent pin must succeed`);
+    assert.equal(
+      exportFinished,
+      false,
+      `${action}: concurrent pin must complete while export is still in flight`
+    );
+    assert.ok(
+      pinElapsedMs < 40,
+      `${action}: concurrent pin latency expected < 40 ms, got ${pinElapsedMs.toFixed(2)} ms`
+    );
+
+    const expRes = await exportPromise;
+    assert.equal(expRes.ok, true, `${action}: export must succeed`);
+    assert.equal(expRes.exportedCount, 4);
+  }
+
+  // 2. Measure event-loop lag and verify async SHA-256 verification (zero sync openSync on output files)
+  const outDir20 = path.join(sandbox.rootDir, 'out-20-html');
+  const tracker = createReadCountingFs(outDir20);
+  const measured = await measureEventLoopStall(async () => {
+    const expPromise = dispatchSessionBatchAction(
+      {
+        action: 'export',
+        sessionIds,
+        format: 'html',
+        outputDir: outDir20,
+        bundle: true,
+        includeThinking: true,
+        includeTools: true
+      },
+      { ...sandbox.opts, fs: tracker.spyFs }
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const pinStart = performance.now();
+    const pinRes = await dispatchSessionBatchAction(
+      { action: 'pin', sessionIds: [sessionIds[1]], pinned: true },
+      sandbox.opts
+    );
+    const pinLatencyMs = performance.now() - pinStart;
+    const expRes = await expPromise;
+    return { expRes, pinRes, pinLatencyMs };
+  });
+
+  assert.equal(measured.result.expRes.ok, true);
+  assert.equal(measured.result.pinRes.ok, true);
+  assert.equal(measured.result.expRes.exportedCount, 20);
+  assert.ok(
+    measured.result.pinLatencyMs < 40,
+    `concurrent pin latency during 20-session HTML export expected < 40 ms, got ${measured.result.pinLatencyMs.toFixed(2)} ms`
+  );
+  assert.ok(
+    measured.maxStallMs < 150,
+    `20-session HTML export max event-loop stall expected < 150 ms, got ${measured.maxStallMs.toFixed(2)} ms`
+  );
+  const readStats = tracker.getStats();
+  assert.equal(
+    readStats.syncPayloadOpens,
+    0,
+    'writeAndVerifyExportBufferAsync must use computeFileSha256Async rather than sync openSync'
+  );
+  assert.equal(
+    readStats.asyncReadOpens,
+    21,
+    'expected 20 per-session HTML files + 1 bundle HTML file verified asynchronously'
+  );
+
+  // 3. Verify EXPORT_BYTE_VERIFY_FAILED is thrown when post-write async SHA-256 read detects mismatch
+  const corruptOutDir = path.join(sandbox.rootDir, 'out-corrupt-verify');
+  const corruptFs = Object.create(fs);
+  const corruptPromises = Object.create(fs.promises);
+  corruptPromises.open = async (targetPath, flags, mode) => {
+    const fh = await fs.promises.open(targetPath, flags, mode);
+    if (
+      typeof targetPath === 'string' &&
+      path.resolve(targetPath).startsWith(path.resolve(corruptOutDir)) &&
+      flags === 'r'
+    ) {
+      const origRead = fh.read.bind(fh);
+      fh.read = async (buf, offset, length, position) => {
+        const res = await origRead(buf, offset, length, position);
+        if (res.bytesRead > 0) {
+          buf[offset] ^= 0xff;
+        }
+        return res;
+      };
+    }
+    return fh;
+  };
+  Object.defineProperty(corruptFs, 'promises', {
+    value: corruptPromises,
+    enumerable: true,
+    configurable: true
+  });
+
+  const corruptRes = await dispatchSessionBatchAction(
+    {
+      action: 'export',
+      sessionIds: [sessionIds[0]],
+      format: 'md',
+      outputDir: corruptOutDir
+    },
+    { ...sandbox.opts, fs: corruptFs }
+  );
+  assert.equal(corruptRes.ok, false);
+  assert.equal(corruptRes.code, 'EXPORT_BYTE_VERIFY_FAILED');
+});
+
+test('async batch export: single-pass rendering skips unused formats and avoids duplicate HTML renders', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-export-singlepass-');
+  const sessionIds = [
+    'ab100000-0000-4000-8000-000000000001',
+    'ab100000-0000-4000-8000-000000000002',
+    'ab100000-0000-4000-8000-000000000003'
+  ];
+  sessionIds.forEach((sid, idx) => seedExportTranscriptSession(sandbox, sid, idx + 1, 6));
+
+  const exportModPath = require.resolve('../lib/meter-session-export');
+  const batchModPath = require.resolve('../lib/meter-session-batch');
+  const origExportCache = require.cache[exportModPath];
+  const origBatchCache = require.cache[batchModPath];
+  const realExportMod = require(exportModPath);
+
+  let mdRenderCount = 0;
+  let htmlRenderCount = 0;
+  const wrappedExportMod = {
+    ...realExportMod,
+    renderTranscriptMarkdown(...args) {
+      mdRenderCount += 1;
+      return realExportMod.renderTranscriptMarkdown(...args);
+    },
+    renderTranscriptHtml(...args) {
+      htmlRenderCount += 1;
+      return realExportMod.renderTranscriptHtml(...args);
+    }
+  };
+
+  require.cache[exportModPath] = {
+    id: exportModPath,
+    filename: exportModPath,
+    loaded: true,
+    exports: wrappedExportMod
+  };
+  delete require.cache[batchModPath];
+
+  try {
+    const { batchExportSessions: spiedBatchExport } = require(batchModPath);
+
+    // HTML with outputDir + bundle: true -> 0 md renders, exactly 3 html renders (1 per session)
+    mdRenderCount = 0;
+    htmlRenderCount = 0;
+    const htmlDirRes = await spiedBatchExport(
+      {
+        sessionIds,
+        format: 'html',
+        outputDir: path.join(sandbox.rootDir, 'out-html'),
+        bundle: true
+      },
+      sandbox.opts
+    );
+    assert.equal(htmlDirRes.ok, true);
+    assert.equal(mdRenderCount, 0, 'renderTranscriptMarkdown must not run for HTML export');
+    assert.equal(
+      htmlRenderCount,
+      sessionIds.length,
+      'renderTranscriptHtml must run at most once per session for HTML dir+bundle export'
+    );
+
+    // HTML with returnContent: true -> 0 md renders, exactly 3 html renders
+    mdRenderCount = 0;
+    htmlRenderCount = 0;
+    const htmlInlineRes = await spiedBatchExport(
+      {
+        sessionIds,
+        format: 'html',
+        returnContent: true
+      },
+      sandbox.opts
+    );
+    assert.equal(htmlInlineRes.ok, true);
+    assert.equal(mdRenderCount, 0);
+    assert.equal(htmlRenderCount, sessionIds.length);
+
+    // JSON with outputDir + bundle: true -> 0 md renders, 0 html renders
+    mdRenderCount = 0;
+    htmlRenderCount = 0;
+    const jsonDirRes = await spiedBatchExport(
+      {
+        sessionIds,
+        format: 'json',
+        outputDir: path.join(sandbox.rootDir, 'out-json'),
+        bundle: true
+      },
+      sandbox.opts
+    );
+    assert.equal(jsonDirRes.ok, true);
+    assert.equal(mdRenderCount, 0, 'renderTranscriptMarkdown must not run for JSON export');
+    assert.equal(htmlRenderCount, 0, 'renderTranscriptHtml must not run for JSON export');
+
+    // MD with outputDir + bundle: true -> exactly 3 md renders, 0 html renders
+    mdRenderCount = 0;
+    htmlRenderCount = 0;
+    const mdDirRes = await spiedBatchExport(
+      {
+        sessionIds,
+        format: 'md',
+        outputDir: path.join(sandbox.rootDir, 'out-md'),
+        bundle: true
+      },
+      sandbox.opts
+    );
+    assert.equal(mdDirRes.ok, true);
+    assert.equal(mdRenderCount, sessionIds.length);
+    assert.equal(htmlRenderCount, 0);
+  } finally {
+    if (origExportCache) {
+      require.cache[exportModPath] = origExportCache;
+    } else {
+      delete require.cache[exportModPath];
+    }
+    if (origBatchCache) {
+      require.cache[batchModPath] = origBatchCache;
+    } else {
+      delete require.cache[batchModPath];
+    }
+  }
+});
+
+test('async batch export: deterministic ordering for skipMissing true/false and byte-identical parity with sync-only fs fallback', async (t) => {
+  const sandbox = createSandbox(t, 'acv-async-export-order-');
+  const s1 = 'ac100000-0000-4000-8000-000000000001';
+  const s2Missing = 'ac100000-0000-4000-8000-000000000002';
+  const s3 = 'ac100000-0000-4000-8000-000000000003';
+  const s4Missing = 'ac100000-0000-4000-8000-000000000004';
+  const s5 = 'ac100000-0000-4000-8000-000000000005';
+
+  seedExportTranscriptSession(sandbox, s1, 1, 5);
+  seedExportTranscriptSession(sandbox, s3, 3, 5);
+  seedExportTranscriptSession(sandbox, s5, 5, 5);
+  const allIds = [s1, s2Missing, s3, s4Missing, s5];
+
+  // Delay earlier sessions so later sessions resolve first in the concurrency pool
+  const staggeredFs = Object.create(fs);
+  const staggeredPromises = Object.create(fs.promises);
+  staggeredPromises.lstat = async (targetPath, ...rest) => {
+    if (typeof targetPath === 'string') {
+      if (targetPath.includes(s1) || targetPath.includes(s2Missing)) {
+        await new Promise((resolve) => setTimeout(resolve, 35));
+      } else if (targetPath.includes(s3)) {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+      }
+    }
+    return fs.promises.lstat(targetPath, ...rest);
+  };
+  Object.defineProperty(staggeredFs, 'promises', {
+    value: staggeredPromises,
+    enumerable: true,
+    configurable: true
+  });
+
+  // skipMissing: false must fail deterministically on the FIRST missing session (s2Missing, not s4Missing)
+  const failRes = await batchExportSessions(
+    {
+      sessionIds: allIds,
+      format: 'md',
+      returnContent: true,
+      skipMissing: false
+    },
+    { ...sandbox.opts, fs: staggeredFs }
+  );
+  assert.equal(failRes.ok, false);
+  assert.equal(failRes.code, 'TRANSCRIPT_NOT_FOUND');
+  assert.equal(failRes.sessionId, s2Missing);
+
+  // skipMissing: true must preserve input order for exportedFiles, numbered filenames, and skippedSessions
+  const skipOutDir = path.join(sandbox.rootDir, 'out-skip-true');
+  const skipRes = await batchExportSessions(
+    {
+      sessionIds: allIds,
+      format: 'md',
+      outputDir: skipOutDir,
+      bundle: true,
+      skipMissing: true
+    },
+    { ...sandbox.opts, fs: staggeredFs }
+  );
+  assert.equal(skipRes.ok, true);
+  assert.deepEqual(
+    skipRes.files.map((f) => f.sessionId),
+    [s1, s3, s5]
+  );
+  assert.equal(path.basename(skipRes.files[0].savedPath).startsWith('01-'), true);
+  assert.equal(path.basename(skipRes.files[1].savedPath).startsWith('02-'), true);
+  assert.equal(path.basename(skipRes.files[2].savedPath).startsWith('03-'), true);
+  assert.deepEqual(skipRes.skippedSessions, [
+    { sessionId: s2Missing, reason: 'TRANSCRIPT_NOT_FOUND' },
+    { sessionId: s4Missing, reason: 'TRANSCRIPT_NOT_FOUND' }
+  ]);
+
+  // Sync-only fs (without fs.promises) must produce byte-identical outputs and redactionStats across md/html/json
+  const syncOnlyFs = {};
+  for (const key of Object.keys(fs)) {
+    if (key === 'promises') continue;
+    const val = fs[key];
+    syncOnlyFs[key] = typeof val === 'function' ? val.bind(fs) : val;
+  }
+
+  const validIds = [s1, s3, s5];
+  const fixedExportedAt = '2026-12-28T12:00:00.000Z';
+  for (const format of ['md', 'html', 'json']) {
+    const asyncOutDir = path.join(sandbox.rootDir, `parity-async-${format}`);
+    const syncOutDir = path.join(sandbox.rootDir, `parity-sync-${format}`);
+    const common = {
+      sessionIds: validIds,
+      format,
+      bundle: true,
+      includeThinking: true,
+      includeTools: true,
+      redactSecrets: true,
+      redactPiiAndPaths: true,
+      exportedAt: fixedExportedAt
+    };
+
+    const asyncRes = await batchExportSessions({ ...common, outputDir: asyncOutDir }, sandbox.opts);
+    const syncRes = await batchExportSessions(
+      { ...common, outputDir: syncOutDir },
+      { ...sandbox.opts, fs: syncOnlyFs }
+    );
+
+    assert.equal(asyncRes.ok, true);
+    assert.equal(syncRes.ok, true);
+    assert.equal(asyncRes.totalBytes, syncRes.totalBytes);
+    assert.equal(asyncRes.bundleSha256, syncRes.bundleSha256);
+    assert.deepEqual(asyncRes.redactionStats, syncRes.redactionStats);
+    assert.deepEqual(
+      asyncRes.files.map((f) => [f.sessionId, path.basename(f.savedPath), f.byteLength, f.sha256]),
+      syncRes.files.map((f) => [f.sessionId, path.basename(f.savedPath), f.byteLength, f.sha256])
+    );
+
+    // Also verify outputPath and returnContent: true produce identical bundleSha256 & redactionStats
+    const outputPathFile = path.join(sandbox.rootDir, `parity-outpath.${format}`);
+    const pathRes = await batchExportSessions(
+      { ...common, bundle: false, outputPath: outputPathFile },
+      sandbox.opts
+    );
+    const inlineRes = await batchExportSessions(
+      { ...common, bundle: false, returnContent: true },
+      sandbox.opts
+    );
+    assert.equal(pathRes.ok, true);
+    assert.equal(inlineRes.ok, true);
+    assert.equal(pathRes.bundleSha256, asyncRes.bundleSha256);
+    assert.equal(inlineRes.bundleSha256, asyncRes.bundleSha256);
+    assert.deepEqual(pathRes.redactionStats, asyncRes.redactionStats);
+    assert.deepEqual(inlineRes.redactionStats, asyncRes.redactionStats);
   }
 });
