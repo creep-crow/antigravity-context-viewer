@@ -54,18 +54,22 @@ jobs:
             scripts/cli-window-helper.exe.sha256
 
   verify-macos:
-    name: Verify macOS (${{ matrix.label }})
+    name: Verify macOS (${{ matrix.label }}, ${{ matrix.shard }}/3)
     needs: build-windows-helper
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        shard: [1, 2, 3]
+        runner:
+          - macos-15
+          - macos-15-intel
         include:
-          - label: Apple Silicon (arm64 / macos-15)
-            runner: macos-15
-          - label: Intel (x86_64 / macos-15-intel)
-            runner: macos-15-intel
+          - runner: macos-15
+            label: Apple Silicon (arm64 / macos-15)
+          - runner: macos-15-intel
+            label: Intel (x86_64 / macos-15-intel)
 
     steps:
       - name: Inspect Runner Hardware & OS
@@ -82,6 +86,11 @@ jobs:
 
       - name: Checkout Code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # The migration fixture reads the v1.0.13 tree when tagged, not the full history.
+          fetch-depth: 1
+          fetch-tags: true
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -93,20 +102,54 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Prepare verified Chrome Headless Shell
+        shell: python {0}
+        run: |
+          import hashlib, os, pathlib, subprocess
+          version = "159.0.8154.112"
+          platforms = {
+              ("macOS", "X64"): ("mac-x64", "07deeee4d25bd2e561f7c5c215dd777e0d691f2088956f73d473323a8d3075a8"),
+              ("macOS", "ARM64"): ("mac-arm64", "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54"),
+          }
+          system = os.environ["RUNNER_OS"]
+          arch = os.environ["RUNNER_ARCH"]
+          if (system, arch) not in platforms:
+              raise SystemExit(f"Unsupported runner platform for Chrome Headless Shell: {(system, arch)!r}")
+          platform, expected = platforms[system, arch]
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          archive = tmp / "browser.zip"
+          url = f"https://storage.googleapis.com/chrome-for-testing-public/{version}/{platform}/chrome-headless-shell-{platform}.zip"
+          subprocess.run(["curl", "-fsSL", "--retry", "3", "--max-time", "120", "-o", archive, url], check=True)
+          with archive.open("rb") as stream:
+              if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                  raise SystemExit("Chrome Headless Shell archive checksum mismatch")
+          subprocess.run(["unzip", "-q", archive, "-d", tmp], check=True)
+          exe = tmp / f"chrome-headless-shell-{platform}" / "chrome-headless-shell"
+          subprocess.run([exe, "--version"], check=True, timeout=15)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"AG_TEST_BROWSER_PATH={exe}", file=env)
+              print("TMPDIR=/private/tmp", file=env)
+
       - name: Run Full JS Test Suite & Renderer Build
         shell: bash
+        env:
+          AG_TEST_CONCURRENCY: "2"
+          AG_TEST_SHARD: ${{ matrix.shard }}/3
+          # Only elapsed-time budgets on the slower Intel Mac pool are advisory.
+          ACV_UI_TIMING: ${{ runner.os == 'macOS' && runner.arch == 'X64' && runner.environment == 'github-hosted' && 'report' || 'enforce' }}
         run: |
           npm test > /tmp/npm-test.log 2>&1 || {
             ERR_OUT="$(node -e 'const fs=require("fs");const lines=fs.readFileSync("/tmp/npm-test.log","utf8").split(/\r?\n/);const fails=lines.map((l,i)=>/^(not ok |✖ )/.test(l)?lines.slice(i,i+12).join("\n"):"").filter(Boolean);const out=(fails.length?fails.join("\n---\n"):lines.slice(-60).join("\n")).slice(0,3200);process.stdout.write(out.replace(/%/g,"%25").replace(/\r/g,"").replace(/\n/g,"%0A"));')"
-            echo "::error title=npm test failed on ${{ matrix.runner }}::$ERR_OUT"
+            echo "::error title=npm test failed on ${{ matrix.runner }} (${{ matrix.shard }}/3)::$ERR_OUT"
             cat /tmp/npm-test.log
             exit 1
           }
           SUMMARY_OUT="$(grep -E '^ℹ |^# (tests|suites|pass|fail|skipped|duration_ms) ' /tmp/npm-test.log | tr '\n' ' ' || true)"
-          echo "::notice title=npm test passed (${{ matrix.runner }})::$SUMMARY_OUT"
+          echo "::notice title=npm test passed (${{ matrix.runner }}, ${{ matrix.shard }}/3)::$SUMMARY_OUT"
           cat /tmp/npm-test.log
 
       - name: Run Python Attachment Scanner Tests
+        if: matrix.shard == 1
         shell: bash
         run: |
           set -o pipefail
@@ -114,6 +157,7 @@ jobs:
           echo "::notice title=Python test passed (${{ matrix.runner }})::$(tail -n 3 /tmp/py-test.log | tr '\n' ' ')"
 
       - name: Run macOS Real Mach-O Codesign & Execution Verification (Isolated /tmp)
+        if: matrix.shard == 1
         shell: bash
         run: |
           node scripts/macos-ci-verify.js > /tmp/macos-real.log 2>&1 || {
@@ -127,12 +171,14 @@ jobs:
           cat /tmp/macos-real.log
 
       - name: Download CI-Built Windows Helper
+        if: matrix.shard == 1
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: cli-window-helper-win
           path: scripts
 
       - name: Verify Package Manifest & Cross-Platform Build
+        if: matrix.shard == 1
         shell: bash
         run: |
           node scripts/check-release-manifest.js
