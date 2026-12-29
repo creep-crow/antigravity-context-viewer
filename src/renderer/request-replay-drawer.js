@@ -1402,6 +1402,9 @@
     mountRoot.appendChild(backdrop);
 
     const paneDomMap = new Map();
+    const compareTtftCellMap = new Map();
+    const dirtyPaneMap = new Map();
+    const toolCallArgsCache = new WeakMap();
     let compareWrapEl = null;
     let diffOutputWrapEl = null;
     const diffThrottleMs = Number.isFinite(Number(options.diffThrottleMs)) && Number(options.diffThrottleMs) >= 0
@@ -1411,6 +1414,88 @@
     let diffRenderRafId = null;
     let diffRenderScheduled = false;
     let diffLastRenderedAt = 0;
+    let outputRenderRafId = null;
+    let outputRenderScheduled = false;
+
+    function cancelScheduledOutputRender() {
+      if (outputRenderRafId !== null && win && typeof win.cancelAnimationFrame === 'function') {
+        try { win.cancelAnimationFrame(outputRenderRafId); } catch {}
+      }
+      outputRenderRafId = null;
+      outputRenderScheduled = false;
+      dirtyPaneMap.clear();
+    }
+
+    function markPaneDirty(paneId, patch) {
+      if (!paneId) return;
+      let dirty = dirtyPaneMap.get(paneId);
+      if (!dirty) {
+        dirty = { text: false, reasoning: false, toolCalls: false, ttft: false };
+        dirtyPaneMap.set(paneId, dirty);
+      }
+      if (patch.text) dirty.text = true;
+      if (patch.reasoning) dirty.reasoning = true;
+      if (patch.toolCalls) dirty.toolCalls = true;
+      if (patch.ttft) dirty.ttft = true;
+    }
+
+    function flushScheduledOutputRender() {
+      outputRenderRafId = null;
+      outputRenderScheduled = false;
+      if (state.disposed || !state.open) {
+        dirtyPaneMap.clear();
+        return;
+      }
+      if (dirtyPaneMap.size === 0) return;
+      const copy = resolveReplayCopy(state.lang);
+      const entries = Array.from(dirtyPaneMap.entries());
+      dirtyPaneMap.clear();
+      let shouldScheduleDiff = false;
+      for (const [paneId, dirty] of entries) {
+        const pane = findPaneById(paneId);
+        if (!pane) continue;
+        if (dirty.ttft) {
+          const ttftCell = compareTtftCellMap.get(pane.id);
+          if (ttftCell) {
+            ttftCell.textContent = fmtMs(pane.metrics?.ttftMs);
+          }
+        }
+        const refs = paneDomMap.get(pane.id);
+        if (refs) {
+          if (dirty.reasoning && refs.reasoningDetailsEl && refs.reasoningPreEl) {
+            refs.reasoningDetailsEl.hidden = !pane.streamReasoning;
+            refs.reasoningPreEl.textContent = pane.streamReasoning;
+          }
+          if (dirty.text && refs.outputPreEl) {
+            refs.outputPreEl.textContent = pane.streamText || (pane.running ? copy.running : copy.outputEmpty);
+          }
+          if (dirty.toolCalls && refs.toolCallsWrapEl) {
+            renderPaneToolCalls(refs, pane.toolCalls, copy);
+          }
+        }
+        if (
+          dirty.text &&
+          state.diffEnabled &&
+          (state.diffLeftKey === `pane:${pane.id}` || state.diffRightKey === `pane:${pane.id}`)
+        ) {
+          shouldScheduleDiff = true;
+        }
+      }
+      if (shouldScheduleDiff) {
+        scheduleDiffRender();
+      }
+    }
+
+    function scheduleOutputRender() {
+      if (state.disposed || !state.open || dirtyPaneMap.size === 0) return;
+      if (win && typeof win.requestAnimationFrame === 'function') {
+        if (outputRenderScheduled) return;
+        outputRenderScheduled = true;
+        outputRenderRafId = win.requestAnimationFrame(flushScheduledOutputRender);
+      } else {
+        flushScheduledOutputRender();
+      }
+    }
 
     function cancelScheduledDiffRender() {
       if (diffRenderTimer !== null) {
@@ -1469,25 +1554,33 @@
 
         if (evt.type === 'start') {
           pane.redactedTotal = Number(evt.redactionStats?.total ?? evt.redactionStats?.totalRedacted ?? 0);
-          renderOutputOnly(pane.id);
         } else if (evt.type === 'delta') {
+          const patch = { text: false, reasoning: false, ttft: false };
           if (typeof evt.thought === 'string' && evt.thought) {
             pane.streamReasoning += evt.thought;
+            patch.reasoning = true;
           }
           if (typeof evt.text === 'string' && evt.text) {
             pane.streamText += evt.text;
+            patch.text = true;
           }
-          if (evt.ttftMs != null) {
+          if (evt.ttftMs != null && pane.metrics?.ttftMs !== evt.ttftMs) {
             pane.metrics = {
               ...(pane.metrics || {}),
               ttftMs: evt.ttftMs
             };
+            patch.ttft = true;
           }
-          renderOutputOnly(pane.id);
+          if (patch.text || patch.reasoning || patch.ttft) {
+            markPaneDirty(pane.id, patch);
+            scheduleOutputRender();
+          }
         } else if (evt.type === 'tool_call' && evt.toolCall) {
           pane.toolCalls.push(evt.toolCall);
-          renderOutputOnly(pane.id);
+          markPaneDirty(pane.id, { toolCalls: true });
+          scheduleOutputRender();
         } else if (evt.type === 'done') {
+          cancelScheduledOutputRender();
           pane.running = false;
           pane.cancelling = false;
           pane.activeReplayId = '';
@@ -1505,6 +1598,7 @@
           pane.statusText = resolveReplayCopy(state.lang).statusCompleted;
           render();
         } else if (evt.type === 'error') {
+          cancelScheduledOutputRender();
           pane.running = false;
           pane.cancelling = false;
           pane.activeReplayId = '';
@@ -1627,6 +1721,7 @@
       }
     }
     function buildCompareTable(copy) {
+      compareTtftCellMap.clear();
       const table = doc.createElement('table');
       table.className = 'ag-replay-compare-table';
       const thead = doc.createElement('thead');
@@ -1652,6 +1747,7 @@
       const b = state.baseline || {};
       const rowDefs = [
         {
+          key: 'model',
           label: copy.metricModel,
           orig: b.modelLabel || b.model || '—',
           getVal: (pane) => {
@@ -1662,21 +1758,25 @@
           }
         },
         {
+          key: 'ttft',
           label: copy.metricTtft,
           orig: fmtMs(b.ttftMs),
           getVal: (pane) => fmtMs(pane.metrics?.ttftMs)
         },
         {
+          key: 'duration',
           label: copy.metricDuration,
           orig: fmtMs(b.durationMs),
           getVal: (pane) => fmtMs(pane.metrics?.durationMs)
         },
         {
+          key: 'tokens',
           label: copy.metricTokens,
           orig: fmtTokPair(b.inputTokens, b.outputTokens),
           getVal: (pane) => fmtTokPair(pane.metrics?.inputTokens, pane.metrics?.outputTokens)
         },
         {
+          key: 'cost',
           label: copy.metricCost,
           orig: fmtUsd(b.costUsd),
           getVal: (pane) => fmtUsd(pane.metrics?.costUsd)
@@ -1694,6 +1794,9 @@
         for (const pane of state.panes) {
           const td = doc.createElement('td');
           td.textContent = row.getVal(pane);
+          if (row.key === 'ttft') {
+            compareTtftCellMap.set(pane.id, td);
+          }
           tr.appendChild(td);
         }
         tbody.appendChild(tr);
@@ -1731,6 +1834,7 @@
         if (prevScrollTop !== null) diffOutputWrapEl.scrollTop = prevScrollTop;
         return;
       }
+      const frag = doc.createDocumentFragment();
       for (const ln of lines) {
         const row = doc.createElement('div');
         const prefix = ln.type === 'add' ? '+ ' : (ln.type === 'del' ? '- ' : '  ');
@@ -1739,71 +1843,77 @@
             ? 'ag-replay-diff-line ag-replay-diff-add'
             : (ln.type === 'del' ? 'ag-replay-diff-line ag-replay-diff-del' : 'ag-replay-diff-line ag-replay-diff-eq');
         row.textContent = `${prefix}${ln.text}`;
-        diffOutputWrapEl.appendChild(row);
+        frag.appendChild(row);
       }
+      diffOutputWrapEl.appendChild(frag);
       if (prevScrollTop !== null) {
         diffOutputWrapEl.scrollTop = prevScrollTop;
       }
     }
 
-    function renderPaneToolCalls(wrapEl, toolCalls, copy) {
-      if (!wrapEl) return;
-      wrapEl.replaceChildren();
-      wrapEl.hidden = toolCalls.length === 0;
-      if (toolCalls.length === 0) return;
-      const ttl = doc.createElement('div');
-      ttl.className = 'ag-replay-sec-title';
-      ttl.textContent = formatTemplate(copy.toolCallsTitle, { n: toolCalls.length });
-      wrapEl.appendChild(ttl);
-      for (const tc of toolCalls) {
-        const card = doc.createElement('div');
-        card.className = 'ag-replay-tool-card';
-        const nm = doc.createElement('div');
-        nm.className = 'ag-replay-tool-name';
-        nm.textContent = String(tc.name || 'tool');
-        const pre = doc.createElement('pre');
-        pre.className = 'ag-replay-pre';
-        try {
-          pre.textContent = JSON.stringify(tc.args || {}, null, 2);
-        } catch {
-          pre.textContent = '{}';
-        }
-        card.appendChild(nm);
-        card.appendChild(pre);
-        wrapEl.appendChild(card);
+    function formatToolCallArgs(tc) {
+      if (tc && typeof tc === 'object' && toolCallArgsCache.has(tc)) {
+        return toolCallArgsCache.get(tc);
       }
+      let formatted;
+      try {
+        formatted = JSON.stringify(tc?.args || {}, null, 2);
+      } catch {
+        formatted = '{}';
+      }
+      if (tc && typeof tc === 'object') {
+        toolCallArgsCache.set(tc, formatted);
+      }
+      return formatted;
     }
 
-    function renderOutputOnly(paneId) {
-      const copy = resolveReplayCopy(state.lang);
-      if (compareWrapEl) {
-        const oldTable = compareWrapEl.querySelector('table');
-        const nextTable = buildCompareTable(copy);
-        if (oldTable) oldTable.replaceWith(nextTable);
-        else compareWrapEl.appendChild(nextTable);
+    function renderPaneToolCalls(refs, toolCalls, copy) {
+      const wrapEl = refs && refs.toolCallsWrapEl;
+      if (!wrapEl) return;
+      const list = Array.isArray(toolCalls) ? toolCalls : [];
+      if (list.length === 0) {
+        if (refs.renderedToolCallCount > 0 || (wrapEl.children && wrapEl.children.length > 0)) {
+          wrapEl.replaceChildren();
+        }
+        refs.toolCallsTitleEl = null;
+        refs.renderedToolCallCount = 0;
+        wrapEl.hidden = true;
+        return;
       }
-      const targetPanes = paneId ? [findPaneById(paneId)].filter(Boolean) : state.panes;
-      for (const pane of targetPanes) {
-        const refs = paneDomMap.get(pane.id);
-        if (!refs) continue;
-        if (refs.reasoningDetailsEl && refs.reasoningPreEl) {
-          refs.reasoningDetailsEl.hidden = !pane.streamReasoning;
-          refs.reasoningPreEl.textContent = pane.streamReasoning;
-        }
-        if (refs.outputPreEl) {
-          refs.outputPreEl.textContent = pane.streamText || (pane.running ? copy.running : copy.outputEmpty);
-        }
-        if (refs.toolCallsWrapEl) {
-          renderPaneToolCalls(refs.toolCallsWrapEl, pane.toolCalls, copy);
-        }
+      wrapEl.hidden = false;
+      if (refs.renderedToolCallCount > list.length) {
+        wrapEl.replaceChildren();
+        refs.toolCallsTitleEl = null;
+        refs.renderedToolCallCount = 0;
       }
-      if (state.diffEnabled) {
-        const affectsDiff = !paneId ||
-          state.diffLeftKey === `pane:${paneId}` ||
-          state.diffRightKey === `pane:${paneId}`;
-        if (affectsDiff) {
-          scheduleDiffRender();
+      const titleText = formatTemplate(copy.toolCallsTitle, { n: list.length });
+      if (!refs.toolCallsTitleEl) {
+        const ttl = doc.createElement('div');
+        ttl.className = 'ag-replay-sec-title';
+        ttl.textContent = titleText;
+        wrapEl.appendChild(ttl);
+        refs.toolCallsTitleEl = ttl;
+      } else {
+        refs.toolCallsTitleEl.textContent = titleText;
+      }
+      if (refs.renderedToolCallCount < list.length) {
+        const frag = doc.createDocumentFragment();
+        for (let i = refs.renderedToolCallCount; i < list.length; i += 1) {
+          const tc = list[i];
+          const card = doc.createElement('div');
+          card.className = 'ag-replay-tool-card';
+          const nm = doc.createElement('div');
+          nm.className = 'ag-replay-tool-name';
+          nm.textContent = String(tc.name || 'tool');
+          const pre = doc.createElement('pre');
+          pre.className = 'ag-replay-pre';
+          pre.textContent = formatToolCallArgs(tc);
+          card.appendChild(nm);
+          card.appendChild(pre);
+          frag.appendChild(card);
         }
+        wrapEl.appendChild(frag);
+        refs.renderedToolCallCount = list.length;
       }
     }
 
@@ -2018,16 +2128,19 @@
       const toolCallsWrapEl = doc.createElement('div');
       toolCallsWrapEl.hidden = pane.toolCalls.length === 0;
       outBox.appendChild(toolCallsWrapEl);
-      if (pane.toolCalls.length > 0) {
-        renderPaneToolCalls(toolCallsWrapEl, pane.toolCalls, copy);
-      }
 
-      paneDomMap.set(pane.id, {
+      const refs = {
         outputPreEl,
         reasoningDetailsEl,
         reasoningPreEl,
-        toolCallsWrapEl
-      });
+        toolCallsWrapEl,
+        toolCallsTitleEl: null,
+        renderedToolCallCount: 0
+      };
+      paneDomMap.set(pane.id, refs);
+      if (pane.toolCalls.length > 0) {
+        renderPaneToolCalls(refs, pane.toolCalls, copy);
+      }
       return outBox;
     }
 
@@ -2135,6 +2248,8 @@
 
     function render() {
       cancelScheduledDiffRender();
+      cancelScheduledOutputRender();
+      compareTtftCellMap.clear();
       const prevDiffScrollTop = diffOutputWrapEl && typeof diffOutputWrapEl.scrollTop === 'number'
         ? diffOutputWrapEl.scrollTop
         : null;
@@ -2624,6 +2739,9 @@
       state.loadingModels = false;
       backdrop.hidden = true;
       cancelScheduledDiffRender();
+      cancelScheduledOutputRender();
+      compareTtftCellMap.clear();
+      paneDomMap.clear();
       if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
         await abortAllPanes();
       }
@@ -2729,6 +2847,11 @@
       state.loadingContext = false;
       state.loadingModels = false;
       cancelScheduledDiffRender();
+      cancelScheduledOutputRender();
+      compareTtftCellMap.clear();
+      paneDomMap.clear();
+      compareWrapEl = null;
+      diffOutputWrapEl = null;
       if (anyPaneRunning() || state.panes.some((p) => p.activeReplayId)) {
         void abortAllPanes();
       }

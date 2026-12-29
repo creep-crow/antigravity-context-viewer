@@ -3921,3 +3921,449 @@ test('renderer replay drawer preserves textarea focus and cursor selection acros
 
   drawer.dispose();
 });
+
+test('renderer replay drawer batches streaming DOM updates on rAF with in-place TTFT, append-only tool calls, DocumentFragment diff, and lifecycle cancellation', async () => {
+  const drawerSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'renderer', 'request-replay-drawer.js'),
+    'utf8'
+  );
+  let jsonStringifyCalls = 0;
+  const instrumentedJSON = {
+    parse: JSON.parse.bind(JSON),
+    stringify(...args) {
+      jsonStringifyCalls += 1;
+      return JSON.stringify(...args);
+    }
+  };
+  const sandbox = { window: {}, globalThis: {}, module: { exports: {} }, JSON: instrumentedJSON };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(drawerSrc, sandbox);
+  const mod = sandbox.AGRequestReplayDrawer;
+
+  let createdElementCount = 0;
+  let tableReplaceWithCount = 0;
+  const toolContainerReplaceChildrenCounts = new Map();
+
+  function makeEl(tag) {
+    createdElementCount += 1;
+    const listeners = new Map();
+    const attrs = new Map();
+    let _textContent = '';
+    let textContentWriteCount = 0;
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      className: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      hidden: false,
+      scrollTop: 0,
+      children: [],
+      style: {},
+      get textContent() {
+        return _textContent;
+      },
+      set textContent(v) {
+        textContentWriteCount += 1;
+        _textContent = String(v ?? '');
+      },
+      get _textContentWriteCount() {
+        return textContentWriteCount;
+      },
+      set _textContentWriteCount(v) {
+        textContentWriteCount = v;
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      appendChild(child) {
+        if (child && child._isFragment) {
+          for (const c of child.children) {
+            c.parentNode = el;
+            el.children.push(c);
+          }
+          child.children = [];
+          return child;
+        }
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      replaceChildren(...nodes) {
+        if (toolContainerReplaceChildrenCounts.has(el)) {
+          toolContainerReplaceChildrenCounts.set(
+            el,
+            toolContainerReplaceChildrenCounts.get(el) + 1
+          );
+        }
+        el.children = [];
+        for (const n of nodes) el.appendChild(n);
+      },
+      replaceWith(next) {
+        if (el.tagName === 'TABLE') {
+          tableReplaceWithCount += 1;
+        }
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) {
+          next.parentNode = el.parentNode;
+          el.parentNode.children[idx] = next;
+        }
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const i = list.indexOf(fn);
+        if (i >= 0) list.splice(i, 1);
+      },
+      dispatch(type, ev = {}) {
+        for (const fn of listeners.get(type) || []) fn(ev);
+      },
+      querySelector(sel) {
+        const attrMatch = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+        const tagMatch = /^[a-z]+$/i.test(sel) ? sel.toUpperCase() : null;
+        const idMatch = sel.startsWith('#') ? sel.slice(1) : null;
+        const visit = (node) => {
+          for (const ch of node.children || []) {
+            if (idMatch && ch.id === idMatch) return ch;
+            if (tagMatch && ch.tagName === tagMatch) return ch;
+            if (attrMatch) {
+              const val = ch.getAttribute(attrMatch[1]);
+              if (val !== null && (attrMatch[2] === undefined || val === attrMatch[2])) return ch;
+            }
+            const nested = visit(ch);
+            if (nested) return nested;
+          }
+          return null;
+        };
+        return visit(el);
+      }
+    };
+    return el;
+  }
+
+  const fakeDoc = {
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      }
+    })
+  };
+
+  const rafQueue = [];
+  const cancelledRafIds = [];
+  let rafIdSeq = 0;
+  const fakeWin = {
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame(fn) {
+      rafIdSeq += 1;
+      rafQueue.push({ id: rafIdSeq, fn });
+      return rafIdSeq;
+    },
+    cancelAnimationFrame(id) {
+      cancelledRafIds.push(id);
+      const idx = rafQueue.findIndex((item) => item.id === id);
+      if (idx >= 0) rafQueue.splice(idx, 1);
+    }
+  };
+  const flushNextFrame = () => {
+    const batch = rafQueue.splice(0, rafQueue.length);
+    for (const item of batch) item.fn();
+  };
+
+  let eventHandler = null;
+  const execCalls = [];
+  const drawer = mod.createRequestReplayDrawer({
+    document: fakeDoc,
+    window: fakeWin,
+    mountRoot: fakeDoc.body,
+    lang: 'en',
+    theme: 'dark',
+    diffThrottleMs: 0,
+    listModels: async () => ({
+      ok: true,
+      models: [
+        { slug: 'm-a', id: 'm-a', upstreamId: 'm-a', label: 'Model A' },
+        { slug: 'm-b', id: 'm-b', upstreamId: 'm-b', label: 'Model B' },
+        { slug: 'm-c', id: 'm-c', upstreamId: 'm-c', label: 'Model C' },
+        { slug: 'm-d', id: 'm-d', upstreamId: 'm-d', label: 'Model D' }
+      ]
+    }),
+    executeReplay: (payload) =>
+      new Promise((resolve) => {
+        execCalls.push({ payload, resolve });
+      }),
+    abortReplay: async () => ({ ok: true, aborted: true }),
+    onReplayEvent: (cb) => {
+      eventHandler = cb;
+      return () => {
+        eventHandler = null;
+      };
+    }
+  });
+
+  await drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Compare outputs.',
+      messages: [{ role: 'user', text: 'Benchmark streaming.' }],
+      tools: [],
+      metadataOnly: false,
+      baselineResponseText: 'Line 0\nBaseline line 1\nBaseline line 2',
+      baseline: { modelLabel: 'Model A', ttftMs: 420, durationMs: 1200 }
+    }
+  });
+
+  drawer.addVariantPane();
+  drawer.addVariantPane();
+  drawer.addVariantPane();
+  assert.equal(drawer.getState().panes.length, 4);
+
+  const runAllP = drawer.runAllPanes();
+  const panes = drawer.getState().panes;
+  assert.equal(panes.length, 4);
+
+  const compareTableBefore = drawer.elements.panel.querySelector('table');
+  assert.ok(compareTableBefore);
+  const tbodyRows = compareTableBefore.children[1].children;
+  const ttftRowCells = tbodyRows[1].children.slice(2);
+  assert.equal(ttftRowCells.length, 4);
+
+  const outputPres = panes.map((p) =>
+    drawer.elements.panel.querySelector(`[data-ag-replay-output="${p.id}"]`)
+  );
+  for (const pre of outputPres) {
+    assert.ok(pre);
+    pre._textContentWriteCount = 0;
+    const outBox = pre.parentNode;
+    const toolWrap = outBox.children[outBox.children.length - 1];
+    toolContainerReplaceChildrenCounts.set(toolWrap, 0);
+  }
+  for (const td of ttftRowCells) {
+    td._textContentWriteCount = 0;
+  }
+
+  // Reset counters right before streaming starts
+  createdElementCount = 0;
+  tableReplaceWithCount = 0;
+  jsonStringifyCalls = 0;
+
+  // Phase 1: Verify single-frame coalescing and immediate getState() visibility
+  for (let i = 0; i < 10; i += 1) {
+    eventHandler({
+      replayId: panes[0].activeReplayId,
+      type: 'delta',
+      text: `a${i} `,
+      thought: `r${i} `,
+      ttftMs: 111
+    });
+  }
+  assert.equal(
+    drawer.getState().panes[0].streamText,
+    'a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ',
+    'getState() must reflect deltas immediately before rAF flushes'
+  );
+  assert.equal(rafQueue.length, 1, 'multiple deltas in one frame must schedule only one rAF');
+  assert.equal(
+    outputPres[0]._textContentWriteCount,
+    0,
+    'DOM must not be written before rAF flushes'
+  );
+
+  flushNextFrame();
+  assert.equal(
+    outputPres[0]._textContentWriteCount,
+    1,
+    '10 deltas in one frame must trigger at most 1 <pre>.textContent write'
+  );
+  assert.equal(ttftRowCells[0].textContent, '111ms');
+  assert.equal(ttftRowCells[0]._textContentWriteCount, 1);
+
+  // Phase 2: Deterministic 4-pane x 600-delta + 8 tool calls/pane benchmark (10 deltas/frame)
+  const remainingDeltas = [590, 600, 600, 600];
+  const toolIntervals = 75;
+  const maxStep = 600;
+  for (let step = 0; step < maxStep; step += 1) {
+    for (let pIdx = 0; pIdx < 4; pIdx += 1) {
+      if (step < remainingDeltas[pIdx]) {
+        eventHandler({
+          replayId: panes[pIdx].activeReplayId,
+          type: 'delta',
+          text: `t${pIdx}_${step} `,
+          thought: step % 10 === 0 ? `th${pIdx}_${step} ` : '',
+          ttftMs: 111 + pIdx * 10
+        });
+      }
+      if ((step + 1) % toolIntervals === 0) {
+        const tcIdx = (step + 1) / toolIntervals;
+        eventHandler({
+          replayId: panes[pIdx].activeReplayId,
+          type: 'tool_call',
+          toolCall: {
+            name: `tool_${pIdx}_${tcIdx}`,
+            args: { pane: pIdx, index: tcIdx, query: `q_${tcIdx}` }
+          }
+        });
+      }
+    }
+    if ((step + 1) % 10 === 0) {
+      flushNextFrame();
+    }
+  }
+  flushNextFrame();
+
+  assert.ok(
+    createdElementCount < 300,
+    `expected < 300 created DOM nodes during 4-pane streaming, got ${createdElementCount}`
+  );
+  assert.equal(
+    tableReplaceWithCount,
+    0,
+    'compare table must not be replaced during streaming deltas'
+  );
+  assert.equal(
+    drawer.elements.panel.querySelector('table'),
+    compareTableBefore,
+    'compare table DOM node identity must be preserved during streaming'
+  );
+  for (const [wrapEl, count] of toolContainerReplaceChildrenCounts.entries()) {
+    assert.equal(count, 0, 'tool call container must not call replaceChildren() incrementally');
+    // 1 header + 8 tool call cards
+    assert.equal(wrapEl.children.length, 9);
+    assert.match(wrapEl.children[0].textContent, /8/);
+  }
+  assert.equal(
+    jsonStringifyCalls,
+    32,
+    `expected exactly 32 JSON.stringify calls for 32 tool calls, got ${jsonStringifyCalls}`
+  );
+  // Each pane's TTFT cell was updated only once when TTFT changed from null -> value
+  for (let pIdx = 0; pIdx < 4; pIdx += 1) {
+    assert.equal(ttftRowCells[pIdx].textContent, `${111 + pIdx * 10}ms`);
+    assert.equal(ttftRowCells[pIdx]._textContentWriteCount, 1);
+  }
+
+  // Phase 3: DocumentFragment batching in renderDiffBoxContent
+  drawer.setDiffConfig({
+    enabled: true,
+    leftKey: 'original',
+    rightKey: `pane:${panes[0].id}`
+  });
+  const diffBox = drawer.elements.panel.querySelector('[data-ag-replay-diff-output="true"]');
+  assert.ok(diffBox);
+  let diffAppendCalls = 0;
+  let diffFragmentAppends = 0;
+  const origDiffAppend = diffBox.appendChild.bind(diffBox);
+  diffBox.appendChild = (child) => {
+    diffAppendCalls += 1;
+    if (child && child._isFragment) diffFragmentAppends += 1;
+    return origDiffAppend(child);
+  };
+  eventHandler({
+    replayId: panes[0].activeReplayId,
+    type: 'delta',
+    text: '\nAdded line A\nAdded line B\nAdded line C'
+  });
+  flushNextFrame();
+  flushNextFrame();
+  assert.equal(diffAppendCalls, 1, 'diff rows must be attached in a single appendChild call');
+  assert.equal(diffFragmentAppends, 1, 'diff rows must be batched inside a DocumentFragment');
+
+  // Phase 4: done transitions reuse cached JSON.stringify strings (still 32 total)
+  for (let pIdx = 0; pIdx < 4; pIdx += 1) {
+    eventHandler({
+      replayId: panes[pIdx].activeReplayId,
+      type: 'done',
+      metrics: { ttftMs: 111 + pIdx * 10, durationMs: 900 + pIdx * 50 }
+    });
+    execCalls[pIdx].resolve({ ok: true });
+  }
+  await runAllP;
+  assert.equal(
+    jsonStringifyCalls,
+    32,
+    'full render on done must reuse cached JSON.stringify output'
+  );
+
+  // Phase 5: close() and dispose() cancel pending output rAF so stale callbacks never write to detached DOM
+  const runCloseP = drawer.runPane(panes[0].id);
+  const closeReplayId = drawer.getState().panes[0].activeReplayId;
+  const preBeforeClose = drawer.elements.panel.querySelector(
+    `[data-ag-replay-output="${panes[0].id}"]`
+  );
+  preBeforeClose._textContentWriteCount = 0;
+  eventHandler({ replayId: closeReplayId, type: 'delta', text: 'pending-before-close' });
+  assert.equal(rafQueue.length, 1);
+  const pendingCloseCallback = rafQueue[0].fn;
+  const pendingCloseRafId = rafQueue[0].id;
+
+  await drawer.close();
+  assert.ok(
+    cancelledRafIds.includes(pendingCloseRafId),
+    'close() must cancel pending output animation frame'
+  );
+  assert.equal(rafQueue.length, 0);
+  pendingCloseCallback();
+  assert.equal(
+    preBeforeClose._textContentWriteCount,
+    0,
+    'stale rAF callback must not write to detached DOM after close()'
+  );
+  execCalls[4].resolve({ ok: false, cancelled: true });
+  await runCloseP;
+
+  // Verify dispose() also cancels pending output rAF
+  await drawer.open({
+    source: 'ledger',
+    hydrated: {
+      systemInstruction: 'Dispose test',
+      messages: [{ role: 'user', text: 'Hi' }],
+      tools: [],
+      metadataOnly: false,
+      baseline: {}
+    }
+  });
+  const runDisposeP = drawer.runReplay();
+  const disposeReplayId = drawer.getState().activeReplayId;
+  const preBeforeDispose = drawer.elements.panel.querySelector('[data-ag-replay-output="true"]');
+  preBeforeDispose._textContentWriteCount = 0;
+  eventHandler({ replayId: disposeReplayId, type: 'delta', text: 'pending-before-dispose' });
+  assert.equal(rafQueue.length, 1);
+  const pendingDisposeCallback = rafQueue[0].fn;
+  const pendingDisposeRafId = rafQueue[0].id;
+
+  drawer.dispose();
+  assert.ok(
+    cancelledRafIds.includes(pendingDisposeRafId),
+    'dispose() must cancel pending output animation frame'
+  );
+  assert.equal(rafQueue.length, 0);
+  pendingDisposeCallback();
+  assert.equal(
+    preBeforeDispose._textContentWriteCount,
+    0,
+    'stale rAF callback must not write to detached DOM after dispose()'
+  );
+  execCalls[5].resolve({ ok: false, cancelled: true });
+  await runDisposeP;
+});
