@@ -5638,3 +5638,124 @@ test('32. Unbound empty summary does not evict bound call summaries without clea
   );
   tbl.destroy();
 });
+
+test('33. loadAnnotationsIndexSync falls back to single paginated scan above threshold and preserves exact summaries', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ann-single-scan-test-'));
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const baseTs = Date.UTC(2026, 10, 5, 8, 0, 0);
+
+    const calls = [];
+    for (let i = 0; i < 2500; i++) {
+      calls.push({
+        callId: `scan-call-${String(i).padStart(4, '0')}`,
+        cascadeId: `sess-scan-${i}`,
+        stepIndex: i % 5,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 500,
+        outputTokens: 100,
+        durationSec: 1.0,
+        timestamp: baseTs + i * 1000
+      });
+    }
+    seedSqliteLedger(ledgerJsonPath, calls);
+
+    for (let i = 0; i < 25; i++) {
+      upsertRequestAnnotation(
+        {
+          callKey: `scan-call-${String(i * 100).padStart(4, '0')}`,
+          booleanValue: i % 2 === 0,
+          note: `note-${i}`
+        },
+        { ledgerJsonPath }
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      upsertRequestAnnotation(
+        {
+          callKey: '',
+          cascadeId: `sess-unbound-step-${i}`,
+          stepIndex: i,
+          booleanValue: true,
+          note: `unbound-${i}`
+        },
+        { ledgerJsonPath }
+      );
+    }
+
+    const makeCountingDbClass = () => {
+      const queries = [];
+      class CountingDatabaseSync extends DatabaseSync {
+        prepare(sql) {
+          const stmt = super.prepare(sql);
+          const text = String(sql || '');
+          if (/^\s*SELECT\b/i.test(text)) {
+            const origAll = stmt.all.bind(stmt);
+            stmt.all = (...args) => {
+              queries.push(text);
+              return origAll(...args);
+            };
+          }
+          return stmt;
+        }
+      }
+      return { CountingDatabaseSync, queries };
+    };
+
+    // Empty explicit targeted arrays must return empty index with 0 SQL SELECTs
+    {
+      const { CountingDatabaseSync, queries } = makeCountingDbClass();
+      const emptyIdx = loadAnnotationsIndexSync(ledgerJsonPath, {
+        DatabaseSync: CountingDatabaseSync,
+        callKeys: [],
+        cascadeSteps: []
+      });
+      assert.deepEqual(emptyIdx, { byCallKey: {}, byCascadeStep: {}, byUnboundCascadeStep: {} });
+      assert.equal(queries.length, 0);
+    }
+
+    // Small targeted request stays in targeted IN / OR mode
+    {
+      const { CountingDatabaseSync, queries } = makeCountingDbClass();
+      const smallIdx = loadAnnotationsIndexSync(ledgerJsonPath, {
+        DatabaseSync: CountingDatabaseSync,
+        callKeys: ['scan-call-0000', 'scan-call-0100'],
+        cascadeSteps: ['sess-unbound-step-0#0']
+      });
+      assert.equal(queries.length, 2, 'small targeted lookup should run 1 IN + 1 step query');
+      assert.match(queries[0], /\bcall_key\s+IN\b/i);
+      assert.match(queries[1], /\bcascade_id_lower\s*=\s*\?\s+AND\s+step_index\s*=\s*\?/i);
+      assert.equal(smallIdx.byCallKey['scan-call-0000'].note, 'note-0');
+      assert.equal(smallIdx.byCallKey['scan-call-0100'].note, 'note-1');
+      assert.equal(smallIdx.byUnboundCascadeStep['sess-unbound-step-0#0'].note, 'unbound-0');
+    }
+
+    // Large targeted request (2,500 keys + 2,500 steps) falls back to 1 paginated scan
+    const allCallKeys = calls.map((c) => c.callId);
+    const allSteps = calls.map((c) => `${c.cascadeId}#${c.stepIndex}`);
+    const { CountingDatabaseSync: LargeCountingDb, queries: largeQueries } = makeCountingDbClass();
+    const largeIdx = loadAnnotationsIndexSync(ledgerJsonPath, {
+      DatabaseSync: LargeCountingDb,
+      callKeys: allCallKeys,
+      cascadeSteps: allSteps
+    });
+    assert.equal(
+      largeQueries.length,
+      1,
+      `large targeted request must fall back to 1 paginated scan, got ${largeQueries.length}`
+    );
+    assert.match(largeQueries[0], /\bORDER\s+BY\s+rowid\s+ASC\s+LIMIT\s+\?/i);
+
+    const untargetedIdx = loadAnnotationsIndexSync(ledgerJsonPath);
+    assert.deepEqual(
+      largeIdx,
+      untargetedIdx,
+      'single-scan fallback index must match untargeted loadAnnotationsIndexSync exactly'
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

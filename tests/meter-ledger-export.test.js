@@ -1553,3 +1553,351 @@ test('queryFilteredLedgerRecords, CSV/JSON export, and querySqliteLedgerPageSync
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('11. Annotation-first export uses bounded SQL queries and matches full-scan baseline across hot/cold, unbound steps, callId keys, and corrupt archive errors', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const { upsertRequestAnnotation } = require('../lib/meter-annotations');
+
+  const tmpDir = makeTempDir('ag-ledger-export-ann-first-');
+  try {
+    const ledgerJsonPath = path.join(tmpDir, 'pricing_ledger_v1.json');
+    const coldSeedJsonPath = path.join(tmpDir, 'cold_seed.json');
+    const baseTs = Date.UTC(2026, 10, 1, 12, 0, 0);
+
+    const makeCountingDbClass = () => {
+      const queries = [];
+      class CountingDatabaseSync extends DatabaseSync {
+        prepare(sql) {
+          const stmt = super.prepare(sql);
+          const text = String(sql || '');
+          if (/^\s*SELECT\b/i.test(text)) {
+            const origAll = stmt.all.bind(stmt);
+            const origGet = stmt.get.bind(stmt);
+            const origIterate = stmt.iterate ? stmt.iterate.bind(stmt) : null;
+            stmt.all = (...args) => {
+              queries.push(text);
+              return origAll(...args);
+            };
+            stmt.get = (...args) => {
+              queries.push(text);
+              return origGet(...args);
+            };
+            if (origIterate) {
+              stmt.iterate = (...args) => {
+                queries.push(text);
+                return origIterate(...args);
+              };
+            }
+          }
+          return stmt;
+        }
+      }
+      return { CountingDatabaseSync, queries };
+    };
+
+    const hotUpserts = [];
+    const coldUpserts = [];
+    for (let i = 0; i < 1500; i++) {
+      const hotId = `hot-call-${String(i).padStart(4, '0')}`;
+      hotUpserts.push({
+        key: hotId,
+        value: {
+          callId: hotId,
+          cascadeId: `sess-hot-${i % 100}`,
+          stepIndex: i % 10,
+          source: 'desktop',
+          model: 'gemini-2.5-pro',
+          outcomeStatus: 'final',
+          inputTokens: 1000 + i,
+          cacheReadTokens: 200,
+          outputTokens: 300,
+          durationSec: 1.5,
+          timestamp: baseTs + 10_000_000 + i * 1000
+        }
+      });
+
+      const coldId = `cold-call-${String(i).padStart(4, '0')}`;
+      coldUpserts.push({
+        key: coldId,
+        value: {
+          callId: coldId,
+          cascadeId: `sess-cold-${i % 100}`,
+          stepIndex: i % 10,
+          source: 'desktop',
+          model: 'gemini-2.5-pro',
+          outcomeStatus: 'final',
+          inputTokens: 800 + i,
+          cacheReadTokens: 100,
+          outputTokens: 250,
+          durationSec: 1.2,
+          timestamp: baseTs + i * 1000
+        }
+      });
+    }
+
+    // Shadowed call present in both hot and cold: hot must win
+    hotUpserts.push({
+      key: 'shadow-call-001',
+      value: {
+        callId: 'shadow-call-001',
+        cascadeId: 'sess-shadow',
+        stepIndex: 1,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 9999,
+        cacheReadTokens: 0,
+        outputTokens: 500,
+        durationSec: 2.0,
+        timestamp: baseTs + 20_000_000
+      }
+    });
+    coldUpserts.push({
+      key: 'shadow-call-001',
+      value: {
+        callId: 'shadow-call-001',
+        cascadeId: 'sess-shadow',
+        stepIndex: 1,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 1111,
+        cacheReadTokens: 0,
+        outputTokens: 100,
+        durationSec: 1.0,
+        timestamp: baseTs + 500
+      }
+    });
+
+    // Unbound step calls in both hot and cold
+    hotUpserts.push({
+      key: 'unbound-hot-call',
+      value: {
+        callId: 'unbound-hot-call',
+        cascadeId: 'sess-unbound-shared',
+        stepIndex: 7,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 1200,
+        outputTokens: 300,
+        durationSec: 1.1,
+        timestamp: baseTs + 19_000_000
+      }
+    });
+    coldUpserts.push({
+      key: 'unbound-cold-call',
+      value: {
+        callId: 'unbound-cold-call',
+        cascadeId: 'sess-unbound-shared',
+        stepIndex: 7,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 1300,
+        outputTokens: 350,
+        durationSec: 1.3,
+        timestamp: baseTs + 900
+      }
+    });
+
+    // Legacy call where SQLite call_key !== payload.callId (and no response_id match)
+    coldUpserts.push({
+      key: 'legacy-sqlite-key-777',
+      value: {
+        callId: 'payload-only-cid-777',
+        cascadeId: 'sess-legacy-cid',
+        stepIndex: 3,
+        source: 'desktop',
+        model: 'gemini-2.5-pro',
+        outcomeStatus: 'final',
+        inputTokens: 1400,
+        outputTokens: 400,
+        durationSec: 1.4,
+        timestamp: baseTs + 1200
+      }
+    });
+
+    assert.equal(
+      upsertSqliteLedgerCallsSync(ledgerJsonPath, {
+        version: '1.0.0',
+        updatedAt: new Date().toISOString(),
+        upserts: hotUpserts
+      }).ok,
+      true
+    );
+    assert.equal(
+      upsertSqliteLedgerCallsSync(coldSeedJsonPath, {
+        version: '1.0.0',
+        updatedAt: new Date().toISOString(),
+        upserts: coldUpserts
+      }).ok,
+      true
+    );
+    fs.copyFileSync(
+      getPricingLedgerSqlitePath(coldSeedJsonPath),
+      getPricingLedgerColdArchivePath(ledgerJsonPath)
+    );
+
+    // 1) Zero-match annotation filter must return empty export with 0 `calls` table queries
+    {
+      const { CountingDatabaseSync, queries } = makeCountingDbClass();
+      const emptyRes = queryFilteredLedgerRecords(
+        { annotationFilter: 'annotated', sortBy: 'time_desc' },
+        { ledgerJsonPath, DatabaseSync: CountingDatabaseSync }
+      );
+      assert.equal(emptyRes.ok, true);
+      assert.equal(emptyRes.records.length, 0);
+      assert.equal(emptyRes.scanned, 0);
+      const callsQueries = queries.filter((q) => /\bFROM\s+calls\b/i.test(q));
+      assert.equal(
+        callsQueries.length,
+        0,
+        `zero-match annotation-first export must issue 0 calls queries, got ${callsQueries.length}`
+      );
+    }
+
+    // Seed positive call_key-bound annotations (hot, cold, shadowed)
+    for (let i = 0; i < 15; i++) {
+      upsertRequestAnnotation(
+        {
+          callKey: `hot-call-${String(i * 100).padStart(4, '0')}`,
+          booleanValue: true,
+          note: `hot pos ${i}`
+        },
+        { ledgerJsonPath }
+      );
+      upsertRequestAnnotation(
+        {
+          callKey: `cold-call-${String(i * 100).padStart(4, '0')}`,
+          booleanValue: true,
+          note: `cold pos ${i}`
+        },
+        { ledgerJsonPath }
+      );
+    }
+    upsertRequestAnnotation(
+      {
+        callKey: 'shadow-call-001',
+        booleanValue: true,
+        note: 'shadowed hot wins'
+      },
+      { ledgerJsonPath }
+    );
+
+    // 2) Standard call_key-bound selective export must issue <= 5 total SQL SELECTs
+    {
+      const { CountingDatabaseSync, queries } = makeCountingDbClass();
+      const posRes = queryFilteredLedgerRecords(
+        { annotationFilter: 'positive', sortBy: 'time_desc' },
+        { ledgerJsonPath, DatabaseSync: CountingDatabaseSync }
+      );
+      assert.equal(posRes.ok, true);
+      assert.equal(posRes.records.length, 31);
+      assert.ok(
+        queries.length <= 5,
+        `expected <= 5 total SQL SELECTs for selective annotation export, got ${queries.length}`
+      );
+      const shadowRow = posRes.records.find((r) => r.callId === 'shadow-call-001');
+      assert.ok(shadowRow);
+      assert.equal(shadowRow.inputTokens, 9999, 'hot row must shadow cold row');
+    }
+
+    // Add unbound cascade-step negative annotation (call_key = '') + payload.callId-keyed negative annotation
+    upsertRequestAnnotation(
+      {
+        callKey: '',
+        cascadeId: 'sess-unbound-shared',
+        stepIndex: 7,
+        booleanValue: false,
+        note: 'unbound negative step'
+      },
+      { ledgerJsonPath }
+    );
+    // Keep the step annotation unbound (simulating multi-call step / pre-ingest trace annotation)
+    {
+      const db = new DatabaseSync(getPricingLedgerSqlitePath(ledgerJsonPath));
+      try {
+        db.prepare(
+          "UPDATE request_annotations SET call_key = '' WHERE cascade_id_lower = ? AND step_index = ?"
+        ).run('sess-unbound-shared', 7);
+      } finally {
+        db.close();
+      }
+    }
+    upsertRequestAnnotation(
+      {
+        callKey: 'payload-only-cid-777',
+        booleanValue: false,
+        note: 'payload callId keyed'
+      },
+      { ledgerJsonPath }
+    );
+
+    // 3) Full export (`all`) must use 1 single paginated scan for request_annotations
+    const { CountingDatabaseSync: AllCountingDb, queries: allQueries } = makeCountingDbClass();
+    const allRes = queryFilteredLedgerRecords(
+      { annotationFilter: 'all', sortBy: 'time_desc' },
+      { ledgerJsonPath, DatabaseSync: AllCountingDb }
+    );
+    assert.equal(allRes.ok, true);
+    assert.equal(allRes.records.length, 3004);
+    const allAnnQueries = allQueries.filter((q) => /\bFROM\s+request_annotations\b/i.test(q));
+    assert.equal(
+      allAnnQueries.length,
+      1,
+      `full export on 3,004 rows must issue 1 paginated request_annotations scan, got ${allAnnQueries.length}`
+    );
+
+    // 4) Exact equivalence between annotation-first exports and filtering full-scan baseline
+    for (const af of ['annotated', 'positive', 'negative']) {
+      const expectedRecords = allRes.records.filter((r) => {
+        if (af === 'annotated') {
+          return Boolean(
+            r.annotationSentiment || r.annotationNote || r.annotationLabels || r.annotationScore
+          );
+        }
+        return r.annotationSentiment === af;
+      });
+      const actualRes = queryFilteredLedgerRecords(
+        { annotationFilter: af, sortBy: 'time_desc' },
+        { ledgerJsonPath }
+      );
+      assert.equal(actualRes.ok, true);
+      assert.deepEqual(
+        actualRes.records,
+        expectedRecords,
+        `annotationFilter='${af}' records must match full-scan baseline exactly`
+      );
+      assert.equal(
+        formatLedgerCsv(actualRes.records),
+        formatLedgerCsv(expectedRecords),
+        `annotationFilter='${af}' CSV must be byte-for-byte identical to full-scan baseline`
+      );
+    }
+
+    // Verify unbound hot+cold rows and payload.callId row are all present in negative export
+    const negRes = queryFilteredLedgerRecords(
+      { annotationFilter: 'negative', sortBy: 'time_desc' },
+      { ledgerJsonPath }
+    );
+    const negIds = new Set(negRes.records.map((r) => r.callId));
+    assert.equal(negIds.has('unbound-hot-call'), true);
+    assert.equal(negIds.has('unbound-cold-call'), true);
+    assert.equal(negIds.has('payload-only-cid-777'), true);
+
+    // 5) Corrupt cold archive must still throw archive_read_failed even in annotation-first mode
+    fs.writeFileSync(getPricingLedgerColdArchivePath(ledgerJsonPath), 'not-a-valid-sqlite-db');
+    assert.throws(
+      () =>
+        queryFilteredLedgerRecords(
+          { annotationFilter: 'annotated', sortBy: 'time_desc' },
+          { ledgerJsonPath }
+        ),
+      (err) => err && err.errorCode === 'archive_read_failed',
+      'unreadable cold archive must throw archive_read_failed in annotation-first mode'
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
